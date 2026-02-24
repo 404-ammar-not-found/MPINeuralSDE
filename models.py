@@ -4,7 +4,6 @@ import torch.nn.functional as F
 
 
 class LotkaVolterra(nn.Module):
-    """Ground truth LV system."""
     def __init__(self, a, b, g, d):
         super().__init__()
         self.a, self.b, self.g, self.d = a, b, g, d
@@ -16,7 +15,6 @@ class LotkaVolterra(nn.Module):
 
 
 class ODEFuncMLP(nn.Module):
-    """Plain neural ODE."""
     def __init__(self, hidden_dim, num_layers, dim=2):
         super().__init__()
         layers = [nn.Linear(dim, hidden_dim), nn.Tanh()]
@@ -37,66 +35,28 @@ class ODEFuncMLP(nn.Module):
 
 
 class StructuredLV(nn.Module):
-    """Learnable LV coefficients (4 params) with softplus positivity."""
-    def __init__(self, init_alpha=1.0, init_beta=0.5, init_gamma=2.0, init_delta=0.5):
+    """
+    Original parameterization: raw learnable coefficients.
+    dx/dt = a*x - b*x*y
+    dy/dt = d*x*y - c*y
+    Initialized at [0.1, 0.1, 0.3, 0.1] (scaled-down true values).
+    """
+    def __init__(self):
         super().__init__()
-        self.raw = nn.Parameter(torch.log(torch.tensor(
-            [init_alpha, init_beta, init_gamma, init_delta]).clamp(min=0.1)))
-
-    @property
-    def params(self):
-        return F.softplus(self.raw)
+        # Original: [1.0, 1.0, 3.0, 1.0] * 0.1
+        self.coeff = nn.Parameter(torch.tensor([1.0, 1.0, 3.0, 1.0]) * 0.1)
 
     def get_params_dict(self):
-        p = self.params
-        return dict(alpha=p[0].item(), beta=p[1].item(),
-                    gamma=p[2].item(), delta=p[3].item())
+        a, b, c, d = self.coeff.detach()
+        return dict(alpha=a.item(), beta=b.item(), gamma=c.item(), delta=d.item())
 
     def forward(self, t, z):
         x, y = z[..., 0], z[..., 1]
-        a, b, g, d = self.params
-        return torch.stack([a * x - b * x * y, d * x * y - g * y], dim=-1)
+        a, b, c, d = self.coeff
+        return torch.stack([a * x - b * x * y, d * x * y - c * y], dim=-1)
 
 
 # --- Negative value handling variants ---
-
-class NegClamp(nn.Module):
-    """Clamp inputs to eps before feeding to network."""
-    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
-        super().__init__()
-        self.eps = eps
-        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
-
-    def forward(self, t, y):
-        return self.net(y.clamp(min=self.eps))
-
-
-class NegSquared(nn.Module):
-    """Squared parameterization: learn in sqrt-space, map back via chain rule."""
-    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
-        super().__init__()
-        self.eps = eps
-        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
-
-    def forward(self, t, y):
-        u = torch.sqrt(y.clamp(min=self.eps))
-        return 2 * u * self.net(u)
-
-
-class NegSigmoid(nn.Module):
-    """Sigmoid correction near zero."""
-    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
-        super().__init__()
-        self.eps = eps
-        self.scale = nn.Parameter(torch.tensor(1.0))
-        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
-
-    def forward(self, t, y):
-        y_s = y.clamp(min=self.eps)
-        base = self.net(y_s)
-        corr = torch.sigmoid(-y_s / (self.scale.abs() + 0.1))
-        return base + corr * 0.1
-
 
 def _build_mlp(in_dim, hidden_dim, out_dim, num_layers):
     layers = [nn.Linear(in_dim, hidden_dim), nn.Tanh()]
@@ -109,6 +69,41 @@ def _build_mlp(in_dim, hidden_dim, out_dim, num_layers):
             nn.init.xavier_normal_(m.weight)
             nn.init.zeros_(m.bias)
     return net
+
+
+class NegClamp(nn.Module):
+    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
+
+    def forward(self, t, y):
+        return self.net(y.clamp(min=self.eps))
+
+
+class NegSquared(nn.Module):
+    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
+
+    def forward(self, t, y):
+        u = torch.sqrt(y.clamp(min=self.eps))
+        return 2 * u * self.net(u)
+
+
+class NegSigmoid(nn.Module):
+    def __init__(self, hidden_dim, num_layers, dim=2, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.scale = nn.Parameter(torch.tensor(1.0))
+        self.net = _build_mlp(dim, hidden_dim, dim, num_layers)
+
+    def forward(self, t, y):
+        y_s = y.clamp(min=self.eps)
+        base = self.net(y_s)
+        corr = torch.sigmoid(-y_s / (self.scale.abs() + 0.1))
+        return base + corr * 0.1
 
 
 MODEL_REGISTRY = {

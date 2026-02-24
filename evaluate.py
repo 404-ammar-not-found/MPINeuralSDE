@@ -1,9 +1,17 @@
 import torch
 import torch.nn.functional as F
 from torchdiffeq import odeint
-import numpy as np
 
 from config import Config
+
+
+def _safe_odeint(model, y0, times, cfg: Config):
+    try:
+        return odeint(model, y0, times, rtol=cfg.eval_rtol, atol=cfg.eval_atol, method=cfg.method)
+    except (AssertionError, RuntimeError):
+        print("[warn] Adaptive solver failed, falling back to fixed-step RK4")
+        return odeint(model, y0, times, method='rk4',
+                      options={'step_size': cfg.fixed_step_size})
 
 
 def evaluate(model, lv_true, test_ic, times, cfg: Config):
@@ -11,8 +19,8 @@ def evaluate(model, lv_true, test_ic, times, cfg: Config):
     test_ic = test_ic.to(device)
     model.eval()
     with torch.no_grad():
-        pred = odeint(model, test_ic, times, rtol=cfg.eval_rtol, atol=cfg.eval_atol, method=cfg.method)
-        true = odeint(lv_true, test_ic, times, rtol=cfg.eval_rtol, atol=cfg.eval_atol, method=cfg.method)
+        pred = _safe_odeint(model, test_ic, times, cfg)
+        true = _safe_odeint(lv_true, test_ic, times, cfg)
     return dict(
         pred=pred.permute(1, 0, 2).cpu(),
         true=true.permute(1, 0, 2).cpu(),
