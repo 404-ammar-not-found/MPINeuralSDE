@@ -1,8 +1,3 @@
-"""
-Run remaining experiments (Objectives 1 + 4) with pre-selected winners:
-  - Negative handling: neg_sigmoid
-  - Time strategy: expanding
-"""
 import os
 import torch
 import numpy as np
