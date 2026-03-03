@@ -15,7 +15,13 @@ from models import LotkaVolterra, StructuredLV, make_model
 def safe_odeint(model, y0, times, cfg: Config, *, fixed=False, train=False):
     rtol = cfg.train_rtol if train else cfg.eval_rtol
     atol = cfg.train_atol if train else cfg.eval_atol
-    if fixed:
+
+    # MPS does not support float64. Adaptive solvers (e.g. dopri5) in
+    # torchdiffeq cast rtol/atol to the solver dtype, which ends up as
+    # float64 on some torchdiffeq versions and crashes on MPS regardless
+    # of what we pass. rk4 requires no rtol/atol so it is always safe.
+    on_mps = y0.device.type == "mps"
+    if fixed or on_mps:
         return odeint(model, y0, times, method='rk4',
                       options={'step_size': cfg.fixed_step_size})
     try:
@@ -47,10 +53,8 @@ def _load_best(model, log_dir, device):
     return model
 
 
-# --------------------------------------------------------------------------
-# Core single-epoch step (shared by all non-MIC methods including structured)
-# --------------------------------------------------------------------------
-def _train_epoch_single_shoot(model, lv_true, z0_batch, times, T, cfg, use_pinn, pw):
+def _train_epoch_single_shoot(model, lv_true, z0_batch, times, T, cfg,
+                               use_pinn, pw, apply_regularisation=True):
     device = z0_batch.device
     S = min(cfg.sampled_times, T)
 
@@ -60,44 +64,45 @@ def _train_epoch_single_shoot(model, lv_true, z0_batch, times, T, cfg, use_pinn,
 
     idx = torch.randperm(T, device=device)[:S]
     B = z0_batch.shape[0]
-    gt_samples = gt_full[idx].permute(1, 0, 2).reshape(B * S, 2)
+    gt_samples   = gt_full[idx].permute(1, 0, 2).reshape(B * S, 2)
     pred_samples = pred_full[idx].permute(1, 0, 2).reshape(B * S, 2)
     times_sampled = times[idx].repeat(B)
 
     data_loss = F.mse_loss(pred_samples, gt_samples)
 
     if pw > 0:
-        phys_pred = compute_physics_loss(model, times_sampled, pred_samples, lv_true)
-        phys_gt = compute_physics_loss(model, times_sampled, gt_samples, lv_true)
-        physics_loss = 0.5 * (phys_pred + phys_gt)
+        physics_loss = compute_physics_loss(model, times_sampled, gt_samples, lv_true)
     else:
         physics_loss = torch.tensor(0.0, device=device)
 
     total = data_loss + pw * physics_loss
-    total = total + cfg.l1_reg * sum(p.abs().sum() for p in model.parameters())
+
+    if apply_regularisation:
+        total = total + cfg.l1_reg * sum(p.abs().sum() for p in model.parameters())
 
     return total, data_loss, physics_loss
 
 
-# --------------------------------------------------------------------------
-# MIC forward pass
-# --------------------------------------------------------------------------
 def _mic_forward(model, lv_true, z0, gt_full, times, T, cfg, device, pw):
     K = cfg.mic_num_segments
     seg_len = T // K
-    data_loss = torch.tensor(0.0, device=device)
-    cont_loss = torch.tensor(0.0, device=device)
+    data_loss    = torch.tensor(0.0, device=device)
+    cont_loss    = torch.tensor(0.0, device=device)
     physics_loss = torch.tensor(0.0, device=device)
+
+    seg_preds = []
 
     for k in range(K):
         t_s = k * seg_len
         t_e = min((k + 1) * seg_len + 1, T)
         seg_times = times[t_s:t_e]
         if seg_times.shape[0] < 2:
+            seg_preds.append(None)
             continue
         seg_ic = gt_full[t_s].detach()
         seg_gt = gt_full[t_s:t_e]
         seg_pred = safe_odeint(model, seg_ic, seg_times, cfg, train=True)
+        seg_preds.append(seg_pred)
         data_loss = data_loss + F.mse_loss(seg_pred, seg_gt)
 
         if pw > 0:
@@ -106,35 +111,44 @@ def _mic_forward(model, lv_true, z0, gt_full, times, T, cfg, device, pw):
             idx = torch.randperm(flat.shape[0], device=device)[:n]
             states = flat[idx]
             t_pts = torch.zeros(n, device=device)
-            physics_loss = physics_loss + compute_physics_loss(model, t_pts, states, lv_true)
+            physics_loss = physics_loss + compute_physics_loss(
+                model, t_pts, states, lv_true)
 
-        if k > 0:
-            prev_s = max(0, (k - 1) * seg_len)
-            prev_times = times[prev_s:t_s + 1]
-            if prev_times.shape[0] >= 2:
-                prev_ic = gt_full[prev_s].detach()
-                prev_pred = safe_odeint(model, prev_ic, prev_times, cfg, train=True)
-                cont_loss = cont_loss + F.mse_loss(prev_pred[-1], seg_ic)
+    n_cont = 0
+    for k in range(1, K):
+        prev_pred = seg_preds[k - 1]
+        curr_pred = seg_preds[k]
+        if prev_pred is None or curr_pred is None:
+            continue
+        cont_loss = cont_loss + F.mse_loss(prev_pred[-1], curr_pred[0])
+        n_cont += 1
 
-    data_loss = data_loss / K
+    data_loss    = data_loss    / K
     physics_loss = physics_loss / K
-    cont_loss = cont_loss / max(K - 1, 1)
-    total = data_loss + pw * physics_loss + cfg.mic_continuity_weight * cont_loss
-    total = total + cfg.l1_reg * sum(p.abs().sum() for p in model.parameters())
+    if n_cont > 0:
+        cont_loss = cont_loss / n_cont
+
+    total = (data_loss
+             + pw * physics_loss
+             + cfg.mic_continuity_weight * cont_loss
+             + cfg.l1_reg * sum(p.abs().sum() for p in model.parameters()))
     return total, data_loss, physics_loss
 
 
-# --------------------------------------------------------------------------
-# Training: full trajectory (for NN, Structured, PINN, MIC, etc.)
-# --------------------------------------------------------------------------
 def train_full(cfg: Config, log_dir: str, *,
                use_pinn: bool = False, use_mic: bool = False,
                use_structured: bool = False, model_type: str = "mlp"):
     device = get_device()
     os.makedirs(log_dir, exist_ok=True)
 
-    times = torch.arange(cfg.t0, cfg.t1 + cfg.dt, cfg.dt, device=device)
-    T = times.shape[0]
+    times = torch.arange(
+        cfg.t0,
+        cfg.t1 + cfg.dt,
+        cfg.dt,
+        device=device,
+        dtype=torch.float32,
+    )
+    T      = times.shape[0]
     lv_true = LotkaVolterra(cfg.alpha, cfg.beta, cfg.gamma, cfg.delta).to(device)
 
     if use_structured:
@@ -145,7 +159,15 @@ def train_full(cfg: Config, log_dir: str, *,
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"[{log_dir}] model_type={'structured' if use_structured else model_type} params={n_params}")
 
-    optimizer = optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    if use_structured:
+        optimizer = optim.Adam(model.parameters(),
+                               lr=cfg.structured_lr,
+                               weight_decay=0.0)
+    else:
+        optimizer = optim.Adam(model.parameters(),
+                               lr=cfg.lr,
+                               weight_decay=cfg.weight_decay)
+
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
         optimizer, mode='min', factor=0.5, patience=150, min_lr=1e-6)
 
@@ -171,7 +193,8 @@ def train_full(cfg: Config, log_dir: str, *,
                 model, lv_true, z0, gt_full, times, T, cfg, device, pw)
         else:
             total, data_loss, physics_loss = _train_epoch_single_shoot(
-                model, lv_true, z0, times, T, cfg, use_pinn, pw)
+                model, lv_true, z0, times, T, cfg, use_pinn, pw,
+                apply_regularisation=not use_structured)
 
         optimizer.zero_grad()
         total.backward()
@@ -207,7 +230,8 @@ def train_full(cfg: Config, log_dir: str, *,
                    f"phys={physics_loss.item():.4e} val={vmse:.4e} lr={lr_now:.2e}")
             if use_structured:
                 p = model.get_params_dict()
-                msg += f" a={p['alpha']:.3f} b={p['beta']:.3f} g={p['gamma']:.3f} d={p['delta']:.3f}"
+                msg += (f" a={p['alpha']:.3f} b={p['beta']:.3f} "
+                        f"g={p['gamma']:.3f} d={p['delta']:.3f}")
             print(msg)
 
     model = _load_best(model, log_dir, device)
@@ -215,9 +239,6 @@ def train_full(cfg: Config, log_dir: str, *,
     return model, lv_true, times, history
 
 
-# --------------------------------------------------------------------------
-# Training: Sliding window
-# --------------------------------------------------------------------------
 def train_sliding(cfg: Config, log_dir: str, *,
                   use_pinn: bool = True, use_mic: bool = True,
                   model_type: str = "mlp",
@@ -226,25 +247,31 @@ def train_sliding(cfg: Config, log_dir: str, *,
     device = get_device()
     os.makedirs(log_dir, exist_ok=True)
 
-    times_full = torch.arange(cfg.t0, cfg.t1 + cfg.dt, cfg.dt, device=device)
+    times_full = torch.arange(
+        cfg.t0,
+        cfg.t1 + cfg.dt,
+        cfg.dt,
+        device=device,
+        dtype=torch.float32,
+    )
     lv_true = LotkaVolterra(cfg.alpha, cfg.beta, cfg.gamma, cfg.delta).to(device)
-    model = make_model(model_type, cfg.hidden_dim, cfg.num_layers, cfg.input_dim).to(device)
+    model   = make_model(model_type, cfg.hidden_dim, cfg.num_layers, cfg.input_dim).to(device)
 
     optimizer = optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
-    val_z0 = get_validation_ics(device, cfg, use_mic=use_mic)
-    pw = cfg.physics_weight if use_pinn else 0.0
-    loss_fn = nn.MSELoss()
+    val_z0    = get_validation_ics(device, cfg, use_mic=use_mic)
+    pw        = cfg.physics_weight if use_pinn else 0.0
+    loss_fn   = nn.MSELoss()
 
     history = dict(epochs=[], total_loss=[], data_loss=[], physics_loss=[], val_mse=[], lr=[])
-    best_loss = float('inf')
-    global_ep = 0
+    best_loss  = float('inf')
+    global_ep  = 0
 
     window_starts = np.arange(cfg.t0, cfg.t1 - window_size + stride, stride)
 
     for wi, t_s in enumerate(window_starts):
-        t_e = min(t_s + window_size, cfg.t1)
+        t_e  = min(t_s + window_size, cfg.t1)
         mask = (times_full >= t_s) & (times_full <= t_e)
-        tw = times_full[mask]
+        tw   = times_full[mask]
         if tw.shape[0] < 5:
             continue
 
@@ -268,10 +295,11 @@ def train_sliding(cfg: Config, log_dir: str, *,
             ploss = torch.tensor(0.0, device=device)
             if pw > 0:
                 flat = gt_w[1:].reshape(-1, 2)
-                n = min(128, flat.shape[0])
-                idx = torch.randperm(flat.shape[0], device=device)[:n]
+                n    = min(128, flat.shape[0])
+                idx  = torch.randperm(flat.shape[0], device=device)[:n]
                 states = flat[idx]
-                ploss = compute_physics_loss(model, torch.zeros(n, device=device), states, lv_true)
+                ploss = compute_physics_loss(
+                    model, torch.zeros(n, device=device), states, lv_true)
 
             total = data_loss + pw * ploss
             optimizer.zero_grad()
@@ -288,8 +316,8 @@ def train_sliding(cfg: Config, log_dir: str, *,
                 model.eval()
                 with torch.no_grad():
                     try:
-                        vp = safe_odeint(model, val_z0, times_full, cfg)
-                        vt = safe_odeint(lv_true, val_z0, times_full, cfg)
+                        vp   = safe_odeint(model, val_z0, times_full, cfg)
+                        vt   = safe_odeint(lv_true, val_z0, times_full, cfg)
                         vmse = F.mse_loss(vp, vt).item()
                     except Exception:
                         vmse = float('inf')
@@ -306,9 +334,6 @@ def train_sliding(cfg: Config, log_dir: str, *,
     return model, lv_true, times_full, history
 
 
-# --------------------------------------------------------------------------
-# Training: Expanding window (curriculum)
-# --------------------------------------------------------------------------
 def train_expanding(cfg: Config, log_dir: str, *,
                     use_pinn: bool = True, use_mic: bool = True,
                     model_type: str = "mlp",
@@ -317,17 +342,23 @@ def train_expanding(cfg: Config, log_dir: str, *,
     device = get_device()
     os.makedirs(log_dir, exist_ok=True)
 
-    times_full = torch.arange(cfg.t0, cfg.t1 + cfg.dt, cfg.dt, device=device)
-    lv_true = LotkaVolterra(cfg.alpha, cfg.beta, cfg.gamma, cfg.delta).to(device)
-    model = make_model(model_type, cfg.hidden_dim, cfg.num_layers, cfg.input_dim).to(device)
+    times_full = torch.arange(
+        cfg.t0,
+        cfg.t1 + cfg.dt,
+        cfg.dt,
+        device=device,
+        dtype=torch.float32,
+    )
+    lv_true    = LotkaVolterra(cfg.alpha, cfg.beta, cfg.gamma, cfg.delta).to(device)
+    model      = make_model(model_type, cfg.hidden_dim, cfg.num_layers, cfg.input_dim).to(device)
 
     total_stages = int((cfg.t1 - initial_window) / expansion_step) + 1
     optimizer = optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=epochs_per_stage * total_stages, eta_min=1e-6)
 
-    val_z0 = get_validation_ics(device, cfg, use_mic=use_mic)
-    pw = cfg.physics_weight if use_pinn else 0.0
+    val_z0  = get_validation_ics(device, cfg, use_mic=use_mic)
+    pw      = cfg.physics_weight if use_pinn else 0.0
     loss_fn = nn.MSELoss()
 
     history = dict(epochs=[], total_loss=[], data_loss=[], physics_loss=[], val_mse=[], lr=[])
@@ -353,10 +384,11 @@ def train_expanding(cfg: Config, log_dir: str, *,
             ploss = torch.tensor(0.0, device=device)
             if pw > 0:
                 flat = gt[1:].reshape(-1, 2)
-                n = min(128, flat.shape[0])
-                idx = torch.randperm(flat.shape[0], device=device)[:n]
+                n    = min(128, flat.shape[0])
+                idx  = torch.randperm(flat.shape[0], device=device)[:n]
                 states = flat[idx]
-                ploss = compute_physics_loss(model, torch.zeros(n, device=device), states, lv_true)
+                ploss = compute_physics_loss(
+                    model, torch.zeros(n, device=device), states, lv_true)
 
             total = data_loss + pw * ploss
             optimizer.zero_grad()
@@ -374,8 +406,8 @@ def train_expanding(cfg: Config, log_dir: str, *,
                 model.eval()
                 with torch.no_grad():
                     try:
-                        vp = safe_odeint(model, val_z0, times_full, cfg)
-                        vt = safe_odeint(lv_true, val_z0, times_full, cfg)
+                        vp   = safe_odeint(model, val_z0, times_full, cfg)
+                        vt   = safe_odeint(lv_true, val_z0, times_full, cfg)
                         vmse = F.mse_loss(vp, vt).item()
                     except Exception:
                         vmse = float('inf')
@@ -392,9 +424,6 @@ def train_expanding(cfg: Config, log_dir: str, *,
     return model, lv_true, times_full, history
 
 
-# --------------------------------------------------------------------------
-# Dispatcher
-# --------------------------------------------------------------------------
 def train(cfg: Config, log_dir: str, *,
           use_structured: bool = False, use_pinn: bool = False,
           use_mic: bool = False, model_type: str = "mlp",
