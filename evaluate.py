@@ -7,13 +7,6 @@ from config import Config, get_device
 
 
 def safe_odeint(model, y0, times, cfg: Config):
-    """Safe ODE integration with fallback.
-
-    MPS (Apple Silicon) does not support float64.  Adaptive solvers such as
-    dopri5 internally promote tensors to float64 regardless of input dtype,
-    crashing on MPS.  We therefore force rk4 (which never needs float64) on
-    MPS — identical to the strategy used in train.py.
-    """
     # Ensure inputs are float32 in all cases; MPS only supports float32.
     y0    = y0.float()
     times = times.float()
