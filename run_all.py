@@ -8,6 +8,12 @@ Generates all experiments and professional figures for NeurIPS submission:
   4. Architecture search (depth × width grid)
   5. Hyperparameter sensitivity analysis
   6. Long-horizon and Hamiltonian conservation analysis
+
+Usage:
+  python run_all.py                          # run everything
+  python run_all.py --methods-only           # only the 5-method comparison
+  python run_all.py --best-neg neg_sigmoid --best-time expanding  # skip obj 2+3
+  python run_all.py --quick                  # reduced iterations for testing
 """
 
 import os
@@ -342,7 +348,6 @@ def run_long_horizon_analysis(cfg: Config, all_results: Dict, result_dir: str):
         horizon_data[method_name] = (np.array(horizon_times), np.array(accumulated_mse))
         
         # Hamiltonian conservation
-        # Use first trajectory for Hamiltonian analysis
         if pred.shape[0] > 0:
             x_pred = pred[0, :, 0]
             y_pred = pred[0, :, 1]
@@ -424,6 +429,9 @@ if __name__ == "__main__":
     parser.add_argument("--best-neg", default=None, help="Skip neg comparison, use this winner")
     parser.add_argument("--best-time", default=None, help="Skip time comparison, use this winner")
     parser.add_argument("--quick", action="store_true", help="Quick test with reduced iterations")
+    parser.add_argument("--methods-only", action="store_true",
+                        help="Run ONLY the 5-method comparison (skip neg/time/arch search). "
+                             "Uses --best-neg (default: neg_sigmoid) and --best-time (default: expanding).")
     args = parser.parse_args()
 
     os.makedirs(args.result_dir, exist_ok=True)
@@ -436,7 +444,23 @@ if __name__ == "__main__":
         cfg.structured_num_iters = 300
         cfg.arch_configs = [(64, 3), (128, 4)]  # Minimal arch search
 
-    if args.best_neg and args.best_time:
+    if args.methods_only:
+        # ── Quick path: just run the 5-method comparison ──
+        best_neg  = args.best_neg  or "neg_sigmoid"
+        best_time = args.best_time or "expanding"
+        print(f"Running 5-method comparison only: neg={best_neg}, time={best_time}")
+        method_metrics, method_hist, method_results = run_method_comparison(
+            cfg, best_neg, best_time,
+            os.path.join(args.result_dir, "method_comparison"))
+        run_long_horizon_analysis(cfg, method_results,
+                                  os.path.join(args.result_dir, "method_comparison"))
+
+        print(f"\n{'Method':<20} {'In MSE':<14} {'OOS MSE':<14} {'Val MSE':<14}")
+        print("-" * 62)
+        for name, m in method_metrics.items():
+            print(f"{name:<20} {m['in_mse']:<14.4e} {m['oos_mse']:<14.4e} {m['final_val_mse']:<14.4e}")
+
+    elif args.best_neg and args.best_time:
         print(f"Skipping objectives 2+3, using: neg={args.best_neg}, time={args.best_time}")
         method_metrics, method_hist, method_results = run_method_comparison(
             cfg, args.best_neg, args.best_time,
