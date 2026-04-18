@@ -602,55 +602,7 @@ The pattern is straightforward: transitioning from 2 to 3 hidden layers at fixed
 \label{fig:arch_heatmap}
 \end{figure}
 
-For each tested configuration we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence curves below. All three configurations are presented together in a single figure* spread so each panel is readable.
-
-\begin{figure*}[!tbp]
-\centering
-% Row 1: time series (three configs side-by-side)
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/time_series_oos}
-  \caption{h64\_l2: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/time_series_oos}
-  \caption{h64\_l3: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/time_series_oos}
-  \caption{h128\_l3: OOS time series.}
-\end{subfigure}\\[\figrowsep]
-% Row 2: phase portraits
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/phase_oos}
-  \caption{h64\_l2: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/phase_oos}
-  \caption{h64\_l3: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/phase_oos}
-  \caption{h128\_l3: phase.}
-\end{subfigure}\\[\figrowsep]
-% Row 3: training curves
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/training}
-  \caption{h64\_l2: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/training}
-  \caption{h64\_l3: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/training}
-  \caption{h128\_l3: training.}
-\end{subfigure}
-\caption{\textbf{Architecture search: per-configuration diagnostics.} Columns: h64\_l2, h64\_l3, h128\_l3. Rows: OOS time series (showing multiple initial conditions), OOS phase portraits, training convergence. Deeper networks (rows 2--3) converge to lower validation error and preserve orbital topology better than the 2-layer baseline, consistent with Table~\ref{tab:arch_ablation}.}
-\label{fig:app_arch}
-\end{figure*}
+For each tested configuration we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence curves below. All six depth/width configurations are presented together in a single table-style figure spread (Figure~\ref{fig:app_arch_a}--\ref{fig:app_arch_b}) so each row is easy to compare against its neighbours. Because the full grid spans more vertical space than a single page accommodates, the 2-layer configurations (rows h16\_l2 / h32\_l2 / h64\_l2) are grouped in one table and the 3-layer configurations (h32\_l3 / h64\_l3 / h128\_l3) in a second continuation table rather than being truncated mid-row.
 
 
 %% ───────────────────────────────────────────────────────────
@@ -677,59 +629,7 @@ Expanding windows (ours)& $\mathbf{12.71}$ \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=0.85\columnwidth]{plots/fig_time_splitting_summary}
-\caption{\textbf{Temporal sampling strategy comparison.} Validation MSE (left) and training loss (right) for expanding, sliding, and non-overlapping window strategies.}
-\label{fig:time_splitting_summary}
-\end{figure}
-
-For each strategy we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence below.
-
-\begin{figure*}[!tbp]
-\centering
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/time_series_oos}
-  \caption{Expanding: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/time_series_oos}
-  \caption{Sliding: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_full/time_series_oos}
-  \caption{Non-overlapping: OOS time series.}
-\end{subfigure}\\[\figrowsep]
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/phase_oos}
-  \caption{Expanding: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/phase_oos}
-  \caption{Sliding: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_full/phase_oos}
-  \caption{Non-overlapping: phase.}
-\end{subfigure}\\[\figrowsep]
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/training}
-  \caption{Expanding: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/training}
-  \caption{Sliding: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_full/training}
-  \caption{Non-overlapping: training.}
-\end{subfigure}
-\caption{\textbf{Temporal sampling: per-strategy diagnostics.} Columns: expanding, sliding, non-overlapping. Expanding windows preserve orbit structure best and converge to the lowest validation error; non-overlapping shows the most drift.}
-\label{fig:app_time}
-\end{figure*}
+For each strategy we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence below, consolidated into a single table-style figure (Figure~\ref{fig:app_time}).
 
 
 %% ───────────────────────────────────────────────────────────
@@ -756,57 +656,7 @@ Softplus/Sigmoid  & $\mathbf{13.04}$ & $0.0\%$ \\
 \end{tabular}
 \end{table}
 
-\begin{figure*}[tbp]
-\centering
-\includegraphics[width=\dblfigwide]{plots/fig_neg_handling_summary}
-\caption{\textbf{Negative value handling comparison.} Validation MSE (left) and training loss (right) across the three positivity strategies.}
-\label{fig:neg_handling_summary}
-\end{figure*}
-
-\begin{figure*}[!tbp]
-\centering
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/time_series_oos}
-  \caption{Sigmoid: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/time_series_oos}
-  \caption{Squared: OOS time series.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/time_series_oos}
-  \caption{Clamp: OOS time series.}
-\end{subfigure}\\[\figrowsep]
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/phase_oos}
-  \caption{Sigmoid: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/phase_oos}
-  \caption{Squared: phase.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \centering
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/phase_oos}
-  \caption{Clamp: phase.}
-\end{subfigure}\\[\figrowsep]
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/training}
-  \caption{Sigmoid: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/training}
-  \caption{Squared: training.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{\dblfigthird}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/training}
-  \caption{Clamp: training.}
-\end{subfigure}
-\caption{\textbf{Positivity handling: per-strategy diagnostics.} Columns: sigmoid, squared, clamp. All three converge stably to comparable final error; sigmoid and squared are visibly smoother than clamp on the phase portraits.}
-\label{fig:app_neg}
-\end{figure*}
+For each strategy we show out-of-sample time series, out-of-sample phase portraits, and training convergence in Figure~\ref{fig:app_neg}.
 
 
 %% ───────────────────────────────────────────────────────────
@@ -814,7 +664,132 @@ Softplus/Sigmoid  & $\mathbf{13.04}$ & $0.0\%$ \\
 %% ───────────────────────────────────────────────────────────
 \section{\label{app:method_details}Per-Method Detailed Diagnostics}
 
-This appendix collects in-sample fits, out-of-sample diagnostics, and training curves for each of the five methods compared in Section~\ref{sec:quantitative}.
+This appendix collects in-sample fits, out-of-sample diagnostics, and training curves for each of the five methods compared in Section~\ref{sec:quantitative}. The consolidated per-method diagnostics are shown in Figure~\ref{fig:app_method_all}.
+
+\clearpage
+\bibliography{references}
+
+%% ───────────────────────────────────────────────────────────
+%%  APPENDIX CHART FIGURES — grouped at the end so the appendix
+%%  text (A, B, C, D) and the bibliography sit together without
+%%  being split by tall tabular figures.
+%% ───────────────────────────────────────────────────────────
+
+% Architecture — split into 2-layer and 3-layer groups so the full
+% 6-row grid doesn't get cut off on a single page.
+\begin{figure*}[!tbp]
+\centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \footnotesize\textbf{OOS TS} & \footnotesize\textbf{OOS phase} & \footnotesize\textbf{Training} \\[1pt]
+\hline
+\footnotesize\textbf{h16\_l2} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h16_l2/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h16_l2/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h16_l2/training} \\[1pt]
+\hline
+\footnotesize\textbf{h32\_l2} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h32_l2/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h32_l2/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h32_l2/training} \\[1pt]
+\hline
+\footnotesize\textbf{h64\_l2} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h64_l2/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h64_l2/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h64_l2/training} \\
+\hline
+\end{tabular}
+\caption{\textbf{Model architecture comparison appendix (Part 1: 2-layer networks).} Per-configuration diagnostics for the three 2-layer configurations of the Neural ODE MLP at widths 16/32/64 units. Each row: out-of-sample time series (six held-out initial conditions), out-of-sample phase portrait, and training convergence (total / data / physics loss plus validation MSE). The 2-layer networks fit training trajectories reasonably but the phase portraits show mild spiralling across all widths, motivating the move to 3 hidden layers in Part~2 (Figure~\ref{fig:app_arch_b}).}
+\label{fig:app_arch_a}
+\end{figure*}
+
+\begin{figure*}[!tbp]
+\centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \footnotesize\textbf{OOS TS} & \footnotesize\textbf{OOS phase} & \footnotesize\textbf{Training} \\[1pt]
+\hline
+\footnotesize\textbf{h32\_l3} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h32_l3/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h32_l3/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h32_l3/training} \\[1pt]
+\hline
+\footnotesize\textbf{h64\_l3} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h64_l3/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h64_l3/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h64_l3/training} \\[1pt]
+\hline
+\footnotesize\textbf{h128\_l3} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h128_l3/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/arch_search/h128_l3/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/arch_search/h128_l3/training} \\
+\hline
+\end{tabular}
+\caption{\textbf{Model architecture comparison appendix (Part 2: 3-layer networks).} Per-configuration diagnostics for the three 3-layer configurations at widths 32/64/128 units, continuing from Figure~\ref{fig:app_arch_a}. $3\times32$ (row 1) is adopted as the default because it is the smallest network at the validation-MSE plateau; widening to 64 or 128 units (rows 2--3) yields diminishing returns and costs additional solver evaluations per integration step, consistent with Table~\ref{tab:arch_ablation}.}
+\label{fig:app_arch_b}
+\end{figure*}
+
+% Temporal sampling
+\begin{figure*}[!tbp]
+\centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \footnotesize\textbf{OOS TS} & \footnotesize\textbf{OOS phase} & \footnotesize\textbf{Training} \\[1pt]
+\hline
+\footnotesize\textbf{Expanding} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_expanding/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/time_comparison/time_expanding/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_expanding/training} \\[1pt]
+\hline
+\footnotesize\textbf{Sliding} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_sliding/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/time_comparison/time_sliding/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_sliding/training} \\[1pt]
+\hline
+\footnotesize\textbf{Non-overlapping} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_full/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/time_comparison/time_full/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/time_comparison/time_full/training} \\
+\hline
+\end{tabular}
+\caption{\textbf{Time splitting method comparison appendix.} Per-strategy diagnostics for the three temporal sampling curricula evaluated in Section~\ref{sec:temporal_sampling}. Each row: out-of-sample time series (six held-out initial conditions), out-of-sample phase portrait, and training convergence. The expanding-window curriculum (row 1) preserves closed-orbit topology most faithfully and converges to the lowest validation error (Table~\ref{tab:temporal_comparison}); sliding windows (row 2) commit to a fixed horizon too early and the phase portrait shows mild inward drift; non-overlapping windows (row 3) lack the short-horizon stabilisation needed to anchor the dynamics, and the training loss remains the noisiest of the three.}
+\label{fig:app_time}
+\end{figure*}
+
+% Positivity handling
+\begin{figure*}[!tbp]
+\centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \footnotesize\textbf{OOS TS} & \footnotesize\textbf{OOS phase} & \footnotesize\textbf{Training} \\[1pt]
+\hline
+\footnotesize\textbf{Softplus/Sigmoid} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_sigmoid/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/neg_comparison/neg_sigmoid/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_sigmoid/training} \\[1pt]
+\hline
+\footnotesize\textbf{Squared reparam.} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_squared/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/neg_comparison/neg_squared/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_squared/training} \\[1pt]
+\hline
+\footnotesize\textbf{Hard clamp} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_clamp/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/neg_comparison/neg_clamp/phase_oos} &
+  \includegraphics[width=0.31\textwidth]{plots/neg_comparison/neg_clamp/training} \\
+\hline
+\end{tabular}
+\caption{\textbf{Negative values handling appendix.} Per-strategy diagnostics for the three positivity wrappers evaluated in Section~\ref{sec:domain_handling}. Each row: out-of-sample time series, out-of-sample phase portrait, and training convergence. All three converge to comparable final error (Table~\ref{tab:domain_handling}); softplus/sigmoid (row 1) is the smoothest, with no domain violations and the cleanest training curve; squared reparameterisation (row 2) suffers an early-training spike from the $\mathbf{u}^2$ gradient ambiguity at the origin; hard clamp (row 3) is visibly noisier on the training curve because the non-differentiable event at $\epsilon$ doubles the adaptive solver's function evaluations whenever a trajectory touches the boundary.}
+\label{fig:app_neg}
+\end{figure*}
 
 \begin{figure*}[!tbp]
 \centering
@@ -853,8 +828,5 @@ This appendix collects in-sample fits, out-of-sample diagnostics, and training c
 \caption{\textbf{Per-method diagnostics: all five methods.} Each row: in-sample time series, out-of-sample time series, out-of-sample phase portrait. LV\_Structured keeps the tightest orbits; LV\_NN spirals; PINODE-MIC and LV\_MIC preserve orbital topology without requiring full mechanistic knowledge.}
 \label{fig:app_method_all}
 \end{figure*}
-
-\clearpage
-\bibliography{references}
 
 \end{document}

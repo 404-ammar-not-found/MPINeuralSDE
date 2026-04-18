@@ -34,6 +34,8 @@ PT_TICK = 7
 PT_LEGEND = 7
 PT_ANNOT = 6
 PT_SUP = 9
+# Phase-portrait 5-panel row: long method names need a smaller title than PT_SUP.
+PT_PHASE_GRID_TITLE = 6.5
 
 # Canonical per-method palette. Kept in one place so every bar, line, and
 # bar-annotation in the manuscript matches the rest.
@@ -52,12 +54,24 @@ LABELS = {
     "Structured": "Structured (UDE)",
 }
 
+# Long panel titles for fig_phase_portraits (manuscript figure* grid).
+# Panels 2–3 and 5 use two lines to keep column width readable.
+_PHASE_PORTRAIT_GRID_TITLES = {
+    "NN":         "Neural ODE",
+    "PINN":       "Neural ODE +\nPhysics PINN",
+    "MIC":        "Neural ODE +\nMIC",
+    "MPINODE":    "PINODE-MIC",
+    "Structured": "Structured (UDE)\nBenchmark",
+}
+
 # Consolidated figure sizes. Every plot in the manuscript reaches for one of
 # these five presets; single-column figures (`col`) and two-column figures
 # (`text`) now have matching aspect ratios.
 FIGSIZE: dict[str, tuple[float, float]] = {
     "col":       (COL1,          COL1 * 0.66),     # all single-column plots
     "text":      (COL2,          COL2 * 0.38),     # all figure* plots
+    # Narrower than `text`: 5×1 phase row + suptitle (less vertical dead space).
+    "text_phase_row": (COL2, COL2 * 0.30),
     "text_half": (COL2 * 0.48,   COL2 * 0.38),     # a half-panel of a figure*
     "phase":     (COL1 * 0.95,   COL1 * 0.95 * 0.92),  # phase portraits
     "ts_grid":   (COL1 * 1.35,   COL1 * 1.05),     # time-series 2×3 grid
@@ -171,12 +185,14 @@ def _pinode():
 def _phase_axis_limits(true_tb, pred_tb, pad=0.08, cap=35.0):
     """Return (xlim, ylim) sized to include full ground-truth + prediction extent.
 
-    Defaults (`pad=0.08`, `cap=35`) keep the full outer orbit of the OOS IC
-    (15, 20) visible — ground truth reaches y≈27 there — and accommodate the
-    Neural ODE's out-of-sample spiral that pushes predictions out to ~30.
-    Only genuinely divergent predictions (span ratio > 6x ground truth) are
-    clipped to the ground-truth window, so a single blown-up curve cannot
-    squash the rest of the panel to an unreadable strip.
+    Defaults (`pad=0.08`, `cap=35`, floor `-10`) keep the full outer orbit of the
+    OOS IC (15, 20) visible (ground truth reaches y≈27), accommodate the Neural
+    ODE's out-of-sample spiral out to ~30, AND show the baseline Neural ODE's
+    incursion into the negative orthant — predictions that dip to y≈-10 or
+    x≈-10 (LV_NN failure mode on Fig 1c) now render fully instead of being
+    clipped. Only genuinely divergent predictions (span ratio > 6x ground
+    truth) are snapped to the ground-truth window, so a single blown-up curve
+    cannot squash the rest of the panel to an unreadable strip.
     """
     tr = true_tb.reshape(-1, 2)
     pr = pred_tb.reshape(-1, 2)
@@ -192,7 +208,7 @@ def _phase_axis_limits(true_tb, pred_tb, pad=0.08, cap=35.0):
             hi = np.maximum(t_hi, pr.max(0))
     else:
         lo, hi = t_lo, t_hi
-    lo = np.maximum(lo, -2.0)
+    lo = np.maximum(lo, -10.0)
     hi = np.minimum(hi, cap)
     span = hi - lo + 1e-9
     return (
@@ -204,12 +220,28 @@ def _phase_axis_limits(true_tb, pred_tb, pad=0.08, cap=35.0):
 def _plot_phase_portrait_ax(
     ax, pred, true, cfg, n_curves=6,
     title="", with_ylabel=True, add_legend=False,
+    force_negative_window=False,
+    phase_lim: tuple[float, float, float, float] | None = None,
+    title_fontweight: str | None = None,
+    title_fontsize: float | None = None,
+    title_pad: float | None = None,
 ):
     """Overlay predicted (solid) and true (dashed) orbits on one axis.
 
     ``add_legend=True`` adds a neutral legend (Predicted / Ground truth /
     Equilibrium) for stand-alone phase portraits. Leave ``False`` for the
     5-panel figure where the surrounding caption explains the line styles.
+
+    ``force_negative_window=True`` forces both axes to include at least
+    [-10, +maxExtent] so the baseline Neural ODE's spiral into the negative
+    orthant is fully visible (Fig 1c failure mode). Other methods that stay
+    in the positive quadrant leave this flag off and auto-fit.
+
+    ``phase_lim=(xmin, xmax, ymin, ymax)`` overrides auto limits (e.g. the
+    5-panel manuscript figure uses a common window on every method).
+
+    ``title_fontsize`` / ``title_pad`` optionally shrink panel titles for the
+    tight multi-column phase grid.
     """
     pm = _pinode()
     B = min(n_curves, true.shape[1])
@@ -223,15 +255,28 @@ def _plot_phase_portrait_ax(
                 ms=3.0, mew=0)
     xe, ye = pm._lv_equilibrium_point(cfg)
     ax.plot(xe, ye, "k+", ms=7, mew=1.1)
-    xlim, ylim = _phase_axis_limits(true, pred, pad=0.08, cap=35.0)
+    if phase_lim is not None:
+        xlo, xhi, ylo, yhi = phase_lim
+        xlim, ylim = (xlo, xhi), (ylo, yhi)
+    else:
+        xlim, ylim = _phase_axis_limits(true, pred, pad=0.08, cap=35.0)
+        if force_negative_window:
+            xlim = (min(xlim[0], -10.0), xlim[1])
+            ylim = (min(ylim[0], -10.0), ylim[1])
     ax.set_xlim(xlim); ax.set_ylim(ylim)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel(r"Prey $x$", fontsize=PT_LABEL)
     if with_ylabel:
         ax.set_ylabel(r"Predator $y$", fontsize=PT_LABEL)
     if title:
-        # Match TS suptitle (PT_SUP=9pt) so sibling figures have the same size.
-        ax.set_title(title, fontsize=PT_SUP)
+        t_kw: dict[str, Any] = {
+            "fontsize": title_fontsize if title_fontsize is not None else PT_SUP,
+        }
+        if title_fontweight is not None:
+            t_kw["fontweight"] = title_fontweight
+        if title_pad is not None:
+            t_kw["pad"] = title_pad
+        ax.set_title(title, **t_kw)
     if add_legend:
         handles = [
             Line2D([0], [0], color="0.3", ls="-",  lw=1.1),
@@ -428,6 +473,14 @@ def plot_rollout_figures_from_eval(eval_d, plot_base, cfg, title_prefix, ts_oos_
     ics_oos_full = np.asarray(cfg.test_ic_oos, dtype=float)
 
     # OOS phase portrait only — phase_in.png is unused by the manuscript.
+    # For the baseline LV_NN (title prefix starts with "Neural ODE"), force
+    # the axes to include the negative orthant down to -10 on both axes, so
+    # Fig 1c shows the full spiral into biologically-impossible territory —
+    # that failure mode is the whole point of Fig 1c. Other methods auto-fit.
+    force_neg = bool(title_prefix) and (
+        title_prefix.lower().startswith("neural ode")
+        or "lv_nn" in title_prefix.lower()
+    )
     fig, ax = plt.subplots(figsize=FIGSIZE["phase"])
     pretty = "out-of-sample phase portrait"
     full_title = f"{title_prefix}: {pretty}"
@@ -436,6 +489,7 @@ def plot_rollout_figures_from_eval(eval_d, plot_base, cfg, title_prefix, ts_oos_
     _plot_phase_portrait_ax(
         ax, eval_d["oos_pred"], eval_d["oos_true"], cfg,
         title=full_title, add_legend=True,
+        force_negative_window=force_neg,
     )
     savefig_tight(fig, os.path.join(plot_base, "phase_oos.png"), pad_inches=0.11)
     plt.close(fig)
@@ -658,18 +712,38 @@ def plot_all(
 
     # ── fig_phase_portraits (5 panels in a row, figure* width) ─────────
     n = len(methods)
-    fig, axes = plt.subplots(1, n, figsize=FIGSIZE["text"], sharey=True)
-    if n == 1:
-        axes = [axes]
-    for j, (ax, m) in enumerate(zip(axes, methods)):
-        ev = results[m]["eval"]
-        _plot_phase_portrait_ax(
-            ax, ev["oos_pred"], ev["oos_true"], cfg,
-            title=LABELS[m], with_ylabel=(j == 0),
+    # Global rc uses constrained_layout; subplots_adjust is ignored unless
+    # disabled for this figure (tighten suptitle ↔ panel row).
+    with mpl.rc_context({"figure.constrained_layout.use": False}):
+        fig, axes = plt.subplots(
+            1, n, figsize=FIGSIZE["text_phase_row"], sharey=True, sharex=True,
         )
-    fig.suptitle("Phase portraits: out-of-sample initial conditions")
-    savefig_tight(fig, os.path.join(plots_dir, "fig_phase_portraits.png"), pad_inches=0.12)
-    plt.close(fig)
+        if n == 1:
+            axes = [axes]
+        _phase_grid_lim = (-5.0, 30.0, -5.0, 30.0)
+        for j, (ax, m) in enumerate(zip(axes, methods)):
+            ev = results[m]["eval"]
+            ttl = _PHASE_PORTRAIT_GRID_TITLES.get(m, LABELS.get(m, m))
+            _plot_phase_portrait_ax(
+                ax, ev["oos_pred"], ev["oos_true"], cfg,
+                title=ttl,
+                with_ylabel=(j == 0),
+                phase_lim=_phase_grid_lim,
+                title_fontweight=("bold" if m == "MPINODE" else None),
+                title_fontsize=PT_PHASE_GRID_TITLE,
+                title_pad=0.6,
+            )
+        fig.suptitle(
+            "Phase portraits: out-of-sample initial conditions",
+            y=1.0,
+            fontsize=PT_TITLE,
+            va="top",
+        )
+        # Maximize `top` so the suptitle sits immediately above the panel titles;
+        # `bottom` leaves room for shared x tick labels.
+        fig.subplots_adjust(top=0.992, bottom=0.13, wspace=0.14)
+        savefig_tight(fig, os.path.join(plots_dir, "fig_phase_portraits.png"), pad_inches=0.06)
+        plt.close(fig)
 
     # ── fig_long_horizon + fig_hamiltonian (unified 1x3 figure) ──────────
     # Previously these were rendered as separate PNGs then composited in
