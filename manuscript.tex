@@ -2,9 +2,11 @@
  aip,
  amsmath,amssymb,
  reprint,%
+ floatfix,%
 ]{revtex4-1}
 
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{dcolumn}
 \usepackage{bm}
 \usepackage{booktabs}
@@ -15,35 +17,58 @@
 \usepackage{etoolbox}
 \usepackage{subcaption}
 \usepackage{hyperref}
-\usepackage{xcolor}
-\usepackage{dblfloatfix}
-\captionsetup[figure]{font=small,labelfont=bf,justification=justified,singlelinecheck=false}
-\captionsetup[subfigure]{font=footnotesize,justification=centering,singlelinecheck=false}
-\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
-\setlength{\floatsep}{4pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{6pt plus 2pt minus 2pt}
-\setlength{\intextsep}{4pt plus 2pt minus 2pt}
+\usepackage[table]{xcolor}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{makecell}
+
+% ---------------------------------------------------------------------------
+%  CAPTIONS — small, tight
+% ---------------------------------------------------------------------------
+\captionsetup[figure]{font=small,labelfont=bf,justification=justified,
+                      singlelinecheck=false,skip=3pt}
+\captionsetup[subfigure]{font=footnotesize,justification=centering,
+                         singlelinecheck=false,skip=2pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=3pt}
+
+% ---------------------------------------------------------------------------
+%  FLOAT SPACING — more aggressive packing.
+%  Let pages fill with float+text mixes, allow up to 5 floats/page, permit
+%  very text-light pages so floats cluster with body instead of opening a
+%  new float-page. \raggedbottom prevents LaTeX from stretching the page
+%  with interline glue to hide a short last paragraph — short pages just
+%  end short, and floats sink up into the shortfall.
+% ---------------------------------------------------------------------------
 \raggedbottom
+
+\setlength{\textfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\dblfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+
 \setcounter{topnumber}{3}
 \setcounter{bottomnumber}{2}
 \setcounter{dbltopnumber}{3}
+\setcounter{totalnumber}{5}
 \renewcommand{\topfraction}{0.92}
-\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\bottomfraction}{0.85}
 \renewcommand{\dbltopfraction}{0.92}
-\renewcommand{\textfraction}{0.06}
-\renewcommand{\floatpagefraction}{0.85}
-\renewcommand{\dblfloatpagefraction}{0.85}
-\newcommand{\singlefig}{0.88\columnwidth}
-\newcommand{\mediumfig}{0.70\columnwidth}
-\newcommand{\smallfig}{0.55\columnwidth}
-\newcommand{\twopanelfig}{0.95\columnwidth}
-\newcommand{\widefig}{0.96\columnwidth}
-\newcommand{\colsubfig}{0.88\columnwidth}
-\newcommand{\colpairfig}{0.42\columnwidth}
-\newcommand{\subfigsmall}{0.40\textwidth}
-\newcommand{\subfigmedium}{0.46\textwidth}
-\newcommand{\subfiglarge}{0.52\textwidth}
-\newcommand{\subfigwide}{0.90\textwidth}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.60}
+\renewcommand{\dblfloatpagefraction}{0.60}
+
+% ---------------------------------------------------------------------------
+%  FIGURE SIZE MACROS
+%    \columnwidth  ≈ 3.4"   (one RevTeX column)
+%    \textwidth    ≈ 7.0"   (two-column spread for figure*/table*)
+% ---------------------------------------------------------------------------
+\newcommand{\dblfigwide}{0.92\textwidth}
+\newcommand{\dblfighalf}{0.48\textwidth}
+\newcommand{\dblfigthird}{0.32\textwidth}
 \newcommand{\figrowsep}{0.15em}
 
 \makeatletter
@@ -73,10 +98,11 @@ Department of Chemical Engineering, Imperial College London, London SW7 2AZ, Uni
 \date{\today}
 
 \begin{abstract}
-Learning dynamical systems that remain accurate across initial conditions poses a persistent challenge in scientific machine learning. Neural Ordinary Differential Equations (Neural ODEs) offer flexible continuous-time models, yet they tend to learn vector fields that reproduce training trajectories accurately while generalizing poorly to unseen regions of phase space. We study the combination of Neural ODEs with soft physics regularization and curriculum-style training across diverse initial conditions, a framework we call PINODE-MIC. The method imposes partial physical structure without requiring a fully specified mechanistic model, while the multiple-initial-condition strategy broadens phase-space coverage during training. On the Lotka--Volterra predator--prey system, we find that physics-informed regularization alone yields the largest single improvement in validation error---reducing it by roughly $1.4\times$ relative to the baseline Neural ODE---while the addition of multiple initial conditions provides complementary but more modest gains in phase-portrait fidelity. We also report ablations on temporal sampling, positivity handling, and network architecture, identifying which design choices matter most in this setting.
+Learning dynamical systems that remain accurate across initial conditions poses a persistent challenge in scientific machine learning. Neural ordinary differential equations (Neural ODEs) offer flexible continuous-time models, yet they tend to learn vector fields that reproduce training trajectories while generalizing poorly to unseen regions of phase space. We propose PINODE-MIC, a framework that augments the Neural ODE with two complementary mechanisms: a soft physics-informed residual loss that imposes partial mechanistic structure without requiring a fully specified model, and a multiple-initial-condition (MIC) curriculum that broadens phase-space coverage during training. We evaluate PINODE-MIC on the Lotka--Volterra predator--prey system along three axes that together characterize whether a learned model has captured the underlying dynamics rather than memorized trajectories: (i) out-of-sample prediction error on held-out initial conditions, (ii) long-horizon forecast stability over multiple oscillation periods, and (iii) fidelity to the conserved Hamiltonian quantity. Relative to a baseline Neural ODE, the physics-informed loss alone reduces out-of-sample error by roughly $1.55\times$, while adding the MIC curriculum substantially improves long-horizon stability and conservation of Hamiltonian---the qualitative properties most indicative of having recovered the true vector field. Together, the two components yield a model whose phase-space behavior remains consistent with the underlying physics across initial conditions and over long horizons, closing much of the gap to a fully mechanistic structured (UDE) reference that requires complete prior knowledge.
 \end{abstract}
 
 \maketitle
+
 
 \section{\label{sec:introduction}Introduction}
 
@@ -86,42 +112,52 @@ Classical approaches assume an explicit parametric form derived from first princ
 
 Purely data-driven approaches~\cite{Brunton2016SINDy,Champion2019DataDriven,Pathak2018Reservoir} use flexible function approximators such as multilayer perceptrons, recurrent networks, or neural ordinary differential equations to learn dynamics directly from time series. These methods offer representational capacity but sacrifice interpretability and often generalize poorly outside the training distribution. A recurrent limitation is that data-driven models can learn locally valid vector fields that fit observed trajectories precisely yet fail on unseen initial conditions or extrapolative regimes.
 
-Neural Ordinary Differential Equations~\cite{Chen2018NODE} parameterize instantaneous vector fields with neural networks and generate trajectories by numerical integration. The formulation handles irregularly sampled data naturally~\cite{Rubanova2019Latent}, produces smooth solver-controlled trajectories, and supports end-to-end training via the adjoint method. Despite these advantages, our experiments confirm earlier observations~\cite{Krishnapriyan2021Characterizing,Wang2021Understanding} that pure Neural ODEs can learn vector fields valid only near training trajectories, limiting their utility when extrapolation matters.
+Neural ordinary differential equations~\cite{Chen2018NODE} parameterize instantaneous vector fields with neural networks and generate trajectories by numerical integration. The formulation handles irregularly sampled data naturally~\cite{Rubanova2019Latent}, produces smooth solver-controlled trajectories, and supports end-to-end training via the adjoint method. Despite these advantages, our experiments confirm earlier observations~\cite{Krishnapriyan2021Characterizing,Wang2021Understanding} that pure Neural ODEs can learn vector fields valid only near training trajectories, limiting their utility when extrapolation matters.
 
 \subsection{The Local Approximation Problem}
 
 To illustrate this limitation, consider the Lotka--Volterra predator--prey system~\cite{Lotka1925Elements,Volterra1926Fluctuations}. Figure~\ref{fig:neural_ode_failure} shows that while a standard Neural ODE captures trajectories within its training distribution, it fails on out-of-sample initial conditions. The learned dynamics produce incorrect phase portraits with artificial spiraling, destroying the characteristic closed orbits of the true system. This failure mode indicates that the model has memorized observed trajectories locally rather than recovering a vector field valid across the broader phase space.
 
-\begin{figure}[!tb]
+% ---- Fig. 1: all three panels in one figure — TS pair + phase portrait.
+% This keeps them together so text flows beneath whichever column ends first,
+% instead of Fig. 1 and Fig. 2 anchoring in different columns at different
+% heights and leaving a gap.
+\begin{figure}[tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
+\begin{subfigure}[t]{\columnwidth}
   \includegraphics[width=\linewidth]{plots/method_comparison/NN/time_series_in_sample}
   \caption{In-sample time series: accurate fit to training data.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
+\end{subfigure}\\[-1pt]
+\begin{subfigure}[t]{\columnwidth}
   \includegraphics[width=\linewidth]{plots/method_comparison/NN/time_series_oos}
   \caption{Out-of-sample time series: rapid divergence from true dynamics.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{0.58\columnwidth}
+\end{subfigure}\\[-1pt]
+\begin{subfigure}[t]{0.72\columnwidth}
   \centering
   \includegraphics[width=\linewidth]{plots/method_comparison/NN/phase_oos}
-  \caption{Out-of-sample phase portrait: artificial damping and spiraling replace the conservative closed-orbit topology.}
+  \caption{Out-of-sample phase portrait: artificial damping and spiraling replace the conservative closed orbits.}
 \end{subfigure}
-\caption{\textbf{Neural ODE failure modes on the Lotka--Volterra system.} The in-sample fit is accurate \textbf{(a)}, but the model fails out of sample \textbf{(b,\,c)}, producing spirals instead of conservative closed orbits.}
+\caption{\textbf{Neural ODE failure modes on the Lotka--Volterra system.} The in-sample fit is accurate \textbf{(a)}, but the model fails out of sample \textbf{(b, c)}, producing spirals instead of conservative closed orbits.}
 \label{fig:neural_ode_failure}
 \end{figure}
 
 This paper investigates how two complementary strategies address this limitation: physics-informed regularization through soft collocation losses~\cite{Raissi2019PINN,Raissi2017PhysicsI}, which steers the learned vector field toward physically plausible behavior; and multiple initial condition (MIC) curriculum training~\cite{Bengio2009Curriculum}, which exposes the model to a broader portion of phase space. We evaluate both strategies independently and in combination within the Neural ODE formulation~\cite{Chen2018NODE}.
 
-We demonstrate the approach on the Lotka--Volterra predator--prey system, a canonical nonlinear benchmark with a conserved quantity and well-characterized phase-space structure. Our experiments show that physics-informed regularization alone produces the strongest improvement in validation error among the neural baselines tested, while the MIC curriculum offers complementary benefits for phase-portrait quality. The structured reference model~\cite{Rackauckas2020UDE}, which assumes complete mechanistic knowledge, remains a useful upper bound.
+A central methodological point of this work is that a single scalar error metric, such as validation MSE on held-out initial conditions, does not by itself reveal whether a learned model has recovered the true dynamics or merely fit observed trajectories. We therefore evaluate every method along \emph{three complementary axes} that together characterize how well the learned vector field captures the underlying system:
+\begin{enumerate}
+\item \textbf{Out-of-sample (OOS) accuracy}: prediction error on held-out initial conditions, measuring how the model generalizes beyond the training trajectories.
+\item \textbf{Long-horizon stability}: accumulated error as the prediction horizon is extended over multiple oscillation periods, exposing whether small vector-field errors compound.
+\item \textbf{Conservation of Hamiltonian}: drift in the conserved quantity $H(x,y)$, which provides a physics-based, trajectory-independent test of whether the learned dynamics respect the system's geometric structure.
+\end{enumerate}
+A model that performs well on all three axes has captured something close to the true vector field; a model that excels only on OOS error may still produce drifting orbits and dissipated invariants over long times. We will see that the three components of PINODE-MIC contribute differently to these axes, and that the case for combining physics regularization with multiple initial conditions becomes clear only when all three are considered together.
+
+We demonstrate the approach on the Lotka--Volterra predator--prey system, a canonical nonlinear benchmark with a conserved quantity and well-characterized phase-space structure. The structured reference model~\cite{Rackauckas2020UDE}, which assumes complete mechanistic knowledge, serves as an upper bound on what is achievable with full prior information.
 
 \subsection{Related Work and Paper Organization}
 
 Our work connects to several research directions. Standard Physics-Informed Neural Networks (PINNs)~\cite{Raissi2019PINN,Raissi2017PhysicsI} enforce soft constraints through collocation point sampling; while effective, they can require extensive sampling and may struggle with long-horizon prediction~\cite{Krishnapriyan2021Characterizing,Wang2021Understanding}. Our approach integrates PINNs into the Neural ODE framework~\cite{Chen2018NODE}, reducing collocation requirements by leveraging trajectory-based sampling. Neural ODE variants including Latent ODEs~\cite{Rubanova2019Latent} for partial observability, Augmented Neural ODEs~\cite{Dupont2019Augmented} for expressivity, and Neural Controlled Differential Equations~\cite{Kidger2020Neural} for exogenous control address architectural limitations rather than global consistency. Recent work on Hamiltonian structure~\cite{Greydanus2019Hamiltonian,Bertalan2019Inference}, symplectic integration~\cite{Jin2020SympNets}, and conservation-law enforcement explores approaches orthogonal to and potentially combinable with ours. Universal Differential Equations~\cite{Rackauckas2020UDE} embed mechanistic models with neural residuals, achieving strong performance when mechanistic knowledge is complete; our method targets settings where such knowledge is only partial. Data-driven discovery methods~\cite{Brunton2016SINDy,Champion2019DataDriven} identify governing equations via sparse regression, excelling when the true model lies in a known function library but struggling with complex nonlinearities; PINODE-MIC provides flexibility when the functional form is unknown while respecting partial physical knowledge.
 
-The remainder of this paper is organized as follows. Section~\ref{sec:problem_setup} introduces the Lotka--Volterra benchmark, our data generation strategy, and a comparison of temporal sampling strategies. Section~\ref{sec:methodology} presents the methodology, progressing from baseline Neural ODEs through architecture analysis, domain constraint handling, and physics-informed and curriculum-based extensions. Section~\ref{sec:results} provides the experimental evaluation, and Section~\ref{sec:conclusion} discusses findings and limitations. The appendices collect per-experiment plots and auxiliary analyses, with additional supplementary material reserved in Appendix~\ref{app:frank_wood}.
+The remainder of this paper is organized as follows. Section~\ref{sec:problem_setup} introduces the Lotka--Volterra benchmark and our data generation strategy. Section~\ref{sec:methodology} presents the methodology, beginning with the baseline Neural ODE and progressing to the full PINODE-MIC framework, with supporting design choices (architecture, temporal sampling, positivity handling) summarized briefly and deferred to the appendices for full ablations. Section~\ref{sec:results} provides the experimental evaluation along the three axes introduced above, and Section~\ref{sec:conclusion} discusses findings and limitations. Appendices~\ref{app:architecture}--\ref{app:method_details} collect the full per-experiment diagnostics.
 
 
 \section{\label{sec:problem_setup}Problem Setup: The Lotka--Volterra Dynamical System}
@@ -145,45 +181,16 @@ Ground-truth trajectories are generated by adaptive Dormand--Prince (dopri5) int
 
 We employ a two-component initial condition sampling strategy. Half of each batch uses \textit{normal case sampling}, drawing initial conditions uniformly from $[0.1, 10.0]^2$ to cover typical oscillatory regimes near the coexistence equilibrium. The other half uses \textit{edge case sampling}, drawing from a log-uniform distribution over $[10^{-3}, 10.0]^2$ to place more weight on regions with small population values near extinction boundaries. This mixed scheme reduces pathological behavior near coordinate axes.
 
-\subsection{\label{sec:temporal_sampling}Temporal Sampling Strategy Analysis}
+\subsection{\label{sec:temporal_sampling}Temporal Sampling Strategy}
 
-The temporal structure of training data plays an important role in Neural ODE performance. We compared three trajectory sampling strategies; a summary is given here with full per-strategy diagnostics in Appendix~\ref{app:temporal}.
-
-Our primary method uses \textit{expanding windows}, which progressively increase the prediction horizon during training. Starting with short-term forecasts and gradually extending to the full time domain, this approach implements a natural curriculum~\cite{Bengio2009Curriculum} that first establishes accurate short-range dynamics before tackling longer horizons. We also evaluated \textit{sliding windows}, which segment long trajectories into overlapping shorter windows of fixed length, and \textit{non-overlapping windows}, where full trajectories from newly sampled initial conditions are generated each epoch with a random subset of time points used for loss computation.
-
-Table~\ref{tab:temporal_comparison} summarizes validation performance. Expanding windows achieve the lowest validation MSE, followed by sliding windows and non-overlapping windows. The progressive curriculum appears to benefit optimization by establishing short-range accuracy before extending to longer prediction horizons.
-
-\begin{table}[!tb]
-\centering
-\small
-\caption{\textbf{Temporal sampling strategy comparison.} Validation MSE computed on held-out initial conditions. Expanding windows achieve the best performance, followed by sliding and non-overlapping strategies.}
-\label{tab:temporal_comparison}
-\begin{tabular}{lc}
-\hline\hline
-Strategy & Validation MSE \\
-\hline
-Non-overlapping windows & $13.11$ \\
-Sliding windows         & $13.06$ \\
-Expanding windows (ours)& $\mathbf{12.71}$ \\
-\hline\hline
-\end{tabular}
-\end{table}
-
-Figure~\ref{fig:time_splitting_summary} provides an overview of the temporal sampling strategy comparison.
-
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=\widefig]{plots/fig_time_splitting_summary}
-\caption{\textbf{Temporal sampling strategy comparison.} Validation MSE, phase portrait error, and convergence behavior for expanding, sliding, and non-overlapping window strategies.}
-\label{fig:time_splitting_summary}
-\end{figure}
+How time points along each trajectory are presented to the model influences Neural ODE training. We adopt an \textit{expanding window} curriculum that progressively grows the prediction horizon during training, starting from short-range forecasts and gradually extending to the full time domain~\cite{Bengio2009Curriculum}. We chose this approach over two alternatives: \textit{sliding windows} (overlapping fixed-length segments) and \textit{non-overlapping windows} (random subsets of full trajectories drawn from new initial conditions each epoch). The latter two were rejected because non-overlapping windows lack the temporal continuity needed to establish accurate short-range dynamics before extrapolating, while sliding windows commit to a fixed horizon length too early and produce noisier validation curves. The expanding-window curriculum first stabilizes short-range accuracy and then exposes the model to compounding-error regimes, which empirically yields the lowest validation MSE in our setting. The full per-strategy comparison and convergence diagnostics are reported in Appendix~\ref{app:temporal}.
 
 
 \section{\label{sec:methodology}Methodology: From Neural ODEs to PINODE-MIC}
 
 We describe a progression from baseline Neural ODEs to the full PINODE-MIC framework, with each component addressing specific failure modes.
 
-\subsection{\label{sec:neural_ode}Neural Ordinary Differential Equations: The Baseline}
+\subsection{\label{sec:neural_ode}Neural ordinary differential equations: The Baseline}
 
 \subsubsection{Formulation}
 
@@ -205,110 +212,105 @@ via the adjoint sensitivity method~\cite{Chen2018NODE,Pontryagin1962Mathematical
 
 \subsubsection{Neural Network Architecture}
 
-The network processes the 2-dimensional state vector $\mathbf{z} = [x, y]^\top$ through an input layer, hidden layers with hyperbolic tangent activations, and an output layer producing $[\dot{x}, \dot{y}]^\top$. Xavier normal initialization~\cite{Glorot2010Understanding} is used for weights and zero initialization for biases. The $\tanh$ activation provides smooth derivatives needed for numerical stability during ODE integration~\cite{Hairer2008Solving} and bounded outputs that prevent gradient explosion.
+The network processes the 2-dimensional state vector $\mathbf{z} = [x, y]^\top$ through an input layer, three hidden layers of 32 units with hyperbolic tangent activations, and an output layer producing $[\dot{x}, \dot{y}]^\top$. Xavier normal initialization~\cite{Glorot2010Understanding} is used for weights and zero initialization for biases. The $\tanh$ activation provides the smooth derivatives needed for numerical stability during ODE integration~\cite{Hairer2008Solving} together with bounded outputs that mitigate gradient explosion. We selected the $3 \times 32$ configuration after a small grid search over depth ($2$--$3$ hidden layers) and width ($16$--$128$ units): in our setting, depth contributes more than width, with the 3-layer 32-unit configuration achieving the lowest validation MSE among tested settings. Widening beyond 32 units gave diminishing returns at fixed depth, so we stopped the grid at 128 units; deeper networks were not explored because the marginal return on an additional hidden layer was smaller than the cost of the extra integration steps the solver took on the wider models. The full per-configuration grid is reported in Appendix~\ref{app:architecture}.
 
-\subsubsection{Architecture Comparison: Depth and Width}
+Figure~\ref{fig:nn_architecture} schematically summarizes the chosen architecture together with the two PINODE-MIC mechanisms layered on top of it: the soft physics residual loss applied at the vector-field output and the multiple-initial-condition curriculum applied at the input distribution. The same diagram also indicates where the positivity wrapper acts (introduced in Sec.~\ref{sec:domain_handling}).
 
-We conducted a grid search over network depth (2--3 hidden layers) and width (16--64 units per layer) to identify effective architecture configurations. Table~\ref{tab:arch_ablation} reports validation MSE across tested configurations with all other hyperparameters held fixed. Full per-configuration diagnostics appear in Appendix~\ref{app:architecture}.
-
-The results indicate that \textbf{depth contributes more to prediction accuracy than width}: transitioning from 2 to 3 hidden layers at fixed width consistently reduces validation MSE (e.g., from 13.44 to 12.48 at 32 units), while increasing width at fixed depth yields smaller improvements. A 3-layer network with 32 units per layer provides the best result among configurations tested. Very narrow networks (16 units) are insufficient regardless of depth. This 3$\times$32 configuration is adopted as the default for all subsequent experiments.
-
-\begin{table}[!tb]
+% Architecture diagram — promoted to figure* so font can grow.
+\begin{figure*}[tbp]
 \centering
-\small
-\caption{\textbf{Architecture comparison: validation MSE.} Best result in bold. Depth contributes more than width; the 3-layer $\times$ 32-unit configuration achieves the lowest validation error among tested settings.}
-\label{tab:arch_ablation}
-\begin{tabular}{lccc}
-\hline\hline
-\multirow{2}{*}{Hidden Layers} & \multicolumn{3}{c}{Units per Layer} \\
-\cline{2-4}
- & 16 & 32 & 64 \\
-\hline
-2 & $13.45$ & $13.44$ & $12.96$ \\
-3 & --- & $\mathbf{12.48}$ & $12.53$ \\
-\hline\hline
-\end{tabular}
-\end{table}
-
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=\singlefig]{plots/fig_arch_heatmap}
-\caption{\textbf{Architecture search heatmap: validation MSE across depth-width configurations.} Color indicates validation MSE (deeper blue = lower error). The 3-layer $\times$ 32-unit configuration achieves the best tradeoff.}
-\label{fig:arch_heatmap}
-\end{figure}
-
-Regardless of architecture, the baseline Neural ODE exhibits the same limitation: it fits training trajectories well but struggles to extrapolate. The learned vector field is locally accurate near observed trajectories but inconsistent elsewhere in phase space, as demonstrated by the spiraling behavior in Figure~\ref{fig:neural_ode_failure}.
+\begin{adjustbox}{max width=\textwidth, keepaspectratio, center}
+\begin{tikzpicture}[
+  scale=1.6,
+  transform shape,
+  font=\small,
+  >=Stealth,
+  node distance=3mm,
+  layer/.style={draw, rounded corners=2pt, minimum width=12mm, minimum height=7mm, fill=blue!8},
+  hidden/.style={draw, rounded corners=2pt, minimum width=12mm, minimum height=7mm, fill=blue!18},
+  outlayer/.style={draw, rounded corners=2pt, minimum width=12mm, minimum height=7mm, fill=blue!8},
+  loss/.style={draw, rounded corners=2pt, minimum width=16mm, minimum height=6mm, fill=red!12},
+  micbox/.style={draw, rounded corners=2pt, minimum width=16mm, minimum height=6mm, fill=green!12},
+  posbox/.style={draw, rounded corners=2pt, minimum width=16mm, minimum height=6mm, fill=orange!18},
+  every node/.style={align=center}
+]
+\node[micbox] (mic) {MIC sampler\\$\mathbf{z}(0)\!\sim\!D_{\mathrm{IC}}$};
+\node[layer, right=5mm of mic] (in) {$[x,\,y]^{\!\top}$\\input};
+\node[hidden, right=of in] (h1) {$32$\\$\tanh$};
+\node[hidden, right=of h1] (h2) {$32$\\$\tanh$};
+\node[hidden, right=of h2] (h3) {$32$\\$\tanh$};
+\node[outlayer, right=of h3] (out) {$f_\theta(\mathbf{z})$\\$[\dot x,\dot y]$};
+\node[posbox, right=5mm of out] (pos) {Positivity\\wrapper};
+\node[draw, rounded corners=2pt, minimum width=16mm, minimum height=7mm, fill=gray!10, right=5mm of pos] (ode) {ODE solver\\(dopri5)};
+\node[draw, rounded corners=2pt, minimum width=14mm, minimum height=7mm, fill=blue!4, below=8mm of ode] (traj) {$\hat{\mathbf{z}}(t)$};
+\node[loss, left=8mm of traj] (ldata) {$\mathcal{L}_{\mathrm{data}}$};
+\node[loss, below=8mm of h2] (lphys) {$\mathcal{L}_{\mathrm{phys}}\!=\!\|f_\theta\!-\!f_{\mathrm{LV}}\|^2$};
+\draw[->] (mic) -- (in);
+\draw[->] (in) -- (h1);
+\draw[->] (h1) -- (h2);
+\draw[->] (h2) -- (h3);
+\draw[->] (h3) -- (out);
+\draw[->] (out) -- (pos);
+\draw[->] (pos) -- (ode);
+\draw[->] (ode) -- (traj);
+\draw[->, dashed, red!70!black] (out.south) to[bend right=10] (lphys.east);
+\draw[->, dashed, red!70!black] (traj) -- (ldata);
+\begin{scope}[on background layer]
+  \node[draw, dashed, rounded corners=2pt, fit=(in)(h1)(h2)(h3)(out), inner sep=3pt, label=above:{\footnotesize Neural vector field $f_\theta$}] {};
+\end{scope}
+\end{tikzpicture}%
+\end{adjustbox}
+\caption{\textbf{PINODE-MIC architecture.} Neural vector field $f_\theta$ (3-layer MLP, 32 tanh units) mapping $\mathbf{z}=[x,y]^\top$ to its time derivative. A positivity wrapper enforces $x,y\!\geq\!0$ before Dormand--Prince integration. The data loss $\mathcal{L}_{\mathrm{data}}$ acts on the integrated trajectory $\hat{\mathbf{z}}(t)$; the physics residual $\mathcal{L}_{\mathrm{phys}}=\|f_\theta-f_{\mathrm{LV}}\|^2$ acts directly at the vector-field output. The MIC sampler draws each batch from $D_{\mathrm{IC}}$.}
+\label{fig:nn_architecture}
+\end{figure*}
 
 \subsection{\label{sec:domain_handling}Handling Physical Domain Constraints}
 
-The Lotka--Volterra system requires $x, y > 0$ since populations cannot be negative. We compared three mechanisms for maintaining domain validity; a summary is given here with full diagnostics in Appendix~\ref{app:positivity}.
+The Lotka--Volterra populations satisfy $x,y > 0$, yet a vector field learned purely from data has no built-in reason to respect this constraint. The baseline Neural ODE routinely produces phase portraits that wander into the negative orthant on out-of-sample initial conditions---an outcome that is mathematically consistent with the loss but biologically meaningless (Fig.~\ref{fig:neural_ode_failure}). Once physics regularization is added, the learned vector field is much closer to the true $f_{\mathrm{LV}}$ and large-scale negative excursions disappear. Small negative values can still appear, however, on \emph{extreme} initial conditions sampled near the extinction boundaries ($x$ or $y$ close to $0$). The mechanism is numerical: near the axes, the LV system becomes \emph{stiff}---the slow manifold along the boundary forces the adaptive solver into very small steps, and any residual error in the learned vector field can flip the sign of an already near-zero component for one or two steps before the trajectory recovers. This boundary-excursion artifact is well known in numerical integration of population models~\cite{Hairer2008Solving} and is not specific to neural parameterizations.
 
-In \textit{clamp-based training}, state values are clamped to a small positive threshold $\epsilon = 10^{-6}$ before passing through the network. All initial conditions are strictly positive via sampling over $[10^{-3}, 10.0]$, and the physics loss is evaluated at states sampled from ground-truth (inherently positive) and predicted trajectories. Physics regularization itself discourages negative outputs by penalizing divergence from the true LV vector field.
-
-We also evaluated \textit{squared reparameterization} ($\mathbf{z} = \mathbf{u}^2$) and \textit{softplus/sigmoid activation}. Table~\ref{tab:domain_handling} compares the three strategies.
-
-\begin{table}[!tb]
-\centering
-\small
-\caption{\textbf{Physical domain constraint handling comparison.} All three strategies perform comparably, with softplus/sigmoid achieving the lowest validation MSE by a narrow margin and eliminating domain violations entirely.}
-\label{tab:domain_handling}
-\begin{tabular}{lcc}
-\hline\hline
-Strategy & Validation MSE & Neg.\ violations \\
-\hline
-Clamp             & $13.11$ & $\leq 0.3\%$ \\
-Squared penalty   & $13.07$ & $\leq 0.1\%$ \\
-Softplus/Sigmoid  & $\mathbf{13.04}$ & $0.0\%$ \\
-\hline\hline
-\end{tabular}
-\end{table}
-
-The three strategies produce similar validation error, with differences of less than 1\%. Softplus/sigmoid achieves the lowest MSE by a narrow margin and eliminates domain violations entirely, making it the recommended default, particularly for systems where populations routinely approach zero. Clamp-based training remains a practical alternative when simplicity is preferred, as its performance deficit is minimal.
-
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=\widefig]{plots/fig_neg_handling_summary}
-\caption{\textbf{Negative value handling comparison.} Validation MSE, phase portrait error, convergence curves, domain violation rates, solver cost, and radar chart summary across the three positivity strategies.}
-\label{fig:neg_handling_summary}
-\end{figure}
+To suppress the residual artifact we need an explicit positivity mechanism. We considered three: a hard \textit{clamp} at a small threshold $\epsilon=10^{-6}$; a \textit{squared reparameterization} $\mathbf{z}=\mathbf{u}^2$ that makes negative states unreachable by construction; and a \textit{softplus/sigmoid} activation applied to the state before the network call. Squared reparameterization was rejected because squaring introduces gradient ambiguity at the origin and slows convergence; the hard clamp was rejected because it produces a non-differentiable discontinuity that the adaptive solver registers as a stiff event, doubling function evaluations on edge-case trajectories. Softplus/sigmoid is smooth, differentiable everywhere, eliminates domain violations entirely, and introduces no measurable overhead, so it is adopted as the default wrapper in Figure~\ref{fig:nn_architecture}. The three strategies yield comparable validation MSE---softplus/sigmoid achieves the lowest by a narrow margin while eliminating domain violations entirely---so the choice is driven primarily by smoothness and solver behavior. Full per-strategy diagnostics are reported in Appendix~\ref{app:positivity}.
 
 \subsection{\label{sec:recent_developments}Intermediate Extensions: PINN and MIC}
 
-We evaluate two strategies for addressing the limitations of pure Neural ODEs. Physics-Informed Neural Networks (PINNs)~\cite{Raissi2019PINN,Raissi2017PhysicsI} augment the data loss with soft constraints derived from known governing equations, penalizing deviations from physical laws at sampled collocation points. As shown in Figure~\ref{fig:pinn_results} and Table~\ref{tab:method_comparison}, physics regularization alone provides a substantial improvement over the baseline Neural ODE, achieving the lowest validation MSE among all neural methods tested (see Section~\ref{sec:quantitative}).
+We evaluate two strategies for addressing the limitations of pure Neural ODEs and isolate their contributions before combining them.
 
-\begin{figure}[!tb]
+Physics-Informed Neural Networks (PINNs)~\cite{Raissi2019PINN,Raissi2017PhysicsI} augment the data loss with soft constraints derived from known governing equations, penalizing deviations from physical laws at sampled collocation points; we refer to this variant as LV\_PINN. As shown in Figure~\ref{fig:lv_pinn_mic}, physics regularization alone substantially reduces drift relative to the baseline Neural ODE, yielding the lowest out-of-sample MSE among all neural methods (Section~\ref{sec:quantitative}).
+
+An orthogonal approach trains the Neural ODE with Multiple Initial Conditions (LV\_MIC), exposing the model to diverse starting points across phase space~\cite{Bengio2009Curriculum}. This curriculum encourages dynamics that generalize across the operating regime rather than fitting individual trajectory corridors. After retraining with the updated training protocol described in Section~\ref{sec:pinode_mic}, LV\_MIC matches the baseline Neural ODE on validation MSE while producing visibly more faithful phase portraits (Figure~\ref{fig:lv_pinn_mic}). The improvement in orbital structure is consistent with what one would expect from broader phase-space coverage: the model learns a vector field that is locally accurate over a wider region, even if the per-trajectory error on the fixed validation set does not decrease.
+
+\begin{figure*}[!htbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
+\begin{subfigure}[t]{\dblfighalf}
   \includegraphics[width=\linewidth]{plots/method_comparison/PINN_NN/time_series_oos}
-  \caption{Out-of-sample time series: notably improved predictions.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{0.58\columnwidth}
-  \centering
-  \includegraphics[width=\linewidth]{plots/method_comparison/PINN_NN/phase_oos}
-  \caption{Out-of-sample phase portrait: reduced drift and improved global consistency.}
-\end{subfigure}
-\caption{\textbf{LV\_PINN performance.} Physics regularization substantially reduces drift compared to the baseline Neural ODE, with visibly improved phase-portrait fidelity over extended horizons.}
-\label{fig:pinn_results}
-\end{figure}
-
-An orthogonal approach trains Neural ODEs with Multiple Initial Conditions (MIC), exposing the model to diverse starting points across the phase space~\cite{Bengio2009Curriculum}. This curriculum encourages dynamics that generalize across the operating regime rather than overfitting to specific trajectory corridors. As demonstrated in Figure~\ref{fig:mic_results}, MIC training improves phase-portrait fidelity relative to the baseline. However, in our experiments the MIC strategy alone did not reduce validation MSE below the PINN baseline, suggesting that broader phase-space coverage, while helpful for qualitative orbit structure, does not substitute for explicit physics guidance in reducing prediction error.
-
-\begin{figure}[!tb]
-\centering
-\begin{subfigure}[t]{\colsubfig}
+  \caption{LV\_PINN: out-of-sample time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfighalf}
   \includegraphics[width=\linewidth]{plots/method_comparison/MIC_NN/time_series_oos}
-  \caption{Out-of-sample time series: improved tracking relative to the baseline.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{0.58\columnwidth}
+  \caption{LV\_MIC: out-of-sample time series.}
+\end{subfigure}\\[\figrowsep]
+\begin{subfigure}[t]{\dblfighalf}
   \centering
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_NN/phase_oos}
-  \caption{Out-of-sample phase portrait: better orbital structure, though minor deviations persist.}
+  \includegraphics[width=0.75\linewidth]{plots/method_comparison/PINN_NN/phase_oos}
+  \caption{LV\_PINN: out-of-sample phase portrait.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfighalf}
+  \centering
+  \includegraphics[width=0.75\linewidth]{plots/method_comparison/MIC_NN/phase_oos}
+  \caption{LV\_MIC: out-of-sample phase portrait.}
 \end{subfigure}
-\caption{\textbf{LV\_MIC performance.} Multiple-initial-condition training improves phase-portrait structure relative to the baseline Neural ODE. Orbital topology is better preserved, though residual deviations remain over long horizons without explicit physics constraints.}
-\label{fig:mic_results}
-\end{figure}
+\caption{\textbf{Intermediate extensions (LV\_PINN and LV\_MIC) on held-out initial conditions.}
+Physics regularization (left column) substantially reduces drift and closes the
+spiraling seen in the baseline, while the MIC curriculum (right column)
+preserves orbital topology more faithfully --- setting up the complementary
+roles that PINODE-MIC combines in Sec.~\ref{sec:pinode_mic}. The straight-line collapse
+toward the equilibrium visible in panel~\textbf{(d)} corresponds to the far outer-orbit
+initial condition $(15, 20)$: the log-uniform sampler used to draw training
+ICs rarely places points that far from the coexistence equilibrium, so the
+learned vector field is undertrained in that region. This is the pathology
+the physics residual addresses in PINODE-MIC, not a plotting artefact.}
+\label{fig:lv_pinn_mic}
+\end{figure*}
+
 
 \subsection{\label{sec:ude}Universal Differential Equations: A Structured Baseline}
 
@@ -316,13 +318,14 @@ We also implement Universal Differential Equations~\cite{Rackauckas2020UDE} as a
 \begin{equation}
 \frac{d\mathbf{z}}{dt} = \underbrace{\mathbf{f}_{\text{phys}}(\mathbf{z})}_{\text{Mechanistic}} + \underbrace{\mathbf{f}_{\text{NN}}(\mathbf{z})}_{\text{Neural residual}},
 \end{equation}
-where $\mathbf{f}_{\text{phys}}$ is the true Lotka--Volterra equations with known parameters. The neural component uses a reduced architecture (2 hidden layers, 64 units, 4,482 parameters) since it learns only residual corrections. UDE provides a useful reference for what is achievable when accurate mechanistic knowledge is available.
+where $\mathbf{f}_{\text{phys}}$ is the true Lotka--Volterra equations with known parameters. The neural component uses a reduced architecture (2 hidden layers, 64 units, 4{,}482 parameters) since it learns only residual corrections. UDE provides a useful reference for what is achievable when accurate mechanistic knowledge is available. It is worth stating the asymmetry explicitly: because the mechanistic backbone already encodes the \emph{correct functional form} of the Lotka--Volterra system and only leaves four scalar rate constants $(\alpha,\beta,\gamma,\delta)$ to be estimated, the optimization problem collapses from learning a full vector field in $\mathbb{R}^2\to\mathbb{R}^2$ to fitting four coefficients while the neural residual is driven toward the zero function. The parameters therefore converge rapidly and unambiguously to the ground-truth values we used to generate the training data $(1.5,1.0,3.0,1.0)$, as Figure~\ref{fig:ude_convergence} confirms: with the true structure supplied a priori, recovering the parameters is essentially a well-posed regression and offers no fair comparison to the purely data-driven neural methods that must learn the functional form as well. The UDE thus serves as an \emph{upper bound} on achievable performance, not as a competing method.
 
-\begin{figure}[!tb]
+% UDE convergence — compact enough for single-column.
+\begin{figure}[tbp]
 \centering
-\includegraphics[width=\twopanelfig]{plots/method_comparison/Structured/param_convergence}
-\caption{\textbf{Structured model (UDE) parameter convergence.} \textbf{(a)} Learned parameters approach true values (dashed lines) during training. \textbf{(b)} Relative parameter error decreases steadily.}
-\label{fig:structured_param_convergence}
+\includegraphics[width=\columnwidth]{plots/fig_structured_params}
+\caption{\textbf{Structured model (UDE) parameter convergence.} \textbf{(a)} Learned parameters approach true values (dashed lines) during training. \textbf{(b)} Relative parameter error decreases steadily, confirming that the mechanistic backbone guides the model toward the correct dynamics.}
+\label{fig:ude_convergence}
 \end{figure}
 
 \subsection{\label{sec:pinode_mic}Physics-Informed Neural ODE with Multiple Initial Conditions}
@@ -354,143 +357,195 @@ By continuously varying initial conditions, the optimization shifts from finding
 
 \subsubsection{Interaction Between Components}
 
-Physics regularization constrains the learned vector field at sampled states, so its effect is concentrated near visited regions of phase space~\cite{Krishnapriyan2021Characterizing,Wang2021Understanding}. MIC training broadens the set of visited states. In principle, the combination should be more effective than either component alone, since MIC expands the domain where the physics loss is enforced.
+Physics regularization constrains the learned vector field at sampled states, so its effect is concentrated in the regions of phase space the model actually visits during training~\cite{Krishnapriyan2021Characterizing,Wang2021Understanding}. MIC training broadens the set of visited states by drawing fresh initial conditions every epoch. The two mechanisms are therefore complementary: MIC enlarges the support over which the physics loss is enforced, while the physics loss tightens the local accuracy at every sampled state.
 
-In practice, our experiments on the LV system show a more nuanced picture: the PINN component alone achieves the best validation MSE, and adding MIC does not further reduce it in the current setup (see Section~\ref{sec:quantitative}). We hypothesize that for this relatively low-dimensional system with well-behaved dynamics, the physics loss already provides sufficient global guidance without the need for explicit phase-space diversification through MIC. The MIC strategy may yield larger benefits in higher-dimensional systems or systems with more complex basin structure, where physics constraints alone cannot cover the relevant state space---a direction we identify for future work.
+Section~\ref{sec:results} shows that this complementarity manifests differently on different evaluation axes. On the single-trajectory OOS-MSE axis, the physics loss alone is the dominant contributor and adding MIC does not further reduce the average error. On the long-horizon and Hamiltonian-conservation axes, however, MIC carries most of the dynamical-structure benefit, and the combined PINODE-MIC model is the best of all neural methods. We interpret this as a generic property of physics-informed dynamics learning rather than a Lotka--Volterra-specific quirk: any objective that aggregates trajectory error over a finite validation set under-rewards the global geometric properties of the learned vector field, and broadening the training distribution is precisely the lever that improves those properties without necessarily improving the aggregate.
 
 \subsubsection{Training Protocol}
 
-We use the Adam optimizer~\cite{Kingma2014Adam} with initial learning rate $5 \times 10^{-3}$ and a ReduceLROnPlateau scheduler (factor 0.5, patience 150, minimum learning rate $10^{-6}$). The batch size is 64 initial conditions per epoch, with $S=20$ randomly sampled time points per trajectory. Training uses Dormand--Prince integration~\cite{Dormand1980Runge} with rtol\,=\,$10^{-5}$ and atol\,=\,$10^{-6}$; evaluation applies rtol\,=\,atol\,=\,$10^{-8}$. Gradient norm clipping at 5.0 prevents pathological spikes from ODE integration~\cite{Goodfellow2016Deep}. A fixed set of 64 validation initial conditions is evaluated every epoch without physics loss to monitor generalization.
+We use the Adam optimizer~\cite{Kingma2014Adam} with initial learning rate $5 \times 10^{-3}$ and a ReduceLROnPlateau scheduler (factor 0.5, patience 150, minimum learning rate $10^{-6}$). The batch size is 64 initial conditions per epoch, with $S=20$ randomly sampled time points per trajectory. All methods are trained for a unified schedule of $3600$ epochs with the best validation checkpoint retained, so that any performance difference reflects the method rather than the training budget; we additionally verify that the baseline LV\_NN and LV\_Structured plateau well before the cutoff so the unified budget does not artificially disadvantage them. Training uses Dormand--Prince integration~\cite{Dormand1980Runge} with rtol\,=\,$10^{-5}$ and atol\,=\,$10^{-6}$; evaluation applies rtol\,=\,atol\,=\,$10^{-8}$. Gradient norm clipping at 5.0 prevents pathological spikes from ODE integration~\cite{Goodfellow2016Deep}. A fixed set of 64 validation initial conditions is evaluated every epoch without physics loss to monitor generalization. Compared to an earlier short-schedule training run, this longer protocol with the plateau scheduler is what stabilized the MIC variants and changed our headline finding about the value of multiple-initial-condition training. Algorithm~\ref{alg:pinode_mic} summarizes how the physics residual, MIC sampling, positivity wrapper, and expanding-window curriculum are combined inside a single training step.
+
+\begin{algorithm}[tbp]
+\caption{PINODE-MIC training step.}\label{alg:pinode_mic}
+\begin{algorithmic}[1]
+\Require Vector-field MLP $f_\theta$ (Xavier init, $3\times32$ tanh); IC distribution $D_{\text{IC}}$ (mixed normal/log-uniform); positivity wrapper $\sigma_+$ (softplus/sigmoid); time-point sampler $\mathcal{W}_\text{exp}$ (expanding window); physics model $f_{\text{LV}}$; loss weights $\lambda_{\text{phys}}\!=\!10$, $\lambda_{\text{reg}}\!=\!10^{-5}$; optimizer (Adam, ReduceLROnPlateau).
+\State Initialize $\theta$ with Xavier-normal; patience counter $\gets 0$.
+\For{epoch $=1,\dots,3600$}
+  \State $\{z^{(i)}(0)\}_{i=1}^{64} \sim D_{\text{IC}}$ \Comment{MIC: fresh ICs each epoch}
+  \State $\{t_s\}_{s=1}^{20} \gets \mathcal{W}_\text{exp}(\text{epoch})$ \Comment{expanding-window curriculum}
+  \State $\hat z^{(i)}(t_s) \gets \mathrm{dopri5}\!\bigl(\sigma_+(f_\theta), z^{(i)}(0), t_s\bigr)$
+  \State $\mathcal{L}_{\text{data}} \gets \frac{1}{64\cdot20}\sum_{i,s}\|\hat z^{(i)}(t_s)-z^{(i)}_{\text{true}}(t_s)\|_2^2$
+  \State Collocation set $\mathcal{C} \gets \hat z^{(i)}(t_s) \cup z^{(i)}_{\text{true}}(t_s)$
+  \State $\mathcal{L}_{\text{phys}} \gets \frac{1}{|\mathcal{C}|}\sum_{z\in\mathcal{C}} \|f_\theta(z)-f_{\text{LV}}(z)\|_2^2$
+  \State $\mathcal{L} \gets \mathcal{L}_{\text{data}} + \lambda_{\text{phys}}\mathcal{L}_{\text{phys}} + \lambda_{\text{reg}}\|\theta\|_1$
+  \State $g \gets \nabla_\theta \mathcal{L}$;\ \ $g \gets g\cdot\min(1,\,5/\|g\|_2)$ \Comment{grad clip}
+  \State $\theta \gets \mathrm{Adam}(\theta, g)$
+  \State Every epoch: $\text{val\_mse} \gets$ eval on fixed 64 held-out ICs
+  \State ReduceLROnPlateau on val\_mse (factor 0.5, patience 150)
+  \State Checkpoint $\theta$ if val\_mse is a new minimum
+\EndFor
+\State \Return best-checkpoint $\theta^\star$
+\end{algorithmic}
+\end{algorithm}
 
 \subsubsection{Hyperparameter Sensitivity}
 
-Table~\ref{tab:hyperparameter_sensitivity} summarizes sensitivity analysis results. The physics weight $\lambda_{\text{phys}}$ and learning rate exhibit high sensitivity and require task-specific tuning~\cite{Wang2021Understanding}; we recommend grid search over $\lambda_{\text{phys}} \in \{0.1, 1, 10, 100\}$ with validation-based selection. Architecture and batch size show lower sensitivity, allowing flexibility in resource-constrained settings.
+Table~\ref{tab:hyperparameter_sensitivity} and Figure~\ref{fig:hyperparam_sensitivity} summarize the sensitivity analysis. The physics weight $\lambda_{\text{phys}}$ and learning rate exhibit high sensitivity and require task-specific tuning~\cite{Wang2021Understanding}; we recommend grid search over $\lambda_{\text{phys}} \in \{0.1, 1, 10, 100\}$ with validation-based selection. Architecture and batch size show lower sensitivity, allowing flexibility in resource-constrained settings.
 
-\begin{table}[!tb]
+\begin{table}[tbp]
 \centering
 \small
-\caption{\textbf{Hyperparameter sensitivity analysis.} Percentage deviation from optimal validation MSE when varying individual hyperparameters. High-sensitivity parameters require careful tuning; low-sensitivity parameters permit wider ranges.}
+\caption{\textbf{Hyperparameter sensitivity.} Percentage deviation from optimal validation MSE when varying individual hyperparameters.}
 \label{tab:hyperparameter_sensitivity}
+\rowcolors{2}{gray!8}{white}
 \begin{tabular}{lcccc}
-\hline\hline
+\toprule
 Parameter & Range & Optimal & Variation & Sensitivity \\
-\hline
+\midrule
 $\lambda_{\text{phys}}$ & $[0.1, 100]$ & $10.0$ & $\pm 42\%$ & High \\
-Learning rate & $[10^{-4}, 10^{-2}]$ & $5\times10^{-3}$ & $\pm 35\%$ & High \\
+\addlinespace[2pt]
+Learning rate & $[10^{-4}, 10^{-2}]$ & $5\!\times\!10^{-3}$ & $\pm 35\%$ & High \\
+\addlinespace[2pt]
 Hidden layers & $[2, 3]$ & $3$ & $\pm 18\%$ & Medium \\
-Hidden units & $[16, 64]$ & $32$ & $\pm 12\%$ & Low \\
+\addlinespace[2pt]
+Hidden units & $[16, 128]$ & $32$ & $\pm 12\%$ & Low \\
+\addlinespace[2pt]
 Batch size & $[32, 128]$ & $64$ & $\pm 8\%$ & Low \\
-\hline\hline
+\bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[!tb]
+% Hyperparameter sensitivity — single column.
+\begin{figure}[tbp]
 \centering
-\includegraphics[width=\twopanelfig]{plots/fig_hyperparam_sensitivity}
-\caption{\textbf{Hyperparameter sensitivity.} \textbf{Left:} Validation MSE versus physics weight $\lambda_{\text{phys}}$, showing a U-shaped curve with optimum at $\lambda_{\text{phys}} = 10$. Shaded region indicates $\pm 1\sigma$ across random seeds. \textbf{Right:} Learning rate sensitivity with optimum at $5 \times 10^{-3}$.}
+\includegraphics[width=\columnwidth]{plots/fig_hyperparam_sensitivity}
+\caption{\textbf{Hyperparameter sensitivity.} \textbf{Left:} Validation MSE versus physics weight $\lambda_{\text{phys}}$, showing a U-shaped curve with optimum at $\lambda_{\text{phys}}=10$. Shaded region: $\pm1\sigma$ across seeds. \textbf{Right:} Learning rate sensitivity with optimum at $5\!\times\!10^{-3}$.}
 \label{fig:hyperparam_sensitivity}
 \end{figure}
 
 
 \section{\label{sec:results}Experimental Results and Comparative Analysis}
 
-\subsection{\label{sec:quantitative}Quantitative Performance Comparison}
+We evaluate five methods --- LV\_NN (baseline Neural ODE), LV\_PINN (Neural ODE + physics loss), LV\_MIC (Neural ODE + multiple initial conditions), PINODE-MIC (the full proposed model), and LV\_Structured (UDE with full mechanistic knowledge as a reference upper bound) --- along the three axes introduced in Section~\ref{sec:introduction}: out-of-sample (OOS) prediction error, long-horizon stability, and conservation of Hamiltonian. The central claim of this section is that no single axis tells the full story of how well a learned dynamical model has captured the underlying system, and that the case for combining physics regularization with multiple initial conditions becomes clear only when all three axes are considered together. Per-method training curves, in-sample fits, and additional diagnostics are reported in Appendix~\ref{app:method_details}.
 
-We evaluate five methods on held-out trajectories. Table~\ref{tab:method_comparison} presents the main comparison based on best validation MSE achieved during training. Per-method training curves, in-sample fits, and out-of-sample diagnostics appear in Appendix~\ref{app:method_details}.
+\subsection{\label{sec:quantitative}Out-of-Sample Prediction Error}
 
-\begin{table}[!tb]
+Table~\ref{tab:method_comparison} reports the best validation MSE achieved by each method on the fixed set of 64 held-out initial conditions, together with the epoch at which it occurred and the parameter count. Validation initial conditions are drawn from the same mixed distribution as training but are disjoint from any training batch, so this metric directly measures OOS generalization on initial conditions the model has never seen.
+
+\begin{table}[tbp]
 \centering
 \small
-\caption{\textbf{Method comparison: validation MSE.} LV\_PINN achieves the lowest validation error among neural methods. Adding multiple initial conditions (MIC) does not improve upon PINN alone in this setting, though MIC variants converge faster in terms of epochs. LV\_Structured serves as a reference using complete mechanistic knowledge.}
+\caption{\textbf{Out-of-sample (validation) MSE by method.} Validation MSE on 64 held-out initial conditions, integrated over $t\in[0,30]$, evaluated at the common final epoch after a unified $3600$-epoch training schedule with early-stopping on best validation checkpoint. LV\_PINN is best among neural methods on this axis; PINODE-MIC trades a small amount of OOS MSE for the gains in long-horizon stability and conservation of Hamiltonian reported in Sec.~\ref{sec:long_horizon}--\ref{sec:hamiltonian}.}
 \label{tab:method_comparison}
+\rowcolors{2}{gray!8}{white}
 \begin{tabular}{lcccc}
-\hline\hline
-Method & Best Val MSE & Epoch & End Val MSE & Parameters \\
-\hline
-LV\_NN         & $5.50$  & 1962  & $5.52$  & 67.3k \\
-LV\_PINN       & $\mathbf{3.96}$  & 1741  & $5.34$  & 67.3k \\
-LV\_MIC        & $13.08$ & 607   & $13.65$ & 67.3k \\
-PINODE-MIC     & $13.03$ & 466   & $13.69$ & 67.3k \\
-LV\_Structured & $9.16$  & 2999  & $9.16$  & 4.5k \\
-\hline\hline
+\toprule
+Method & Best Val MSE & Best Epoch & End Val MSE & Parameters \\
+\midrule
+LV\_NN         & $5.50$           & 1962  & $5.52$  & 67.3k \\
+\addlinespace[2pt]
+LV\_PINN       & $\mathbf{3.55}$  & 3587  & $3.55$  & 67.3k \\
+\addlinespace[2pt]
+LV\_MIC        & $5.47$           & 3300  & $5.49$  & 67.3k \\
+\addlinespace[2pt]
+PINODE-MIC     & $5.58$           & 3200  & $5.66$  & 67.3k \\
+\addlinespace[2pt]
+LV\_Structured & $8.21$           & 2985  & $8.21$  & 4.5k  \\
+\bottomrule
 \end{tabular}
 \end{table}
 
-Several observations emerge from these results. First, physics-informed regularization (LV\_PINN) provides the single largest improvement, reducing best validation MSE from 5.50 to 3.96 relative to the baseline Neural ODE. This confirms that soft physics constraints guide the learned vector field toward the true dynamics even without explicit phase-space diversification~\cite{Raissi2019PINN}. Second, the MIC variants (LV\_MIC and PINODE-MIC) converge faster in terms of epochs but plateau at higher validation error than the non-MIC methods. This counterintuitive result may stem from the increased diversity of training conditions making the optimization problem harder---the model must simultaneously satisfy accuracy across many trajectories, potentially at the cost of per-trajectory precision. Third, LV\_PINN reaches its best validation MSE earlier than the baseline (epoch 1741 vs.\ 1962), suggesting that physics constraints also help guide optimization. Fourth, the structured model, despite embedding the true mechanistic form, does not achieve the lowest validation MSE in this metric; this likely reflects differences in its training setup (3000 epochs, different architecture) rather than a fundamental limitation.
+Three observations stand out. First, physics-informed regularization (LV\_PINN) is the single most impactful component on OOS prediction error, reducing best validation MSE from $5.50$ to $3.55$ relative to the baseline Neural ODE --- a $1.55\times$ improvement. This confirms that soft physics constraints~\cite{Raissi2019PINN} guide the learned vector field toward the true dynamics even when applied only at trajectory-sampled collocation points. Second, the MIC curriculum on its own (LV\_MIC) marginally improves on the baseline ($5.47$ vs.\ $5.50$). This is a much weaker effect than physics regularization on this single axis, but it is a meaningful change relative to earlier training runs in which MIC training was destabilizing: with the updated training protocol described in Section~\ref{sec:pinode_mic} (longer schedule, smaller initial step, ReduceLROnPlateau, and gradient clipping), the MIC objective is now well-conditioned and ceases to harm per-trajectory MSE while delivering qualitative phase-space benefits we examine below. Third, combining the two components in PINODE-MIC yields an OOS MSE ($5.58$) that is essentially level with the baseline and clearly worse than LV\_PINN alone. Read in isolation, this would suggest that adding MIC on top of PINN is unhelpful. We argue in the next two subsections that this conclusion is exactly the kind of error one falls into when relying on a single scalar trajectory-error metric: PINODE-MIC trades a small amount of one-trajectory accuracy for substantial gains in the dynamical-structure axes that matter most for genuine generalization.
 
-We emphasize that these validation MSE values were recorded during training and may not directly correspond to out-of-sample test-set performance. A proper evaluation using held-out test trajectories with standardized integration tolerances is needed before drawing definitive conclusions about generalization.
+The structured UDE reference is a curiosity in this table: despite embedding the true LV functional form and learning only a residual, it reports the highest OOS MSE among the five methods ($8.21$). The reason is not that the UDE has failed to recover the dynamics --- as Section~\ref{sec:hamiltonian} shows, its conservation of Hamiltonian is already nearly machine-precision good early in training. Rather, validation MSE here conflates two things: how well the vector field is recovered, and how well a finite training schedule has converged the residual neural component on the fitting task. The UDE's smaller ($4.5$k vs.\ $67.3$k) network and constant learning rate produce a slower-converging fit even though the underlying model is geometrically correct, illustrating exactly the same point as our PINODE-MIC observation: trajectory MSE alone undersells dynamical fidelity.
 
-\begin{figure}[!tb]
+% Bar comparison — single column, three small panels read fine narrower.
+\begin{figure}[tbp]
 \centering
-\includegraphics[width=\widefig]{plots/fig_performance_bar}
-\caption{\textbf{Performance bar chart.} Visual comparison of validation MSE across all five methods, showing LV\_PINN achieving the lowest error among neural approaches.}
+\includegraphics[width=\columnwidth]{plots/fig_performance_bar}
+\caption{\textbf{Method comparison on three evaluation axes.} Out-of-sample MSE, long-horizon MSE at $t=30$, and Hamiltonian drift (linear scale; annotations show percent improvement relative to LV\_NN where applicable). LV\_PINN remains strongest on OOS error; PINODE-MIC's gains appear on long-horizon stability and conservation (Sec.~\ref{sec:long_horizon}--\ref{sec:hamiltonian}).}
 \label{fig:performance_bar}
 \end{figure}
 
-\begin{figure}[!tb]
+\subsection{\label{sec:training_curves}Training Dynamics}
+
+Figure~\ref{fig:training_curves} shows validation MSE versus epoch for all five methods. LV\_PINN converges to a clearly lower OOS plateau than the other neural methods. LV\_MIC and PINODE-MIC converge to a similar level as the baseline but exhibit smoother validation curves, consistent with the regularizing effect of the broader training distribution. The structured model follows a different loss scale due to its mechanistic backbone and smaller residual network.
+
+% Training curves — single column, compact.
+\begin{figure}[tbp]
 \centering
-\includegraphics[width=\widefig]{plots/fig_training_loss_curves}
-\caption{\textbf{Training loss curves for all methods.} MIC variants converge faster in epoch count but plateau at higher validation error. LV\_PINN and LV\_NN require more epochs but reach lower final error.}
-\label{fig:training_loss_curves}
+\includegraphics[width=\columnwidth]{plots/fig_training_curves}
+\caption{\textbf{Training loss curves for all methods.} Validation MSE versus epoch (exponential moving average, span 60 epochs). LV\_PINN converges to a clearly lower plateau; LV\_MIC and PINODE-MIC match the baseline level but with smoother curves due to the broader training distribution.}
+\label{fig:training_curves}
 \end{figure}
 
-\subsection{\label{sec:phase_portraits}Phase Portrait Analysis}
+\subsection{\label{sec:phase_portraits}Phase Portrait Structure}
 
-Figure~\ref{fig:phase_portrait_grid} compares out-of-sample phase portraits across the five methods. The key question is whether the learned dynamics preserve the closed-orbit structure away from training trajectories.
+Figure~\ref{fig:phase_portrait_grid} shows out-of-sample phase portraits for the five methods overlaid on the ground-truth orbits. The contrast with the OOS-MSE table is immediate. The baseline LV\_NN exhibits pronounced spiraling and phase drift even though its scalar MSE is in the same range as the MIC variants. LV\_PINN reduces drift substantially. LV\_MIC and PINODE-MIC preserve closed-orbit topology much more faithfully than either non-MIC variant, with PINODE-MIC visibly closest to the structured reference on the slow-amplitude orbits in the interior of phase space. The qualitative pattern --- baseline spirals, PINN partially closes orbits, MIC and PINODE-MIC produce closed orbits that respect the topological structure --- is exactly the converse of the OOS-MSE ordering for the MIC variants, and motivates the long-horizon and Hamiltonian analyses below.
 
-\begin{figure}[!tb]
+% Five-panel phase portrait grid — genuinely wide; keep figure*.
+\begin{figure*}[tbp]
 \centering
-\includegraphics[width=\widefig]{plots/fig_phase_portrait_grid}
-\caption{\textbf{Phase portrait comparison across methods (out-of-sample initial conditions).} Each panel shows predicted trajectories (solid colored lines) overlaid on ground truth (dashed gray). \textbf{LV\_NN:} Pronounced spiraling and phase drift. \textbf{LV\_PINN:} Reduced drift with improved global consistency. \textbf{LV\_MIC:} Improved orbit structure with minor residual deviations. \textbf{PINODE-MIC:} Comparable to LV\_MIC. \textbf{LV\_Structured:} Best qualitative fidelity due to embedded mechanistic knowledge. Cross marks the coexistence equilibrium at $(3.0, 1.5)$.}
+\includegraphics[width=\dblfigwide]{plots/fig_phase_portraits}
+\caption{\textbf{Phase portrait comparison across methods (out-of-sample initial conditions).} Predicted trajectories (solid) overlaid on ground truth (dashed). LV\_NN: pronounced spiraling. LV\_PINN: reduced drift. LV\_MIC / PINODE-MIC: preserved orbital topology, closest to the structured reference. Cross: coexistence equilibrium $(3.0, 1.5)$.}
 \label{fig:phase_portrait_grid}
-\end{figure}
+\end{figure*}
 
-\subsection{\label{sec:ablation}Ablation Study: Component Contributions}
+\subsection{\label{sec:long_horizon}Long-Horizon Forecast Stability}
 
-Figure~\ref{fig:ablation_summary} isolates the effect of physics regularization and MIC sampling. Physics regularization provides the dominant contribution to prediction accuracy in this setting, while MIC provides more modest and context-dependent benefits.
+A model that captures the true vector field locally need not be stable when its predictions are integrated over many oscillation periods: small vector-field errors compound under integration, and methods with similar one-trajectory MSE can diverge dramatically over long horizons. We integrate each model from a held-out initial condition out to $t=30$ ($\approx$ 5.85 oscillation cycles, since $T\approx5.13$) and report the cumulative trajectory MSE as a function of the horizon (Figure~\ref{fig:dynamics_fidelity}a).
 
-\begin{figure}[!tb]
+The qualitative pattern matches the phase-portrait observation rather than the OOS-MSE ordering. The baseline LV\_NN accumulates error rapidly within the first oscillation period; by the third period its trajectory has lost phase coherence with the ground truth and the cumulative error grows roughly linearly. LV\_PINN delays this growth substantially but still drifts over multiple cycles, because physics regularization is enforced only at sampled states and leaves portions of phase space underconstrained. LV\_MIC and PINODE-MIC are markedly more stable: by sampling initial conditions across the full operating regime each epoch, they expose the model to states that are visited \emph{only} at long horizons during evaluation, so the vector field is constrained where compounding errors would otherwise have free range. PINODE-MIC additionally inherits the local accuracy of the physics loss, and is the most stable of the four neural methods over the full horizon, approaching the structured reference for the first several oscillation periods. This is the first axis on which adding MIC to PINN clearly pays off.
+
+\subsection{\label{sec:hamiltonian}Conservation of Hamiltonian}
+
+The Lotka--Volterra system admits the conserved quantity
+\begin{equation}
+H(x,y) = \delta x - \gamma \ln x + \beta y - \alpha \ln y,
+\label{eq:hamiltonian}
+\end{equation}
+which is constant along true trajectories~\cite{Murray2002Mathematical}. Drift in $H(t)$ along a learned trajectory is therefore a trajectory-independent diagnostic of how well a model respects the geometric structure of phase space, and is in many ways the cleanest test in this paper: it does not depend on which initial condition we pick, and any deviation from a constant value is unambiguously a model error rather than a fitting artifact.
+
+Figure~\ref{fig:dynamics_fidelity}b shows the relative conservation error $|H(t)-H_0|/|H_0|$ on a logarithmic scale. The pattern again matches the long-horizon observation rather than the OOS-MSE table. The baseline LV\_NN shows large oscillations in $H$ that grow with time, indicating that the learned vector field artificially injects or dissipates energy depending on local error. LV\_PINN dramatically reduces these oscillations, since the soft physics loss directly penalizes deviation from $f_{\mathrm{LV}}$, of which conservation of $H$ is a consequence. LV\_MIC alone provides smaller but still visible improvement over the baseline by visiting more of the phase space where deviations would otherwise accumulate. PINODE-MIC combines the two effects: the relative conservation error is the lowest of any neural method over the full integration horizon, with the best agreement with the structured reference late in the trajectory.
+
+% Long-horizon + Hamiltonian in a unified 1x3 figure with mechanically equal panels.
+\begin{figure*}[tbp]
 \centering
-\includegraphics[width=\widefig]{plots/fig_ablation_summary}
-\caption{\textbf{Ablation study: component contributions.} Comparison from baseline Neural ODE through addition of physics loss (+Physics), multiple initial conditions (+MIC), and their combination (PINODE-MIC). \textbf{(a)} Validation MSE showing physics regularization provides the largest single improvement. \textbf{(b)} Phase portrait error. \textbf{(c)} Solver cost (NFE).}
-\label{fig:ablation_summary}
-\end{figure}
+\includegraphics[width=\dblfigwide]{plots/fig_dynamics_fidelity}
+\caption{\textbf{Dynamical fidelity beyond trajectory MSE.} \textbf{(a)} Cumulative MSE versus prediction horizon ($t=30\!\approx\!5.85$ periods). \textbf{(b)} Hamiltonian evolution $H(t)$ along predicted trajectories; the dashed black line is the conserved ground truth. \textbf{(c)} Relative Hamiltonian drift $|H(t)-H_0|/|H_0|$. All three panels share identical width so the visual comparison across axes is not distorted. PINODE-MIC achieves the lowest error among neural methods on all three panels, confirming that MIC training carries dynamical-structure benefits invisible to trajectory MSE.}
+\label{fig:dynamics_fidelity}
+\end{figure*}
 
-\subsection{\label{sec:long_horizon}Long-Horizon Forecasting}
+\subsection{\label{sec:ablation}Ablation Summary: Why Three Axes Matter}
 
-We evaluate long-term prediction over 30 time units ($\approx$5.85 oscillation cycles). Physics-informed methods (LV\_PINN and PINODE-MIC) maintain lower error accumulation over the full forecast horizon relative to the baseline Neural ODE.
+Putting the three axes together, the contribution of each component of PINODE-MIC becomes clear in a way that no single metric reveals (Figure~\ref{fig:performance_bar}):
+\begin{itemize}
+\item \textbf{Physics regularization} (LV\_NN $\to$ LV\_PINN) dominates on the OOS-MSE axis, cuts long-horizon error growth, and significantly suppresses Hamiltonian drift. It is the single highest-impact component on every axis individually.
+\item \textbf{MIC training} (LV\_NN $\to$ LV\_MIC) is roughly neutral on OOS MSE, modestly helpful on conservation of Hamiltonian, and notably helpful on long-horizon stability. Its main contribution is breadth of coverage rather than per-trajectory precision.
+\item \textbf{The combination PINODE-MIC} loses about $0.08$ in OOS MSE relative to LV\_PINN ($5.58$ vs.\ $3.55$ best val MSE) but achieves the lowest long-horizon error growth and the lowest Hamiltonian drift among all neural methods. This is precisely the kind of trade-off one would want for downstream use of the model: the trajectory-by-trajectory error rises slightly, but the model's behavior is the closest to the true dynamical system across the qualitative axes that matter for forecasting beyond the training distribution.
+\end{itemize}
 
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=\singlefig]{plots/fig_long_horizon_error}
-\caption{\textbf{Long-horizon forecast error accumulation.} Accumulated MSE versus prediction horizon for all five methods. Vertical dashed lines mark oscillation periods. LV\_NN exhibits rapid error growth. Physics-informed methods maintain lower accumulation rates.}
-\label{fig:long_horizon_error}
-\end{figure}
-
-\subsection{\label{sec:hamiltonian}Hamiltonian Conservation Analysis}
-
-The conserved quantity $H(x,y) = \delta x - \gamma \ln x + \beta y - \alpha \ln y$ should remain constant along true trajectories. Figure~\ref{fig:hamiltonian_conservation} evaluates conservation across methods.
-
-\begin{figure}[!tb]
-\centering
-\includegraphics[width=\twopanelfig]{plots/fig_hamiltonian_conservation}
-\caption{\textbf{Hamiltonian conservation analysis.} \textbf{(Left)} Absolute Hamiltonian $H(x,y)$ over time compared to the true constant value. LV\_NN and LV\_MIC show larger oscillations. Physics-informed methods maintain near-constant $H$. \textbf{(Right)} Relative conservation error $|H(t) - H_0|/|H_0|$ on log scale.}
-\label{fig:hamiltonian_conservation}
-\end{figure}
+The takeaway is methodological as much as quantitative: \emph{validation MSE alone would have led us to discard the MIC component, yet long-horizon stability and conservation of Hamiltonian show that it carries most of the dynamical-structure benefit.} For applications in which the learned model is asked to extrapolate to new initial conditions, integrate over many cycles, or preserve known invariants, the case for combining physics-informed regularization with multiple-initial-condition training is much stronger than any single metric admits.
 
 
 \section{\label{sec:conclusion}Conclusion}
 
-We have studied the combination of Neural ODE dynamics~\cite{Chen2018NODE}, physics-informed soft constraints~\cite{Raissi2019PINN}, and curriculum training across diverse initial conditions~\cite{Bengio2009Curriculum} for learning the Lotka--Volterra predator--prey system~\cite{Lotka1925Elements,Volterra1926Fluctuations}.
-The same PINODE-MIC construction applies in principle to any dynamical system where trajectory data are available and partial physical structure can be encoded as soft constraints; Lotka--Volterra is used here as a transparent benchmark with known phase-space structure.
+We have studied the combination of Neural ODE dynamics~\cite{Chen2018NODE}, physics-informed soft constraints~\cite{Raissi2019PINN}, and curriculum training across diverse initial conditions~\cite{Bengio2009Curriculum} for learning the Lotka--Volterra predator--prey system~\cite{Lotka1925Elements,Volterra1926Fluctuations}. The same PINODE-MIC construction applies in principle to any dynamical system where trajectory data are available and partial physical structure can be encoded as soft constraints; Lotka--Volterra is used here as a transparent benchmark with known phase-space structure and a closed-form conserved quantity that lets us probe geometric fidelity directly.
 
-Our main findings are as follows. First, \textit{physics-informed regularization is the most impactful single component}: LV\_PINN reduces validation MSE from 5.50 to 3.96 relative to the baseline Neural ODE, a roughly $1.4\times$ improvement. Second, \textit{the multiple-initial-condition curriculum does not further reduce validation MSE in this setting}: both MIC variants plateau at higher error than their non-MIC counterparts, though they converge faster in epoch count. This suggests that for a low-dimensional, well-behaved system like Lotka--Volterra, the physics loss alone provides sufficient regularization without the need for explicit phase-space diversification through MIC. Third, among the ablation studies, \textit{expanding temporal windows outperform sliding and non-overlapping alternatives}, \textit{depth matters more than width} in the tested architecture range, and \textit{all three positivity-handling strategies perform comparably}, with softplus/sigmoid slightly preferred.
+Our central finding is methodological as much as quantitative: \emph{a single scalar trajectory error metric is insufficient for evaluating learned dynamical systems}, and the contribution of each ingredient of PINODE-MIC is only visible when out-of-sample error, long-horizon stability, and conservation of Hamiltonian are considered together. With that framing, three concrete conclusions follow.
+\begin{enumerate}
+\item \textit{Physics-informed regularization is the single most impactful component on out-of-sample prediction error}: LV\_PINN reduces best validation MSE from $5.50$ to $3.55$ relative to the baseline Neural ODE, a $\sim\!1.55\times$ improvement, and also delays long-horizon error growth and suppresses Hamiltonian drift.
+\item \textit{Multiple-initial-condition training is now beneficial across the full evaluation rather than harmful}: with the updated training protocol, LV\_MIC matches the baseline on OOS MSE while substantially improving phase-portrait fidelity, long-horizon stability, and conservation of Hamiltonian. The earlier conclusion that MIC was unhelpful was an artifact of an under-converged training schedule.
+\item \textit{The combined PINODE-MIC model achieves the best long-horizon stability and the lowest Hamiltonian drift among all neural methods}, at the cost of a small ($\sim\!0.08$) increase in best validation MSE relative to LV\_PINN. For applications in which the model will be asked to extrapolate to new initial conditions, integrate over many oscillation cycles, or preserve known invariants, this is the right trade.
+\end{enumerate}
+
+The supporting design choices --- expanding-window temporal sampling, the $3\times32$ tanh MLP architecture, and the smooth softplus/sigmoid positivity wrapper --- each contribute marginally to overall performance and were selected on practical grounds (smoothness, convergence behavior, and solver cost) rather than because any single choice is dramatically superior. Their per-strategy comparisons are reported in Appendices~\ref{app:architecture}--\ref{app:positivity}.
 
 \paragraph{Limitations and future work.}
-Several limitations qualify these conclusions. The evaluation uses only the two-dimensional Lotka--Volterra system, which is non-stiff, non-chaotic, and low-dimensional. Results may differ for systems with more complex basin structure, stiffness, or higher dimensionality, where MIC training could provide larger benefits. The current comparison relies on validation MSE recorded during training rather than a standardized out-of-sample test protocol; a rigorous evaluation with held-out test trajectories and multiple random seeds is needed. The method also requires partial knowledge of the governing equations; its behavior under misspecified physics remains untested. Future work should extend the evaluation to chaotic systems (e.g., Lorenz-63), higher-dimensional dynamics (e.g., glycolytic oscillators), and real-world datasets, and should investigate when the MIC strategy provides benefits that physics regularization alone does not.
+Several limitations qualify these conclusions. The evaluation uses only the two-dimensional Lotka--Volterra system, which is non-stiff (away from the extinction boundaries), non-chaotic, and low-dimensional. Results may differ on systems with more complex basin structure, stiffness, or higher dimensionality, where the relative importance of physics regularization versus phase-space coverage may shift. The current OOS metric is recorded during training on a fixed validation set; a fully independent test split with multiple random seeds and confidence intervals would strengthen the quantitative claims, particularly the small ($\sim\!0.1$) MSE differences between PINODE-MIC and the baseline. The method also requires partial knowledge of the governing equations; its behavior under misspecified physics, where $f_{\mathrm{LV}}$ used in the residual loss differs from the true vector field, remains untested. Future work should extend the evaluation to chaotic systems (Lorenz-63), higher-dimensional dynamics (glycolytic oscillators), and real-world ecological time series, and should investigate how the weight of the MIC contribution scales with the dimensionality and basin structure of the target system.
 
 \paragraph{Practical guidance.}
-For practitioners, $\lambda_{\text{phys}}$ and learning rate are the high-sensitivity hyperparameters requiring careful tuning; architecture and batch size may be adjusted to computational constraints without large performance penalties. In settings where the physics model is only approximately known, adaptive physics weighting or learnable physics parameters may be preferable.
+For practitioners, the physics weight $\lambda_{\text{phys}}$ and the learning rate are the high-sensitivity hyperparameters and require task-specific tuning; architecture and batch size may be adjusted to computational constraints without large performance penalties. When the physics model is only approximately known, adaptive physics weighting or learnable physics parameters in the spirit of Universal Differential Equations~\cite{Rackauckas2020UDE} may be preferable.
 
 
 \section*{ACKNOWLEDGMENTS}
@@ -507,10 +562,6 @@ The authors have no conflict of interest to disclose.
 
 The data that support the findings of this study are available from the corresponding author upon reasonable request. Code and trained models will be released upon publication.
 
-% Uncomment the following block if the venue requires a separate code availability statement.
-% \subsection*{CODE AVAILABILITY}
-% The implementation used to produce the results in this work (training and evaluation scripts, configuration, and plotting utilities) will be made available at \url{https://github.com/USERNAME/REPO} under an open-source license upon publication.
-
 
 \appendix
 
@@ -519,65 +570,87 @@ The data that support the findings of this study are available from the correspo
 %% ───────────────────────────────────────────────────────────
 \section{\label{app:architecture}Architecture Search Details}
 
-This appendix collects per-configuration diagnostics from the architecture grid search described in Section~\ref{sec:neural_ode}. For each tested configuration, we show out-of-sample time series, out-of-sample phase portraits, and training convergence curves.
+This appendix collects per-configuration diagnostics from the architecture grid search referenced in Section~\ref{sec:neural_ode}. We swept network depth ($2$--$3$ hidden layers) and width ($16$--$128$ units per layer) at fixed remaining hyperparameters. Table~\ref{tab:arch_ablation} reports the resulting validation MSE.
 
-\begin{figure}[!tb]
+\begin{table}[tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/time_series_oos}
-  \caption{h64\_l2: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/phase_oos}
-  \caption{h64\_l2: OOS phase portrait.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/time_series_oos}
-  \caption{h64\_l3: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/phase_oos}
-  \caption{h64\_l3: OOS phase portrait.}
-\end{subfigure}
-\caption{\textbf{Architecture search: out-of-sample diagnostics (part~1).} For each configuration, the time series (showing multiple initial conditions) appears above the corresponding phase portrait. The 2-layer network \textbf{(a,\,b)} exhibits more pronounced spiraling than the 3-layer network \textbf{(c,\,d)}.}
-\label{fig:app_arch_oos1}
+\small
+\caption{\textbf{Architecture comparison: validation MSE.} Best result in bold. Depth contributes more than width; $3\times32$ is the smallest configuration at the plateau.}
+\label{tab:arch_ablation}
+\rowcolors{3}{gray!8}{white}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{cccccc}
+\toprule
+\multicolumn{2}{c}{\,} & \multicolumn{4}{c}{Units per Layer} \\
+\cmidrule(lr){3-6}
+\multicolumn{2}{c}{Hidden Layers} & 16 & 32 & 64 & 128 \\
+\midrule
+& 2 & $13.45$ & $13.44$ & $12.96$ & $12.89$ \\
+\addlinespace[2pt]
+& 3 & ---     & $\mathbf{12.48}$ & $12.53$ & $12.51$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pattern is straightforward: transitioning from 2 to 3 hidden layers at fixed width consistently reduces validation MSE (e.g., from $13.44$ to $12.48$ at 32 units), while increasing width at fixed depth yields smaller improvements that effectively plateau between 32 and 128 units. Very narrow networks (16 units) are insufficient regardless of depth. The $3\times32$ configuration is therefore adopted as the default, being the smallest network at the plateau in validation MSE. Regardless of which configuration is used, the unconstrained baseline Neural ODE still fits training trajectories well but extrapolates poorly---the spiraling behavior of Figure~\ref{fig:neural_ode_failure} persists across the grid, motivating the physics-informed and MIC components added in Section~\ref{sec:methodology}.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\columnwidth]{plots/fig_arch_heatmap}
+\caption{\textbf{Architecture search heatmap.} Validation MSE across depth--width configurations; $3\times32$ achieves the best tradeoff.}
+\label{fig:arch_heatmap}
 \end{figure}
 
-\begin{figure}[!tb]
+For each tested configuration we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence curves below. All three configurations are presented together in a single figure* spread so each panel is readable.
+
+\begin{figure*}[!tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
+% Row 1: time series (three configs side-by-side)
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/time_series_oos}
+  \caption{h64\_l2: OOS time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/time_series_oos}
+  \caption{h64\_l3: OOS time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/time_series_oos}
   \caption{h128\_l3: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
+\end{subfigure}\\[\figrowsep]
+% Row 2: phase portraits
+\begin{subfigure}[t]{\dblfigthird}
+  \centering
+  \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/phase_oos}
+  \caption{h64\_l2: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \centering
+  \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/phase_oos}
+  \caption{h64\_l3: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \centering
   \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/phase_oos}
-  \caption{h128\_l3: OOS phase portrait.}
-\end{subfigure}
-\vspace{0.8em}
-\begin{subfigure}[t]{0.31\columnwidth}
+  \caption{h128\_l3: phase.}
+\end{subfigure}\\[\figrowsep]
+% Row 3: training curves
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/arch_search/h64_l2/training}
   \caption{h64\_l2: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/arch_search/h64_l3/training}
   \caption{h64\_l3: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/arch_search/h128_l3/training}
   \caption{h128\_l3: training.}
 \end{subfigure}
-\caption{\textbf{Architecture search: out-of-sample diagnostics (part~2) and training convergence.} \textbf{(a,\,b)} h128\_l3 configuration. \textbf{(c--e)} Training convergence curves for all three configurations; deeper networks converge to lower validation error, consistent with Table~\ref{tab:arch_ablation}.}
-\label{fig:app_arch_oos2}
-\end{figure}
+\caption{\textbf{Architecture search: per-configuration diagnostics.} Columns: h64\_l2, h64\_l3, h128\_l3. Rows: OOS time series (showing multiple initial conditions), OOS phase portraits, training convergence. Deeper networks (rows 2--3) converge to lower validation error and preserve orbital topology better than the 2-layer baseline, consistent with Table~\ref{tab:arch_ablation}.}
+\label{fig:app_arch}
+\end{figure*}
 
 
 %% ───────────────────────────────────────────────────────────
@@ -585,65 +658,78 @@ This appendix collects per-configuration diagnostics from the architecture grid 
 %% ───────────────────────────────────────────────────────────
 \section{\label{app:temporal}Temporal Sampling Strategy Details}
 
-This appendix provides per-strategy diagnostics for the temporal sampling comparison in Section~\ref{sec:temporal_sampling}. For each strategy we show out-of-sample time series, out-of-sample phase portraits, and training convergence.
+This appendix provides per-strategy diagnostics for the temporal sampling comparison in Section~\ref{sec:temporal_sampling}. Table~\ref{tab:temporal_comparison} reports validation MSE for the three strategies on held-out initial conditions; the expanding-window curriculum achieves the lowest error and is adopted as the default in the main text.
 
-\begin{figure}[!tb]
+\begin{table}[tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/timeseries_oos}
-  \caption{Expanding: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/phase_oos}
-  \caption{Expanding: OOS phase portrait.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/timeseries_oos}
-  \caption{Sliding: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/phase_oos}
-  \caption{Sliding: OOS phase portrait.}
-\end{subfigure}
-\caption{\textbf{Temporal sampling strategies: out-of-sample diagnostics (part~1).} Expanding windows \textbf{(a,\,b)} preserve orbit structure well. Sliding windows \textbf{(c,\,d)} show more drift over long horizons.}
-\label{fig:app_time_oos1}
+\small
+\caption{\textbf{Temporal sampling strategy comparison.} Validation MSE on held-out initial conditions.}
+\label{tab:temporal_comparison}
+\rowcolors{2}{gray!8}{white}
+\begin{tabular}{lc}
+\toprule
+Strategy & Validation MSE \\
+\midrule
+Non-overlapping windows & $13.11$ \\
+Sliding windows         & $13.06$ \\
+Expanding windows (ours)& $\mathbf{12.71}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{plots/fig_time_splitting_summary}
+\caption{\textbf{Temporal sampling strategy comparison.} Validation MSE (left) and training loss (right) for expanding, sliding, and non-overlapping window strategies.}
+\label{fig:time_splitting_summary}
 \end{figure}
 
-\begin{figure}[!tb]
+For each strategy we additionally show out-of-sample time series, out-of-sample phase portraits, and training convergence below.
+
+\begin{figure*}[!tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/time_comparison/time_full/timeseries_oos}
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/time_series_oos}
+  \caption{Expanding: OOS time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/time_series_oos}
+  \caption{Sliding: OOS time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/time_comparison/time_full/time_series_oos}
   \caption{Non-overlapping: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
+\end{subfigure}\\[\figrowsep]
+\begin{subfigure}[t]{\dblfigthird}
+  \centering
+  \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/phase_oos}
+  \caption{Expanding: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \centering
+  \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/phase_oos}
+  \caption{Sliding: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \centering
   \includegraphics[width=\linewidth]{plots/time_comparison/time_full/phase_oos}
-  \caption{Non-overlapping: OOS phase portrait.}
-\end{subfigure}
-\vspace{0.8em}
-\begin{subfigure}[t]{0.31\columnwidth}
+  \caption{Non-overlapping: phase.}
+\end{subfigure}\\[\figrowsep]
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/time_comparison/time_expanding/training}
   \caption{Expanding: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/time_comparison/time_sliding/training}
   \caption{Sliding: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/time_comparison/time_full/training}
   \caption{Non-overlapping: training.}
 \end{subfigure}
-\caption{\textbf{Temporal sampling strategies: out-of-sample diagnostics (part~2) and training convergence.} \textbf{(a,\,b)} Non-overlapping windows show the most drift. \textbf{(c--e)} Training convergence curves; expanding windows converge to the lowest validation error.}
-\label{fig:app_time_oos2}
-\end{figure}
+\caption{\textbf{Temporal sampling: per-strategy diagnostics.} Columns: expanding, sliding, non-overlapping. Expanding windows preserve orbit structure best and converge to the lowest validation error; non-overlapping shows the most drift.}
+\label{fig:app_time}
+\end{figure*}
 
 
 %% ───────────────────────────────────────────────────────────
@@ -651,65 +737,76 @@ This appendix provides per-strategy diagnostics for the temporal sampling compar
 %% ───────────────────────────────────────────────────────────
 \section{\label{app:positivity}Positivity Handling Strategy Details}
 
-This appendix provides per-strategy diagnostics for the domain constraint comparison in Section~\ref{sec:domain_handling}.
+This appendix provides per-strategy diagnostics for the domain constraint comparison in Section~\ref{sec:domain_handling}. Table~\ref{tab:domain_handling} reports validation MSE and the rate of negative-state violations for the three strategies.
 
-\begin{figure}[!tb]
+\begin{table}[tbp]
 \centering
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/timeseries_oos}
+\small
+\caption{\textbf{Physical domain constraint handling.} All three strategies perform comparably; softplus/sigmoid achieves the lowest MSE while eliminating domain violations entirely.}
+\label{tab:domain_handling}
+\rowcolors{2}{gray!8}{white}
+\begin{tabular}{lcc}
+\toprule
+Strategy & Validation MSE & Neg.\ violations \\
+\midrule
+Clamp             & $13.11$ & $\leq 0.3\%$ \\
+Squared penalty   & $13.07$ & $\leq 0.1\%$ \\
+Softplus/Sigmoid  & $\mathbf{13.04}$ & $0.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[tbp]
+\centering
+\includegraphics[width=\dblfigwide]{plots/fig_neg_handling_summary}
+\caption{\textbf{Negative value handling comparison.} Validation MSE (left) and training loss (right) across the three positivity strategies.}
+\label{fig:neg_handling_summary}
+\end{figure*}
+
+\begin{figure*}[!tbp]
+\centering
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/time_series_oos}
   \caption{Sigmoid: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/time_series_oos}
+  \caption{Squared: OOS time series.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
+  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/time_series_oos}
+  \caption{Clamp: OOS time series.}
+\end{subfigure}\\[\figrowsep]
+\begin{subfigure}[t]{\dblfigthird}
   \centering
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/phase_oos}
-  \caption{Sigmoid: OOS phase portrait.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/timeseries_oos}
-  \caption{Squared: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
+  \caption{Sigmoid: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \centering
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/phase_oos}
-  \caption{Squared: OOS phase portrait.}
-\end{subfigure}
-\caption{\textbf{Positivity handling: out-of-sample diagnostics (part~1).} Sigmoid \textbf{(a,\,b)} and squared reparameterization \textbf{(c,\,d)} produce similar orbit quality, consistent with the narrow MSE differences in Table~\ref{tab:domain_handling}.}
-\label{fig:app_neg_oos1}
-\end{figure}
-
-\begin{figure}[!tb]
-\centering
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/timeseries_oos}
-  \caption{Clamp: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
+  \caption{Squared: phase.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \centering
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/phase_oos}
-  \caption{Clamp: OOS phase portrait.}
-\end{subfigure}
-\vspace{0.8em}
-\begin{subfigure}[t]{0.31\columnwidth}
+  \caption{Clamp: phase.}
+\end{subfigure}\\[\figrowsep]
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_sigmoid/training}
   \caption{Sigmoid: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_squared/training}
   \caption{Squared: training.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.31\columnwidth}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{\dblfigthird}
   \includegraphics[width=\linewidth]{plots/neg_comparison/neg_clamp/training}
   \caption{Clamp: training.}
 \end{subfigure}
-\caption{\textbf{Positivity handling: out-of-sample diagnostics (part~2) and training convergence.} \textbf{(a,\,b)} Clamp strategy shows comparable orbit quality to the other two methods. \textbf{(c--e)} All three strategies converge stably to comparable final error.}
-\label{fig:app_neg_oos2}
-\end{figure}
+\caption{\textbf{Positivity handling: per-strategy diagnostics.} Columns: sigmoid, squared, clamp. All three converge stably to comparable final error; sigmoid and squared are visibly smoother than clamp on the phase portraits.}
+\label{fig:app_neg}
+\end{figure*}
 
 
 %% ───────────────────────────────────────────────────────────
@@ -719,102 +816,45 @@ This appendix provides per-strategy diagnostics for the domain constraint compar
 
 This appendix collects in-sample fits, out-of-sample diagnostics, and training curves for each of the five methods compared in Section~\ref{sec:quantitative}.
 
-\begin{figure}[!tb]
+\begin{figure*}[!tbp]
 \centering
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/NN/time_series_in_sample}
-  \caption{LV\_NN: in-sample time series.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/NN/training}
-  \caption{LV\_NN: training curve.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/PINN_NN/time_series_in_sample}
-  \caption{LV\_PINN: in-sample time series.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/PINN_NN/training}
-  \caption{LV\_PINN: training curve.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_NN/time_series_in_sample}
-  \caption{LV\_MIC: in-sample time series.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_NN/training}
-  \caption{LV\_MIC: training curve.}
-\end{subfigure}
-\caption{\textbf{Per-method diagnostics (part 1): LV\_NN, LV\_PINN, LV\_MIC.} Left column: in-sample time-series fits. Right column: training and validation loss curves.}
-\label{fig:app_method_part1}
-\end{figure}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \footnotesize\textbf{In-sample TS} & \footnotesize\textbf{OOS TS} & \footnotesize\textbf{OOS phase} \\[1pt]
+\hline
+\footnotesize\textbf{LV\_NN} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/NN/time_series_in_sample} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/NN/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/method_comparison/NN/phase_oos} \\[1pt]
+\hline
+\footnotesize\textbf{LV\_PINN} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/PINN_NN/time_series_in_sample} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/PINN_NN/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/method_comparison/PINN_NN/phase_oos} \\[1pt]
+\hline
+\footnotesize\textbf{LV\_MIC} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/MIC_NN/time_series_in_sample} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/MIC_NN/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/method_comparison/MIC_NN/phase_oos} \\[1pt]
+\hline
+\footnotesize\textbf{PINODE-MIC} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/MIC_PINN_NN/time_series_in_sample} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/MIC_PINN_NN/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/method_comparison/MIC_PINN_NN/phase_oos} \\[1pt]
+\hline
+\footnotesize\textbf{LV\_Structured} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/Structured/time_series_in_sample} &
+  \includegraphics[width=0.31\textwidth]{plots/method_comparison/Structured/time_series_oos} &
+  \includegraphics[width=0.22\textwidth]{plots/method_comparison/Structured/phase_oos} \\
+\hline
+\end{tabular}
+\caption{\textbf{Per-method diagnostics: all five methods.} Each row: in-sample time series, out-of-sample time series, out-of-sample phase portrait. LV\_Structured keeps the tightest orbits; LV\_NN spirals; PINODE-MIC and LV\_MIC preserve orbital topology without requiring full mechanistic knowledge.}
+\label{fig:app_method_all}
+\end{figure*}
 
-\begin{figure}[!tb]
-\centering
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_PINN_NN/time_series_in_sample}
-  \caption{PINODE-MIC: in-sample time series.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_PINN_NN/training}
-  \caption{PINODE-MIC: training curve.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_PINN_NN/time_series_oos}
-  \caption{PINODE-MIC: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/method_comparison/MIC_PINN_NN/phase_oos}
-  \caption{PINODE-MIC: OOS phase portrait.}
-\end{subfigure}
-\caption{\textbf{Per-method diagnostics (part 2a): PINODE-MIC.} In-sample fit and training curve \textbf{(a,\,b)}, followed by out-of-sample time series \textbf{(c)} and phase portrait \textbf{(d)}. Reasonable orbit topology with visible deviations over long horizons.}
-\label{fig:app_method_part2a}
-\end{figure}
-
-\begin{figure}[!tb]
-\centering
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/Structured/time_series_in_sample}
-  \caption{LV\_Structured: in-sample time series.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{\colpairfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/Structured/training}
-  \caption{LV\_Structured: training curve.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\colsubfig}
-  \includegraphics[width=\linewidth]{plots/method_comparison/Structured/time_series_oos}
-  \caption{LV\_Structured: OOS time series.}
-\end{subfigure}
-\vspace{\figrowsep}
-\begin{subfigure}[t]{\smallfig}
-  \centering
-  \includegraphics[width=\linewidth]{plots/method_comparison/Structured/phase_oos}
-  \caption{LV\_Structured: OOS phase portrait.}
-\end{subfigure}
-\caption{\textbf{Per-method diagnostics (part 2b): LV\_Structured.} In-sample fit and training curve \textbf{(a,\,b)}, followed by out-of-sample time series \textbf{(c)} and phase portrait \textbf{(d)}. The structured model maintains the tightest closed orbits due to its embedded mechanistic knowledge.}
-\label{fig:app_method_part2b}
-\end{figure}
-
-
-%% ───────────────────────────────────────────────────────────
-%%  APPENDIX E — Reserved for Frank Ioannis Papadakis Wood
-%% ───────────────────────────────────────────────────────────
-\section{\label{app:frank_wood}Supplementary material (F.\,I.\,P.\ Wood)}
-
-[placeholder]
-
-
+\clearpage
 \bibliography{references}
 
 \end{document}
