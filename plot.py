@@ -37,6 +37,26 @@ PT_SUP = 9
 # Phase-portrait 5-panel row: long method names need a smaller title than PT_SUP.
 PT_PHASE_GRID_TITLE = 6.5
 
+# ── Wide-figure font sizes (Figures 4, 5, 6 — displayed at 0.85\textwidth) ──
+# These figures are generated at COL2 = 7.0 in but rendered at
+# 0.85 × 7.0 ≈ 5.95 in in the document.  Scaling up by 1/0.85 ≈ 1.18×
+# ensures text appears at the intended pt size on the printed page.
+PT_W_TITLE  = 11   # PT_TITLE  = 9  × 1.18
+PT_W_LABEL  = 10   # PT_LABEL  = 8  × 1.18
+PT_W_TICK   = 9    # PT_TICK   = 7  × 1.18
+PT_W_LEGEND = 9    # PT_LEGEND = 7  × 1.18
+PT_W_ANNOT  = 8    # PT_ANNOT  = 6  × 1.18
+
+_WIDE_FIG_RC: dict = {
+    "font.size":        PT_W_LABEL,
+    "axes.titlesize":   PT_W_TITLE,
+    "axes.labelsize":   PT_W_LABEL,
+    "xtick.labelsize":  PT_W_TICK,
+    "ytick.labelsize":  PT_W_TICK,
+    "legend.fontsize":  PT_W_LEGEND,
+    "figure.titlesize": PT_W_TITLE,
+}
+
 # Canonical per-method palette. Kept in one place so every bar, line, and
 # bar-annotation in the manuscript matches the rest.
 COLORS = {
@@ -662,53 +682,56 @@ def plot_all(
     # overlay each bar's improvement relative to the LV_NN baseline as a
     # percentage label. This makes PINODE-MIC's wins on panels 2 & 3
     # immediately visible.
-    fig, axes = plt.subplots(1, 3, figsize=FIGSIZE["text"], sharey=False)
-    x = np.arange(len(methods))
-    bar_colors = [COLORS[m] for m in methods]
-    bar_labels = [LABELS[m] for m in methods]
-    panels = [
-        ("oos_mse",   "Out-of-sample MSE"),
-        ("long_mse",  r"Long-horizon MSE ($t=30$)"),
-        ("ham_drift", "Hamiltonian drift"),
-    ]
-    baseline_vals = {k: results["NN"]["eval"].get(k, np.nan)
-                     if "NN" in results else np.nan
-                     for k, _ in panels}
-    for ax, (key, ttl) in zip(axes, panels):
-        vals = np.array([results[m]["eval"].get(key, np.nan) for m in methods])
-        bars = ax.bar(x, vals, color=bar_colors, edgecolor="white",
-                      lw=0.5, width=0.72)
-        finite = np.where(np.isfinite(vals) & (vals > 0), vals, np.inf)
-        if np.isfinite(finite).any():
-            best_i = int(np.argmin(finite))
-            bars[best_i].set_edgecolor("black")
-            bars[best_i].set_linewidth(1.4)
-        ax.set_xticks(x)
-        ax.set_xticklabels(bar_labels, rotation=22, ha="right",
-                           fontsize=PT_TICK - 1)
-        ax.set_title(ttl, fontsize=PT_TITLE)
-        pos = vals[np.isfinite(vals) & (vals > 0)]
-        if pos.size:
-            ax.set_ylim(bottom=0.0, top=float(pos.max()) * 1.25)
-        base = baseline_vals.get(key, np.nan)
-        for i, v in enumerate(vals):
-            if not (np.isfinite(v) and v > 0):
-                continue
-            if np.isfinite(base) and base > 0 and methods[i] != "NN":
-                rel = (base - v) / base * 100.0
-                annot = f"{v:.2g}\n({rel:+.0f}%)"
-            else:
-                annot = f"{v:.2g}"
-            ax.annotate(
-                annot, (i, v),
-                textcoords="offset points", xytext=(0, 4),
-                ha="center", fontsize=PT_ANNOT,
-                bbox=dict(boxstyle="round,pad=0.12", fc="white",
-                          ec="none", alpha=0.85),
-            )
-    axes[0].set_ylabel("MSE / drift (linear)")
-    savefig_tight(fig, os.path.join(plots_dir, "fig_performance_bar.png"), pad_inches=0.1)
-    plt.close(fig)
+    # Font sizes are scaled up via _WIDE_FIG_RC because this figure is
+    # displayed at 0.85\textwidth (≈5.95 in) while generated at 7.0 in.
+    with mpl.rc_context(_WIDE_FIG_RC):
+        fig, axes = plt.subplots(1, 3, figsize=FIGSIZE["text"], sharey=False)
+        x = np.arange(len(methods))
+        bar_colors = [COLORS[m] for m in methods]
+        bar_labels = [LABELS[m] for m in methods]
+        panels = [
+            ("oos_mse",   "Out-of-sample MSE"),
+            ("long_mse",  r"Long-horizon MSE ($t=30$)"),
+            ("ham_drift", "Hamiltonian drift"),
+        ]
+        baseline_vals = {k: results["NN"]["eval"].get(k, np.nan)
+                         if "NN" in results else np.nan
+                         for k, _ in panels}
+        for ax, (key, ttl) in zip(axes, panels):
+            vals = np.array([results[m]["eval"].get(key, np.nan) for m in methods])
+            bars = ax.bar(x, vals, color=bar_colors, edgecolor="white",
+                          lw=0.5, width=0.72)
+            finite = np.where(np.isfinite(vals) & (vals > 0), vals, np.inf)
+            if np.isfinite(finite).any():
+                best_i = int(np.argmin(finite))
+                bars[best_i].set_edgecolor("black")
+                bars[best_i].set_linewidth(1.4)
+            ax.set_xticks(x)
+            ax.set_xticklabels(bar_labels, rotation=22, ha="right",
+                               fontsize=PT_W_TICK - 1)
+            ax.set_title(ttl, fontsize=PT_W_TITLE)
+            pos = vals[np.isfinite(vals) & (vals > 0)]
+            if pos.size:
+                ax.set_ylim(bottom=0.0, top=float(pos.max()) * 1.25)
+            base = baseline_vals.get(key, np.nan)
+            for i, v in enumerate(vals):
+                if not (np.isfinite(v) and v > 0):
+                    continue
+                if np.isfinite(base) and base > 0 and methods[i] != "NN":
+                    rel = (base - v) / base * 100.0
+                    annot = f"{v:.2g}\n({rel:+.0f}%)"
+                else:
+                    annot = f"{v:.2g}"
+                ax.annotate(
+                    annot, (i, v),
+                    textcoords="offset points", xytext=(0, 4),
+                    ha="center", fontsize=PT_W_ANNOT,
+                    bbox=dict(boxstyle="round,pad=0.12", fc="white",
+                              ec="none", alpha=0.85),
+                )
+        axes[0].set_ylabel("MSE / drift (linear)")
+        savefig_tight(fig, os.path.join(plots_dir, "fig_performance_bar.png"), pad_inches=0.1)
+        plt.close(fig)
 
     # ── fig_phase_portraits (5 panels in a row, figure* width) ─────────
     n = len(methods)
@@ -819,21 +842,22 @@ def plot_all(
         h = results["Structured"]["history"]
         ep = np.array(h["ep"])
         true_p = dict(alpha=cfg.alpha, beta=cfg.beta, gamma=cfg.gamma, delta=cfg.delta)
-        fig, axes = plt.subplots(1, 2, figsize=FIGSIZE["text"])
-        for name, col in [("alpha", "#1f77b4"), ("beta", "#ff7f0e"),
-                          ("gamma", "#2ca02c"), ("delta", "#d62728")]:
-            vals = np.array([p[name] for p in h["params"]])
-            axes[0].plot(ep, vals, color=col, label=fr"$\{name}$", lw=1.1)
-            axes[0].axhline(true_p[name], color=col, ls="--", lw=0.5, alpha=0.55)
-            rel = np.abs(vals - true_p[name]) / true_p[name]
-            axes[1].semilogy(ep, np.clip(rel, 1e-12, None),
-                             color=col, label=fr"$\{name}$", lw=1.1)
-        axes[0].set(xlabel="Epoch", ylabel="Value", title="Parameter convergence")
-        axes[0].legend(ncol=4, fontsize=PT_LEGEND - 1, loc="best")
-        axes[1].set(xlabel="Epoch", ylabel="Relative error", title="Recovery error")
-        axes[1].legend(ncol=4, fontsize=PT_LEGEND - 1, loc="best")
-        savefig_tight(fig, os.path.join(plots_dir, "fig_structured_params.png"), pad_inches=0.1)
-        plt.close(fig)
+        with mpl.rc_context(_WIDE_FIG_RC):
+            fig, axes = plt.subplots(1, 2, figsize=FIGSIZE["text"])
+            for name, col in [("alpha", "#1f77b4"), ("beta", "#ff7f0e"),
+                              ("gamma", "#2ca02c"), ("delta", "#d62728")]:
+                vals = np.array([p[name] for p in h["params"]])
+                axes[0].plot(ep, vals, color=col, label=fr"$\{name}$", lw=1.1)
+                axes[0].axhline(true_p[name], color=col, ls="--", lw=0.5, alpha=0.55)
+                rel = np.abs(vals - true_p[name]) / true_p[name]
+                axes[1].semilogy(ep, np.clip(rel, 1e-12, None),
+                                 color=col, label=fr"$\{name}$", lw=1.1)
+            axes[0].set(xlabel="Epoch", ylabel="Value", title="Parameter convergence")
+            axes[0].legend(ncol=4, fontsize=PT_W_LEGEND - 1, loc="best")
+            axes[1].set(xlabel="Epoch", ylabel="Relative error", title="Recovery error")
+            axes[1].legend(ncol=4, fontsize=PT_W_LEGEND - 1, loc="best")
+            savefig_tight(fig, os.path.join(plots_dir, "fig_structured_params.png"), pad_inches=0.1)
+            plt.close(fig)
 
     # Per-method + legacy ablation rollouts (writes plots/method_comparison/...
     # + time_comparison/... + arch_search/... + neg_comparison/...)
@@ -844,7 +868,8 @@ def plot_all(
     # fig_ablation_summary removed — it duplicated fig_performance_bar's
     # three-axis story on a log scale. The linear-scale fig_performance_bar
     # carries the main-text comparison and is easier to read.
-    plot_hyperparam_sensitivity(plots_dir, logs_dir=logs_root)
+    with mpl.rc_context(_WIDE_FIG_RC):
+        plot_hyperparam_sensitivity(plots_dir, logs_dir=logs_root)
     plot_arch_heatmap(logs_root, plots_dir)
     plot_time_splitting_summary(logs_root, plots_dir)
     plot_neg_handling_summary(logs_root, plots_dir)
@@ -944,11 +969,11 @@ def plot_hyperparam_sensitivity(plots_dir, logs_dir: str | None = None):
     ax.set_xlabel(r"Physics weight $\lambda_{\mathrm{phys}}$")
     ax.set_ylabel("OOS MSE")
     ax.set_title(r"(a) Sensitivity to $\lambda_{\mathrm{phys}}$")
-    ax.legend(loc="upper center", fontsize=PT_LEGEND - 1)
+    ax.legend(loc="upper center", fontsize=PT_W_LEGEND - 1)
     ax.annotate(rf"Optimal $\lambda_{{\mathrm{{phys}}}}={lambdas[opt_i]:g}$",
                 xy=(lambdas[opt_i], val_mse[opt_i]),
                 xytext=(0.05, 0.08), textcoords="axes fraction",
-                fontsize=PT_ANNOT,
+                fontsize=PT_W_ANNOT,
                 arrowprops=dict(arrowstyle="->", lw=0.5, color="0.35"))
 
     lr = _load_sweep("lr_sweep",
@@ -966,11 +991,11 @@ def plot_hyperparam_sensitivity(plots_dir, logs_dir: str | None = None):
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlabel("Learning rate"); ax.set_ylabel("OOS MSE")
     ax.set_title("(b) Sensitivity to learning rate")
-    ax.legend(loc="upper center", fontsize=PT_LEGEND - 1)
+    ax.legend(loc="upper center", fontsize=PT_W_LEGEND - 1)
     ax.annotate(rf"Optimal lr $= {lrs[opt_j]:g}$",
                 xy=(lrs[opt_j], val_mse_lr[opt_j]),
                 xytext=(0.05, 0.08), textcoords="axes fraction",
-                fontsize=PT_ANNOT,
+                fontsize=PT_W_ANNOT,
                 arrowprops=dict(arrowstyle="->", lw=0.5, color="0.35"))
 
     _save_png(fig, plots_dir, "fig_hyperparam_sensitivity")
@@ -1518,7 +1543,8 @@ def _run_composites_only(logs_dir: str, plots_dir: str) -> None:
     apply_style()
     os.makedirs(plots_dir, exist_ok=True)
     print("Generating composite manuscript figures …\n")
-    plot_hyperparam_sensitivity(plots_dir, logs_dir=logs_dir)
+    with mpl.rc_context(_WIDE_FIG_RC):
+        plot_hyperparam_sensitivity(plots_dir, logs_dir=logs_dir)
     plot_ablation_summary(logs_dir, plots_dir)
     plot_arch_heatmap(logs_dir, plots_dir)
     plot_time_splitting_summary(logs_dir, plots_dir)
