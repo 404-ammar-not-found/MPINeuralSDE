@@ -5,6 +5,9 @@ logs_ori/
 # LaTeX manuscripts
 *.tex
 
+# VS Code
+.vscode/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
