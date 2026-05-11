@@ -44,7 +44,7 @@ python run_plot.py --from-logs ./logs ./plots
 ## Package structure
 
 ```
-pinode_mic/
+mpineuralode/
 ├── config.py       # Config dataclass, constants
 ├── models.py       # LotkaVolterra, ODEFuncMLP, StructuredLV
 ├── data.py         # ODE integration, IC sampling, Hamiltonian
