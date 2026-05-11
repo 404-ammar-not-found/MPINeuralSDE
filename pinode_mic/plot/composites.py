@@ -85,7 +85,7 @@ def plot_hyperparam_sensitivity(plots_dir, logs_dir: str | None = None):
     ax.fill_between(lambdas, val_mse - val_std, val_mse + val_std,
                     color=COLORS["MPINODE"], alpha=0.18, linewidth=0)
     ax.plot(lambdas, val_mse, "o-", color=COLORS["MPINODE"],
-            lw=1.2, ms=4, label="PINODE-MIC")
+            lw=1.2, ms=4, label="MPINeuralODE")
     opt_i = int(np.argmin(val_mse))
     ax.axvline(lambdas[opt_i], color="0.5", ls="--", lw=0.6, alpha=0.8)
     ax.set_xscale("log"); ax.set_yscale("log")
@@ -108,7 +108,7 @@ def plot_hyperparam_sensitivity(plots_dir, logs_dir: str | None = None):
     ax.fill_between(lrs, val_mse_lr - val_std_lr, val_mse_lr + val_std_lr,
                     color=COLORS["MIC"], alpha=0.18, linewidth=0)
     ax.plot(lrs, val_mse_lr, "s-", color=COLORS["MIC"],
-            lw=1.2, ms=4, label="PINODE-MIC")
+            lw=1.2, ms=4, label="MPINeuralODE")
     opt_j = int(np.argmin(val_mse_lr))
     ax.axvline(lrs[opt_j], color="0.5", ls="--", lw=0.6, alpha=0.8)
     ax.set_xscale("log"); ax.set_yscale("log")

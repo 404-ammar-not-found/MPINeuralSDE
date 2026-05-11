@@ -1,6 +1,6 @@
-# PINODE-MIC
+# MPINeuralODE
 
-Physics-Informed Neural ODE with Multiple Initial Condition curriculum learning for dynamical systems.  
+Multiple-shooting Physics-Informed Neural ODE for dynamical systems.  
 Benchmarked on the Lotka–Volterra predator-prey system.
 
 ## Methods
@@ -10,7 +10,7 @@ Benchmarked on the Lotka–Volterra predator-prey system.
 | NN | Plain neural ODE |
 | PINN | + physics residual loss |
 | MIC | + multiple initial condition curriculum |
-| MPINODE | Physics + MIC (proposed) |
+| MPINODE | MPINeuralODE (proposed) |
 | Structured | Parametric LV with 4 learnable coefficients (UDE baseline) |
 
 ## Install

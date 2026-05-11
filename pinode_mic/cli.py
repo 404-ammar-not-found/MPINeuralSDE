@@ -33,7 +33,7 @@ from .train import (
 def main():
     apply_style()
 
-    ap = argparse.ArgumentParser(description="PINODE-MIC: train, evaluate, and plot")
+    ap = argparse.ArgumentParser(description="MPINeuralODE: train, evaluate, and plot")
     ap.add_argument(
         "--methods",
         nargs="+",
@@ -131,7 +131,7 @@ def main_plot():
 
     apply_style()
 
-    ap = argparse.ArgumentParser(description="PINODE-MIC plotting")
+    ap = argparse.ArgumentParser(description="MPINeuralODE plotting")
     ap.add_argument("--logs-dir", default="./logs")
     ap.add_argument("--plots-dir", default="./plots")
 

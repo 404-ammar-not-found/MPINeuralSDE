@@ -42,7 +42,7 @@ LABELS = {
     "NN": "Neural ODE",
     "PINN": "+Physics",
     "MIC": "+MIC",
-    "MPINODE": "PINODE-MIC",
+    "MPINODE": "MPINeuralODE",
     "Structured": "Structured (UDE)",
 }
 
@@ -50,7 +50,7 @@ PHASE_PORTRAIT_GRID_TITLES = {
     "NN": "Neural ODE",
     "PINN": "Neural ODE +\nPhysics PINN",
     "MIC": "Neural ODE +\nMIC",
-    "MPINODE": "PINODE-MIC",
+    "MPINODE": "MPINeuralODE",
     "Structured": "Structured (UDE)\nBenchmark",
 }
 
@@ -65,7 +65,7 @@ FIGSIZE: dict[str, tuple[float, float]] = {
 
 PRETTY = {
     "NN": "Neural ODE", "PINN": "PINN", "MIC": "MIC",
-    "MPINODE": "PINODE-MIC", "Structured": "Structured (UDE)",
+    "MPINODE": "MPINeuralODE", "Structured": "Structured (UDE)",
     "MIC_NN": "MIC (NN backbone)", "MIC_PINN_NN": "MIC (PINN backbone)",
     "PINN_NN": "PINN (NN backbone)",
     "h16_l2": "16 units, 2 layers", "h32_l2": "32 units, 2 layers",
