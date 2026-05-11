@@ -108,7 +108,7 @@ _PRETTY = {
     "h64_l3": "64 units, 3 layers", "h128_l3": "128 units, 3 layers",
     "time_expanding": "Expanding window", "time_sliding": "Sliding window",
     "time_full": "Non-overlapping window",
-    "neg_sigmoid": "Softplus / sigmoid", "neg_squared": "Squared reparam.",
+    "neg_sigmoid": "Softplus", "neg_squared": "Squared reparam.",
     "neg_clamp": "Hard clamp",
 }
 _CATEGORY = {
@@ -1161,7 +1161,7 @@ TIME_COLORS = {
     "Non-overlapping": "#1f77b4",
 }
 NEG_COLORS = {
-    "Softplus / sigmoid": "#2ca02c",
+    "Softplus":           "#2ca02c",
     "Squared reparam.":   "#d62728",
     "Hard clamp":         "#1f77b4",
 }
@@ -1293,7 +1293,7 @@ def plot_neg_handling_summary(logs_dir, plots_dir):
         logs_dir, plots_dir,
         category="neg_comparison",
         label_map={
-            "Softplus / sigmoid": "neg_sigmoid",
+            "Softplus":           "neg_sigmoid",
             "Squared reparam.":   "neg_squared",
             "Hard clamp":         "neg_clamp",
         },
@@ -1301,7 +1301,7 @@ def plot_neg_handling_summary(logs_dir, plots_dir):
         stem="fig_neg_handling_summary",
         title_root="Positivity strategy",
         fallback_bar=dict(
-            labels=["Hard clamp", "Squared reparam.", "Softplus / sigmoid"],
+            labels=["Hard clamp", "Squared reparam.", "Softplus"],
             primary=[_FALLBACK_NEG_MSE["clamp"],
                      _FALLBACK_NEG_MSE["squared"],
                      _FALLBACK_NEG_MSE["sigmoid"]],

@@ -193,7 +193,7 @@ class ODEFuncMLPNegClamp(ODEFuncMLP):
         return torch.clamp(super().forward(t, z), -20.0, 20.0)
 
 
-class ODEFuncMLPNegSoftplusSigmoid(ODEFuncMLP):
+class ODEFuncMLPNegSoftplus(ODEFuncMLP):
     """Bounded smooth RHS: tanh squashing (legacy folder name: neg_sigmoid)."""
 
     def forward(self, t, z):
@@ -615,7 +615,7 @@ def run_neg_comparison_training(cfg: Config, logs_root: str, device) -> None:
         return batch_loss
 
     variants = [
-        ("neg_sigmoid", ODEFuncMLPNegSoftplusSigmoid(cfg.hidden, cfg.layers)),
+        ("neg_sigmoid", ODEFuncMLPNegSoftplus(cfg.hidden, cfg.layers)),
         ("neg_squared", ODEFuncMLPNegSquared(cfg.hidden, cfg.layers)),
         ("neg_clamp", ODEFuncMLPNegClamp(cfg.hidden, cfg.layers)),
     ]
