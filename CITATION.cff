@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use MPINeuralODE in your research, please cite the workshop paper and this software."
+title: "MPINeuralODE: Multiple-Initial-Condition Physics-Informed Neural ODE for Dynamical Systems"
+version: "0.1.0"
+date-released: "2026-05-13"
+license: MIT
+repository-code: "https://github.com/LakeYang0818/MPINeuralODE"
+type: software
+authors:
+  - given-names: Lake
+    family-names: Yang
+    affiliation: "Department of Chemical Engineering, Imperial College London"
+    email: l.yang1@imperial.ac.uk
+  - given-names: Antonio
+    family-names: Malpica-Morales
+    affiliation: "Department of Chemical Engineering, Imperial College London"
+  - given-names: "Frank Ioannis"
+    family-names: "Papadakis Wood"
+    affiliation: "Department of Chemical Engineering, Imperial College London"
+  - given-names: Serafim
+    family-names: Kalliadasis
+    affiliation: "Department of Chemical Engineering, Imperial College London"
+keywords:
+  - neural ordinary differential equations
+  - physics-informed machine learning
+  - dynamical systems
+  - multiple shooting
+  - Lotka-Volterra
+preferred-citation:
+  type: conference-paper
+  title: "MPINeuralODE: Multiple-Initial-Condition Physics-Informed Neural ODEs for Globally Consistent Dynamical System Learning"
+  year: 2026
+  collection-title: "AI for Physics Workshop at the 43rd International Conference on Machine Learning (ICML)"
+  authors:
+    - given-names: Lake
+      family-names: Yang
+    - given-names: Antonio
+      family-names: Malpica-Morales
+    - given-names: "Frank Ioannis"
+      family-names: "Papadakis Wood"
+    - given-names: Serafim
+      family-names: Kalliadasis

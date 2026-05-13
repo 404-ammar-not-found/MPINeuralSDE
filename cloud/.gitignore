@@ -1,0 +1,5 @@
+config.env
+.last_instance_id
+.last_instance_ip
+.last_account_id
+*.pem

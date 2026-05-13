@@ -1,0 +1,63 @@
+[build-system]
+requires      = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name            = "mpineuralode"
+version         = "0.1.0"
+description     = "Multiple-IC Physics-Informed Neural ODE for globally consistent dynamical-system learning."
+readme          = "README.md"
+requires-python = ">=3.10"
+license         = { text = "MIT" }
+authors = [
+    { name = "Lake Yang",                  email = "l.yang1@imperial.ac.uk" },
+    { name = "Antonio Malpica-Morales" },
+    { name = "Frank Ioannis Papadakis Wood" },
+    { name = "Serafim Kalliadasis" },
+]
+keywords = [
+    "neural-ode", "physics-informed", "dynamical-systems",
+    "scientific-machine-learning", "lotka-volterra",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = [
+    "numpy>=1.24",
+    "torch>=2.0",
+    "torchdiffeq>=0.2.3",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "ruff",
+    "mypy",
+]
+plotting = [
+    "seaborn>=0.12",
+    "scipy>=1.10",
+]
+
+[project.urls]
+Homepage   = "https://github.com/LakeYang0818/MPINeuralODE"
+Repository = "https://github.com/LakeYang0818/MPINeuralODE"
+Issues     = "https://github.com/LakeYang0818/MPINeuralODE/issues"
+
+[project.scripts]
+mpineuralode = "mpineuralode.cli:main"
+
+[tool.setuptools.packages.find]
+where   = ["."]
+include = ["mpineuralode*"]
+exclude = ["tests*", "scripts*", "logs*", "plots*"]
