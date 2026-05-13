@@ -1,6 +1,7 @@
 # Training logs & checkpoints
 logs/
 logs_ori/
+runs/
 
 # Legacy code & results
 legacy/
