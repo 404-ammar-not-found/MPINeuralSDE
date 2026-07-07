@@ -48,6 +48,12 @@ plotting = [
     "seaborn>=0.12",
     "scipy>=1.10",
 ]
+sde = [
+    "jax>=0.4.30",
+    "diffrax>=0.7",
+    "equinox>=0.11",
+    "optax>=0.2",
+]
 
 [project.urls]
 Homepage   = "https://github.com/LakeYang0818/MPINeuralODE"

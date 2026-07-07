@@ -57,6 +57,21 @@ class Config:
     atol_eval:  float = 1e-8
     rk4_step:   float = 0.05
 
+    # Neural SDE extension (mpineuralode.sde, JAX/diffrax pipeline)
+    sde_loss:   str   = "em_nll"   # em_nll | mse (mse = stage-0 sanity mode)
+    sde_solver: str   = "heun"     # heun | euler (heun: order-2 drift accuracy)
+    sde_dt:     float = 0.01       # SDE solver step
+    sde_hidden: int   = 64         # width of the diffusion head MLP
+    sde_g0:     float = 1e-3       # initial diffusion magnitude (g_theta ~ g0)
+    sde_g_min:  float = 1e-5       # positivity floor on g_theta
+    sde_var_eps: float = 1e-10     # variance floor inside the EM pseudo-NLL
+
+    # Synthetic true noise for stochastic modelling (data is drawn from a
+    # *true* SDE with this known diffusion, so there is a sigma to recover).
+    sde_true_noise: str   = "none"  # none | additive | multiplicative
+    sde_true_sigma: float = 0.05    # magnitude of the true diffusion
+    sde_n_paths:    int   = 32      # Monte-Carlo paths for stochastic evaluation
+
     test_ic_in: list = field(default_factory=lambda: [
         [1.0, 1.0], [0.5, 2.0], [2.0, 0.5],
         [1.5, 0.1], [2.5, 2.2], [2.0, 1.0],
