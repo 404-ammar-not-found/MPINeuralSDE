@@ -37,12 +37,16 @@ We support two noise shapes:
 | `additive`       | $\sigma$ (constant vector)  | no (can dip below 0)        | **yes**             |
 | `multiplicative` | $\sigma\,\lvert z\rvert$    | yes (noise vanishes at 0)   | no (correction $\tfrac12\sigma^2 z$) |
 
-The **canonical demonstration uses `additive` noise** with a small
-$\sigma$ (default $0.05$). Reason: for state-independent $\Sigma$ the
-Itô and Stratonovich integrals coincide, so the Heun solver
-(`sde/integrate.py`, which reads noise as Stratonovich) is **unbiased** — no
-$\tfrac12 g\,\partial_z g$ correction term. This keeps the "learned drift =
-true drift" story clean.
+The **benchmark default is `multiplicative` noise** with a small
+$\sigma$ (default $0.05$): it is the only mode that keeps LV populations
+positive over the full training horizon (verified: 0% blow-ups at $t=30$,
+versus **5.25%** of additive paths blown up by $t=30$ — 0% at $t=5$).
+`additive` is retained for **short-horizon ($t\lesssim 5$) clean-$\sigma$
+demonstrations**: for state-independent $\Sigma$ the Itô and Stratonovich
+integrals coincide, so the Heun solver (`sde/integrate.py`, which reads noise
+as Stratonovich) is **unbiased** — no $\tfrac12 g\,\partial_z g$ correction
+term — which keeps the "learned drift = true drift" story exactly clean for
+as long as the paths stay positive.
 
 > **Claim 1 (Itô = Stratonovich for additive noise).** When $\Sigma$ does not
 > depend on $z$, the Itô and Stratonovich solutions of the SDE coincide,
@@ -54,8 +58,11 @@ true drift" story clean.
 > $g_{\text{true},i}(z)=\sigma\lvert z_i\rvert$ the Stratonovich→Itô drift
 > correction is $\tfrac12 g_i\,\partial_{z_i} g_i = \tfrac12 \sigma^2 z_i$
 > (for $z_i>0$), which is **not** negligible at $\sigma=0.1$, $z\sim O(1)$.
-> This is why multiplicative mode is offered but is *not* the default and is
-> flagged in code/docs.
+> This bias is the accepted price of the multiplicative benchmark default: at
+> $\sigma=0.05$ the relative drift correction is only
+> $\sigma^2/2 = 1.25\times10^{-3}$ per unit time, far below the positivity
+> failure that additive noise causes over $t_{\text{train}}=30$. It is flagged
+> in code/docs.
 
 ---
 
@@ -83,9 +90,12 @@ $$
 > **Claim 3 (mean-path correction is $O(\sigma^2)$).** The covariance
 > $\operatorname{Cov}(x,y)$ obeys a moment ODE forced only by the diffusion, so
 > $\operatorname{Cov}(x,y)=O(\sigma^2)$ for small $\sigma$. Hence the SDE mean
-> path deviates from the deterministic ODE solution by $O(\sigma^2)$, and at
+> path deviates from the deterministic ODE solution by $O(\sigma^2)$. At
 > $\sigma=0.05$ the ODE is a good ($\lesssim 10^{-2}$ relative) proxy for
-> $\mathbb{E}[z(t)]$ over the training horizon.
+> $\mathbb{E}[z(t)]$ **only over short horizons, $T\lesssim 4$** — over the
+> full $t_{\text{train}}=30$ phase diffusion decoheres the ensemble and the
+> mean sits ~26% away from the ODE (see the verification doc), which is
+> exactly why evaluation compares MC means and never trusts the ODE proxy.
 
 **Consequence for evaluation.** We must **not** score a stochastic model by
 pathwise MSE of one sample against the ODE — that measures irreducible noise,
@@ -113,7 +123,10 @@ $$
 
 With diagonal noise the coordinates are conditionally independent, so the
 negative log-likelihood of one transition is a sum of independent Gaussian
-NLLs (this is exactly what `em_nll_loss` computes):
+NLLs (`em_nll_loss` computes the **mean** of these per-coordinate terms over
+all $(T-1)\,d$ transition/coordinate pairs — i.e. the total NLL divided by the
+constant $(T-1)\,d$, which rescales the objective but leaves the argmin
+unchanged):
 
 $$
 -\log p(z_{k+1}\mid z_k)
@@ -160,10 +173,24 @@ $$
 \widehat{g^2} = \sigma^2 + O(\Delta t).
 $$
 
-> **Claim 7 (diffusion recovery with $O(\Delta t)$ bias).** The variance that
-> minimises the EM pseudo-NLL equals the true $\sigma^2$ up to an $O(\Delta t)$
-> bias. So $g_\theta \to \sigma$ as $\Delta t\to 0$; at $\Delta t=0.1$ (LV
-> sampling grid) the bias is small but real — do **not** coarsen the grid.
+The $O(\Delta t)$ label describes only the pure-noise part of the bias. On
+curved LV orbits the *deterministic* Euler drift-curvature error dominates:
+the drift integral's $O(\Delta t^2)$ deviation from $f(z_k)\Delta t$, once
+squared, injects excess variance
+$\approx \tfrac14\,(\ddot z_i/z_i)^2\,\Delta t^3$ into $\widehat{g^2}$ (in
+multiplicative units, with $\ddot z = Jf$) — negligible near equilibrium,
+large on the spiky part of an orbit.
+
+> **Claim 7 (diffusion recovery: $\widehat g\to\sigma$ as $\Delta t\to0$, but
+> the bias at the LV sampling grid is large).** The variance that minimises the
+> EM pseudo-NLL equals the true $\sigma^2$ up to a discretisation bias that
+> vanishes as $\Delta t\to 0$, dominated on LV orbits by the deterministic
+> drift-curvature term above. Verified relative bias of $\widehat\sigma$ at
+> observation $\Delta t=0.1$: **+52%** on a medium LV orbit (IC $(5,2)$;
+> +5.7% near equilibrium), **+8%** at $\Delta t=0.05$, **+1%** at
+> $\Delta t=0.025$. **Practical rule: keep the observation grid at
+> $\Delta t\le 0.05$ for a $<10\%$ $\sigma$ bias; $\Delta t=0.1$ is fine for
+> the drift but NOT for $\sigma$.**
 > (The OU special case is guarded by `test_em_nll_recovers_ou_diffusion`.)
 
 This is what makes the **σ-recovery metric** (§4) meaningful: the learned
@@ -196,8 +223,12 @@ an drift **in expectation**:
 > $H(x,y)=\delta x-\gamma\ln x+\beta y-\alpha\ln y$ satisfies
 > $\nabla H\cdot f_{\text{LV}}=0$, so it is conserved by the **deterministic**
 > flow. Under the SDE, Itô's lemma adds a bounded-variation drift
-> $\tfrac12\sum_i g_i^2\,\partial^2_{z_i} H = O(\sigma^2)$ plus a martingale, so
-> `ham_drift` measures $O(\sigma^2)$ stochastic leakage against a genuine
+> $\tfrac12\sum_i g_i^2\,\partial^2_{z_i} H = O(\sigma^2)$ plus a martingale.
+> Because the metric takes $|\cdot|$ *inside* the expectation, away from the
+> equilibrium it is dominated by the $O(\sigma)$ martingale spread (verified
+> floor $\approx 0.127$ at $\sigma=0.05$, IC $(0.1,0.1)$; the clean
+> $O(\sigma^2)$ scaling appears only at the equilibrium, where $\nabla H=0$).
+> Either way `ham_drift` measures stochastic leakage against a genuine
 > conserved quantity — a real geometric test, not a tautology.
 
 > **Claim 9 (`sigma_rel` is scale-correct and well-posed).** With
@@ -226,10 +257,10 @@ an drift **in expectation**:
 
 | symbol | config field | default | rationale |
 |--------|--------------|---------|-----------|
-| noise mode | `sde_true_noise` | `none` | backward compatible; set `additive` to demonstrate |
+| noise mode | `sde_true_noise` | `none` | backward compatible; the benchmark demo sets `multiplicative` (`additive` only for short-horizon $t\lesssim 5$ demos) |
 | $\sigma$ | `sde_true_sigma` | `0.05` | small enough for Claim 3 ($O(\sigma^2)$ mean drift) and to keep LV paths positive with high probability |
 | $M$ | `sde_n_paths` | `32` | MC-mean floor $\ll$ signal (Claim 4) at modest cost |
-| $\Delta t$ | `sde_dt` | `0.01` | Claim 7 bias $O(\Delta t)$ small; solver stability on LV spikes |
+| $\Delta t$ | `sde_dt` | `0.01` | solver step (distinct from the observation grid $\Delta t=0.1$, to which Claim 7's $\sigma$-bias rule applies); solver stability on LV spikes |
 
 ---
 
@@ -243,6 +274,6 @@ Confirm each claim by **both** symbolic and numerical means where possible:
 - [ ] **Claim 4** — numeric: mean-path MSE between two independent ensembles $\propto 1/M$.
 - [ ] **Claim 5** — symbolic/numeric: NLL formula equals independent-Gaussian NLL (already unit-tested; re-derive).
 - [ ] **Claim 6** — numeric: NLL(true drift) < NLL(perturbed) on simulated data.
-- [ ] **Claim 7** — numeric: $\widehat{g^2}\to\sigma^2$ as $\Delta t\to0$; bias linear in $\Delta t$.
+- [ ] **Claim 7** — numeric: $\widehat{g^2}\to\sigma^2$ as $\Delta t\to0$; quantify the bias at observation $\Delta t\in\{0.025,0.05,0.1\}$.
 - [ ] **Claim 8** — symbolic: $\nabla H\cdot f_{\text{LV}}=0$; Itô drift on $H$ is $O(\sigma^2)$.
 - [ ] **Claim 9** — symbolic: `sigma_rel` reduces to relative error, $\ge 0$, $=0$ iff exact.

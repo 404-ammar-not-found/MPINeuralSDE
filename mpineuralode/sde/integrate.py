@@ -1,78 +1,135 @@
-"""diffrax integration wrappers: Dopri5 for ODE truth, Euler–Maruyama for the SDE.
+"""Integration wrappers: torchdiffeq for the ODE truth, a hand-written
+fixed-step Euler / Heun scheme for the SDE.
 
-Both return trajectories shaped (T, batch, d), matching the torch pipeline's
-odeint convention.
+Both return trajectories shaped (T, batch, d) -- time first, matching the torch
+pipeline's ``torchdiffeq.odeint`` convention, and both INCLUDE the initial state
+at ``ts[0]``.
 """
 from __future__ import annotations
 
-import diffrax
-import jax
-import jax.numpy as jnp
-import lineax
+import math
+
+import torch
+from torchdiffeq import odeint
 
 
 def integrate_ode(f, z0, ts, *, rtol: float = 1e-8, atol: float = 1e-8,
-                  max_steps: int = 16 ** 5):
-    """Batched Dopri5 rollout of dz = f(t, z) dt.  z0: (B, d), ts: (T,)."""
-    term = diffrax.ODETerm(lambda t, y, args: f(t, y))
-    solver = diffrax.Dopri5()
-    ctrl = diffrax.PIDController(rtol=rtol, atol=atol)
-    saveat = diffrax.SaveAt(ts=ts)
+                  rk4_step: float = 0.05):
+    """Batched ODE rollout of dz = f(t, z) dt.  z0: (B, d), ts: (T,).
 
-    def one(y0):
-        sol = diffrax.diffeqsolve(
-            term, solver, t0=ts[0], t1=ts[-1], dt0=None, y0=y0,
-            stepsize_controller=ctrl, saveat=saveat, max_steps=max_steps,
-        )
-        return sol.ys
-
-    return jnp.swapaxes(jax.vmap(one)(z0), 0, 1)
-
-
-_SDE_SOLVERS = {
-    "euler": diffrax.Euler,    # Ito, order 1 deterministic
-    "heun":  diffrax.Heun,     # Stratonovich, order 2 deterministic
-}
+    ``f`` is any callable ``(t, z) -> drift``.  Mirrors the base pipeline's
+    device quirk (see mpineuralode.evaluation._integrate): dopri5 (adaptive)
+    everywhere except MPS, which lacks the ops for the adaptive controller and
+    falls back to fixed-step rk4; any dopri5 failure also falls back to rk4.
+    ``odeint`` already returns (T, B, d).
+    """
+    if z0.device.type == "mps":
+        return odeint(f, z0, ts, method="rk4",
+                      options={"step_size": rk4_step})
+    try:
+        return odeint(f, z0, ts, method="dopri5", rtol=rtol, atol=atol)
+    except (AssertionError, RuntimeError):
+        return odeint(f, z0, ts, method="rk4",
+                      options={"step_size": rk4_step})
 
 
-def integrate_sde(field, z0, ts, *, dt: float, key: jax.Array,
-                  solver: str = "heun",
-                  span: tuple[float, float] | None = None,
-                  max_steps: int | None = None):
+_SDE_SOLVERS = ("euler", "heun")
+
+
+def integrate_sde(field, z0, ts, *, dt: float, solver: str = "heun",
+                  generator: torch.Generator | None = None,
+                  span: tuple[float, float] | None = None):
     """Batched SDE rollout of dz = f dt + g dW (diagonal noise).
 
-    field must expose .f(t, y) and .g(t, y) (g returns the diagonal, shape (d,)).
-    One independent Brownian path per batch element. "heun" reads the noise
-    as Stratonovich — for the near-zero / weakly state-dependent diffusions
-    used here the Ito correction 0.5*g*dg/dy is negligible, and its order-2
-    drift accuracy is what lets the g->0 limit reproduce dopri5 numbers.
+    ``field`` exposes ``.f(t, y)`` and ``.g(t, y)`` where ``g`` returns the
+    diffusion diagonal, shape (..., d).  One independent Brownian path per batch
+    element.  ``span`` is accepted only for call-site compatibility with the
+    former diffrax signature and is IGNORED (the fixed grid is built from ``ts``
+    and ``dt`` directly).
 
-    span: concrete Python floats (t_lo, t_hi) covering [ts[0], ts[-1]] — the
-    Brownian tree needs static bounds, and ts is traced under jit, so callers
-    inside jit must pass it explicitly.
+    "heun" reads the noise as Stratonovich -- for the near-zero / weakly
+    state-dependent diffusions used here the Ito correction 0.5*g*dg/dy is
+    negligible, and its order-2 drift accuracy is what lets the g->0 limit
+    reproduce the dopri5 ODE numbers.
+
+    Differentiable w.r.t. the field parameters (the trainer's mse/data path
+    backprops through this rollout), so NOT wrapped in no_grad.
     """
-    d = z0.shape[-1]
-    if span is None:
-        span = (float(ts[0]), float(ts[-1]))  # only valid on concrete ts
-    if max_steps is None:
-        max_steps = int((span[1] - span[0]) / dt) + 16
-    drift = diffrax.ODETerm(lambda t, y, args: field.f(t, y))
-    solver = _SDE_SOLVERS[solver]()
-    saveat = diffrax.SaveAt(ts=ts)
+    if solver not in _SDE_SOLVERS:
+        raise ValueError(f"solver must be one of {_SDE_SOLVERS}, got {solver!r}")
 
-    def diffusion_vf(t, y, args):
-        return lineax.DiagonalLinearOperator(field.g(t, y))
+    device = z0.device
+    B, d = z0.shape
 
-    def one(y0, k):
-        bm = diffrax.VirtualBrownianTree(
-            t0=span[0] - dt, t1=span[1] + dt, tol=dt / 2,
-            shape=(d,), key=k)
-        terms = diffrax.MultiTerm(drift, diffrax.ControlTerm(diffusion_vf, bm))
-        sol = diffrax.diffeqsolve(
-            terms, solver, t0=ts[0], t1=ts[-1], dt0=dt, y0=y0,
-            saveat=saveat, max_steps=max_steps,
-        )
-        return sol.ys
+    t0 = float(ts[0].item())
+    t1 = float(ts[-1].item())
 
-    keys = jax.random.split(key, z0.shape[0])
-    return jnp.swapaxes(jax.vmap(one)(z0, keys), 0, 1)
+    # Uniform fine grid from ts[0] to ts[-1] with step `dt`.
+    n_steps = int(round((t1 - t0) / dt))
+    if n_steps < 1:
+        n_steps = 1
+
+    # The observation grid must be uniform and each obs point must land on a
+    # fine sub-step (obs_dt / sde_dt is an integer >= 5 by contract).
+    ts_cpu = ts.detach().to("cpu")
+    rel = (ts_cpu - ts_cpu[0]) / dt          # fine-step index of each obs point
+    save_idx = torch.round(rel).to(torch.long)
+    # Tolerance is in fine-step *index* units. float32 `ts` (e.g. arange to
+    # t=30) accumulates ~1e-3 absolute time error which /dt amplifies to ~0.1
+    # index units, so a tight tol here spuriously fails; 0.25 stays rounding-
+    # safe (nearest integer is unambiguous) yet still rejects a genuinely
+    # misaligned grid (obs_dt/sde_dt non-integer => residuals >= ~0.33).
+    idx_tol = 0.25
+    if torch.any(torch.abs(rel - save_idx.to(rel.dtype)) > idx_tol):
+        raise ValueError(
+            "observation grid ts must land on the sde fine grid: every "
+            "(ts - ts[0]) must be an integer multiple of dt")
+    if ts_cpu.numel() > 2:
+        spacing = ts_cpu[1:] - ts_cpu[:-1]
+        # uniform spacing check in *time* units (robust to float32 arange)
+        if torch.any(torch.abs(spacing - spacing[0]) > 1e-3 * max(1.0, abs(float(spacing[0])))):
+            raise ValueError("observation grid ts must be uniform")
+
+    save_idx_list = save_idx.tolist()          # length T; save_idx[0] == 0
+    save_at = {}                               # fine-step index -> save position
+    for pos, fi in enumerate(save_idx_list):
+        save_at[int(fi)] = pos
+    T = len(save_idx_list)
+
+    # Draw ALL Brownian increments up front on CPU via the passed generator,
+    # then move to the input device (MPS/CUDA-safe + reproducible).
+    if generator is not None:
+        noise = torch.randn((n_steps, B, d), generator=generator,
+                            dtype=z0.dtype)
+    else:
+        noise = torch.randn((n_steps, B, d), dtype=z0.dtype)
+    noise = noise.to(device)
+    sqrt_dt = math.sqrt(dt)
+
+    outputs: list = [None] * T
+    z = z0
+    if 0 in save_at:
+        outputs[save_at[0]] = z
+
+    for n in range(n_steps):
+        t_n = t0 + n * dt
+        dW = sqrt_dt * noise[n]
+        fz = field.f(t_n, z)
+        gz = field.g(t_n, z)
+        if solver == "euler":
+            # Ito, order-1 deterministic.
+            z = z + fz * dt + gz * dW
+        else:
+            # heun: Stratonovich, order-2 deterministic; SAME dW in predictor
+            # and corrector.
+            zp = z + fz * dt + gz * dW
+            t_np1 = t0 + (n + 1) * dt
+            z = z + 0.5 * (fz + field.f(t_np1, zp)) * dt \
+                  + 0.5 * (gz + field.g(t_np1, zp)) * dW
+        fi = n + 1
+        if fi in save_at:
+            outputs[save_at[fi]] = z
+
+    # Every save position must have been filled by the loop.
+    stacked = torch.stack(outputs, dim=0)
+    return stacked

@@ -17,11 +17,11 @@ Symbolic run in exact arithmetic; MC in float64.
 |---|------------------|---------|--------------|
 | 1 | Itô=Stratonovich for additive noise (correction = 0) | **CONFIRMED** | ∂ of constant σ = 0 exactly |
 | 2 | Multiplicative correction = ½σ²zᵢ, non-negligible | **CONFIRMED** | ½·σ|z|·∂(σ|z|)=½σ²z exactly; =0.005 at σ=0.1,z=1 (0.5% of unit state) |
-| 3 | Mean-path correction is O(σ²); ODE ≤1e-2 proxy over training horizon | **CONFIRMED-WITH-CAVEAT** | order slope **1.998**≈2 ✓; but ≤1e-2 bound **fails** over t_train=30 (rel err ≈26%, ~8% paths blow up); holds only for T≲4 |
+| 3 | Mean-path correction is O(σ²); ODE ≤1e-2 proxy over training horizon | **CONFIRMED-WITH-CAVEAT** | order slope **2.011±0.002** over the stable σ∈[0.01,0.04] (the σ=0.05,T=8 endpoint is seed-fragile — additive blow-ups); ≤1e-2 bound **fails** over t_train=30 (rel err ≈26%, ~8% paths blow up); holds only for T≲4 |
 | 4 | MC mean unbiased, mean-path MSE ∝ 1/M | **CONFIRMED** | log-log slope **−1.031**≈−1 |
 | 5 | `em_nll_loss` = independent-Gaussian NLL | **CONFIRMED** | symbolic diff = 0; code vs SciPy matches to 9e-6 (float32) |
 | 6 | True drift minimises E[NLL] | **CONFIRMED** | NLL(true) strictly < all 10 perturbations; symmetric in ±c |
-| 7 | Diffusion recovery, O(Δt) bias, ĝ²→σ² | **CONFIRMED** | OU intercept 0.01000=σ²; LV ĝ²→σ², 2.8% bias at Δt=0.01 |
+| 7 | Diffusion recovery, ĝ²→σ² as Δt→0 | **CONFIRMED (limit) / corrected at Δt=0.1** | OU intercept 0.01000=σ²; LV ĝ²→σ², 2.8% bias at solver-scale Δt=0.01; but at the *observation* grid Δt=0.1 the σ̂ bias is **+52%** on a medium orbit (see the 2026-07 re-verification below) |
 | 8 | LV H is deterministic invariant; Itô drift O(σ²) | **CONFIRMED** | ∇H·f=0 exactly; Itô drift=(σ²/2)(γ/x²+α/y²)≠0, O(σ²) |
 | 9 | `sigma_rel` scale-correct, well-posed | **CONFIRMED** | reduces to ‖g_θ−σ‖₁/(dσ); =0 iff exact; finite ∀σ>0 |
 
@@ -102,6 +102,12 @@ otherwise dominates at small σ and masks the true scaling):
 log-log slope = 1.998   (expected 2)   → O(σ²) CONFIRMED
 ```
 
+(2026-07 re-verification note: this full-range σ∈[0.01,0.05] slope is
+seed-fragile — at σ=0.05, T=8 an additive-noise path blows up in 7/12 seeds,
+inflating the endpoint and destroying the fit. Over the stable subrange
+**σ∈[0.01,0.04]** the slope is **2.011 ± 0.002** across 8 seeds; quote that
+range, not [0.01,0.05].)
+
 (An earlier naive comparison against the accurate ODE gave a spurious slope ≈0.5
 because the Euler discretization error is σ-independent and dominates at small σ
 — a measurement artifact, documented in `scratchpad/numeric2.py`.)
@@ -119,7 +125,9 @@ T=30.0  time-avg-rel=2.6e-1  max-rel=1.3e0 , and 8.4% of paths → ∞
 Over the actual `t_train=30` (many LV periods) phase diffusion decoheres the
 ensemble; the stochastic mean sits ~26% away from the ODE and ~8% of paths blow
 up (additive noise breaks LV positivity). The ≤1e-2 bound holds only for short
-horizons, T≲4.
+horizons, T≲4. The refutation is not an artifact of additive blow-ups: the
+benchmark-default multiplicative mode (0% blow-ups) also fails the bound,
+crossing 1e-2 by T=3 and reaching time-avg-rel ≈ 25% at T=30.
 
 **Falsification attempts.** Swept σ∈{0.01…0.05}; horizons T∈{1,2,3,5,10,30};
 isolated stochastic vs discretization; used antithetic variates to kill the O(σ)
@@ -237,11 +245,22 @@ linear fit ĝ² = −0.0098·Δt + 0.009998    intercept ≈ σ²=0.01 ✓, bias
 small-Δt linear fit ĝ² = 0.035·Δt + 0.00234   (intercept 6% of σ²)
 ```
 
-ĝ²→σ² as Δt→0. At the doc's `sde_dt=0.01` the bias is 0.00257 vs 0.0025 = **2.8%**
-— "small but real," exactly as the doc states; do not coarsen. Note: for LV the
-bias is O(Δt) *to leading order* but the state-dependent higher-order terms grow
-superlinearly by Δt≳0.02 (ĝ²=0.0073 at Δt=0.04), so "O(Δt)" describes only the
-small-step regime.
+ĝ²→σ² as Δt→0. At the doc's `sde_dt=0.01` the bias is 0.00257 vs 0.0025 = **2.8%**.
+Note: for LV the bias is O(Δt) *to leading order* but the state-dependent
+higher-order terms grow superlinearly by Δt≳0.02 (ĝ²=0.0073 at Δt=0.04), so
+"O(Δt)" describes only the small-step regime.
+
+**2026-07 correction (observation grid).** The numbers above are at the
+*solver-step* scale (Δt≤0.04, IC near equilibrium). At the LV *observation*
+grid Δt=0.1 the σ̂ bias is **not** small: on a medium orbit (IC=(5,2),
+multiplicative σ=0.05) relbias(σ̂) = **+52%** (+5.7% near equilibrium,
++15.7% at IC (4,1.5), +312% at IC (8,3)); the dt-sweep gives +1.0% at
+Δt=0.025, +8.0% at Δt=0.05, +250% at Δt=0.2. The dominant mechanism is the
+*deterministic* Euler drift-curvature error — excess σ̂² ≈ 0.25·(z̈/z)²·Δt³
+(z̈ = Jf), matching the measured deterministic-only excess to ~2–3% and
+scaling ≈Δt³ (measured exponent 2.9), so the O(Δt) pure-noise term is not what
+bites. Practical rule: **obs Δt ≤ 0.05 for <10% σ bias; Δt=0.1 is fine for the
+drift, not for σ.** The math doc's Claim 7 has been rewritten accordingly.
 
 **Falsification attempts.** Used EM data naively first (gives ĝ²=σ²Δt exactly by
 construction — no discretization bias, a trap); switched to fine-grid+subsample
@@ -319,3 +338,45 @@ Reproduce: `.venv/bin/python scratchpad/symbolic.py` (Claim 9 block)
 - The existing `test_em_nll_matches_independent_gaussian_logpdf`,
   `test_em_nll_prefers_true_drift`, `test_em_nll_recovers_ou_diffusion` already
   guard Claims 5/6/7 — keep them.
+
+---
+
+## 2026-07 adversarial re-verification
+
+A second independent pass re-attacked the claims above **through the actual
+`mpineuralode.sde` code paths** (SymPy exact + seeded Monte-Carlo, JAX/NumPy
+float64), extending to the implementation-level claims in the code and
+CLAUDE.md. Verifier scripts live under `scratchpad/verify_*/`. Verdicts
+(CONFIRMED = holds as stated; QUALIFIED = holds with the stated correction):
+
+| claim | verdict | key evidence |
+|---|---|---|
+| `em_nll_loss` = independent-Gaussian transition NLL | **QUALIFIED** | per-element term = −log 𝒩 exactly (SymPy); code vs hand-rolled NumPy/SciPy \|Δ\|≤7e-15 (float64); non-uniform `ts` supported; left-endpoint f,g (correct Itô/EM). Correction: the loss is the **mean** over the (T−1)·d elements, not the sum — constant factor, argmin unchanged (OU grid argmin (1.02, 0.60) vs truth (1.0, 0.6); closed-form EM MLE 1.0125/0.6017) |
+| σ̂ discretisation bias vs observation Δt | **QUALIFIED** | relbias(σ̂) at Δt = 0.025 / 0.05 / 0.1 / 0.2 = **+1% / +8% / +52% / +250%** (medium orbit (5,2), multiplicative σ=0.05; near-equilibrium only +5.7% at Δt=0.1). Mechanism: deterministic Euler drift-curvature, excess σ̂² ≈ 0.25(z̈/z)²Δt³, matched to ~2–3%. Rule: obs Δt ≤ 0.05 for <10% σ bias |
+| Heun reads noise as Stratonovich; order-2 deterministic | **CONFIRMED** | GBM terminal law through `integrate_sde` within 0.5–0.8 SE of the Stratonovich law, ≥99 SE from Itô; Itô↔Strat correction for g=σ·abs(z) = ½σ²z exactly (relative drift σ²/2 = 1.25e-3 at σ=0.05); deterministic order 1.997 (Euler control: 1.016) |
+| multiplicative positivity / additive blow-up | **CONFIRMED** | multiplicative: 0 non-positive states out of 1000 paths per IC (and 0/300 up to σ=0.5); additive failure prob monotone in t: 0.0000 (t=5) → **0.0525** (t=30), min y reached −3.3e241 — genuine divergence |
+| physics residual torch↔jax parity | **QUALIFIED** | full-sample parity \|L_torch−L_jax\| = 2.2e-16; zero-at-truth exactly 0 both sides; monotone in perturbation. Caveats: subsampled collocation uses independent RNGs (values differ, statistics agree); the jax loss returned NaN on an empty collocation set — **fixed**: `sde/losses.py` now skips empty sets and returns the partial sum × 0.5, mirroring torch |
+| `drift_from_torch` bridge parity | **QUALIFIED** | clamp mode: max err 1.6e-15 (float64), 8.7e-7 (float32 real usage), float64 rollouts ≤1.2e-8 (float32 rollouts 8.4e-6, < 1e-5); but other `neg_handling` modes are NOT mirrored (sigmoid 6.8e-4, squared 0.25, none-with-saturation 16.4) — **fixed**: `drift_from_torch` now takes `neg_mode` and raises `ValueError` for anything but `"clamp"` |
+| eval reference = true-SDE MC mean (not the ODE) | **CONFIRMED** | ‖E[SDE]−ODE‖² ≈ **4.31** at σ=0.05 multiplicative, horizon 30 (40–4000× typical model MSE) — using the ODE would inject ~4.3 spurious error; MC noise floor of the 32-path reference mean ≈ **0.225** MSE, scales 1/M; `sigma_rel`/`sigma_mae` = NaN sentinel when `sde_true_noise="none"` |
+| `DiffusionHead` init g ≡ g_min + g0 | **CONFIRMED** | zero-init final layer ⇒ raw = 0 exactly; spread max(g)−min(g) = 0.0 over 630 states × 6 seeds; softplus(softplus⁻¹(x)) = x exactly (SymPy); gradients flow (softplus′ = 9.995e-4 ≠ 0) |
+| mean-ODE covariance-correction structure (Claim on §2) | **CONFIRMED** | E[f] − f_LV(E[z]) − (−β·Cov, +δ·Cov)ᵀ = 0 exactly (SymPy); MC residual ~5e-5 standard errors with the correction, ~780–970 SE without it (970.8 / 781.2) |
+| mean-path deviation O(σ²) (Claim 3a) | **QUALIFIED** | slope **2.011 ± 0.002** over the stable σ∈[0.01,0.04]; the full [0.01,0.05] range is seed-fragile (7/12 seeds hit an additive blow-up at σ=0.05, T=8, destroying the fit) |
+| ODE ≤1e-2 proxy refuted for t_train=30 (Claim 3b) | **CONFIRMED** | independently reproduced: T=30 time-avg-rel = 26.8%, max-rel = 1.29, 8.1% blow-ups; bound crosses between T=4 and T=5 ⇒ valid only T≲4; multiplicative mode also fails (crosses by T=3, time-avg-rel 25.3% at T=30) |
+| spurious slope-0.5 artifact vs accurate ODE | **CONFIRMED** | slope 2.01 vs same-dt Euler-σ0 baseline, 0.45 vs accurate ODE; the σ-independent discretisation error (0.232) dominates at small σ (18× at σ=0.01) |
+| MC mean unbiased, 1/M floor (Claim 4) | **CONFIRMED** | slope −0.950 over M∈[16,256] (200 seed-pairs); M=32 MSE 2.738e-3 vs this doc's 2.776e-3 (1.4%); E[(ā−b̄)²]/(2Var/M) = 0.9995 |
+| LV Hamiltonian is a genuine invariant (Claim 8) | **CONFIRMED** | ∇H·f_LV = 0 exactly; RK4 conserves H to 1.4e-11 over t∈[0,30]; Itô drift of E[H] = (σ²/2)(γ/x²+α/y²) > 0, O(σ²), MC-matched within ~2 SE |
+| `ham_drift` metric semantics | **QUALIFIED** | definition (tail-third mean of E_paths\|H−H₀\|/\|H₀\|) confirmed in `sde/evaluation.py`; but the abs sits *inside* the expectation ⇒ the metric scales **O(σ) off equilibrium** (slope 1.038 at IC (0.1,0.1) — the OOS IC the metric actually uses), O(σ²) only at the equilibrium (slope 1.984); stochastic floor **0.127** at σ=0.05, 32 paths, Heun (0.225 at equilibrium); Euler at dt=0.01 would add a deterministic floor of 1.15 — keep Heun |
+| canonical-noise default consistency | **CONFIRMED (inconsistency real, now fixed)** | the math doc called `additive` canonical while the modelling doc, CLAUDE.md, and `run_sde_benchmark.py` (argparse default) all say `multiplicative`; the math doc now states the multiplicative benchmark default, with additive reserved for short-horizon (t≤5) clean-σ demos |
+
+**Corrections applied to the docs as a result.** In the math doc: the §1
+default-noise paragraph and Claim 2's closing sentence (multiplicative is the
+benchmark default; additive = short-horizon demos, 5.25% blow-up at t=30),
+Claim 3's proxy sub-claim (restricted to T≲4), the §3 "sum" wording (the loss
+is the mean, factor (T−1)d, argmin unchanged), Claim 7 (the +52%-at-Δt=0.1
+numbers and the obs-Δt ≤ 0.05 rule), and Claim 8 (`ham_drift` is O(σ) off
+equilibrium). In this doc: the Claim 3 slope range and the Claim 7
+observation-grid correction above. **Code fixes:**
+`sde/losses.py::physics_residual_loss` now skips empty collocation sets
+(returns the partial sum × 0.5) instead of producing NaN, and
+`sde/fields.py::drift_from_torch` gained a `neg_mode: str = "clamp"` argument
+that raises `ValueError` for any other mode.

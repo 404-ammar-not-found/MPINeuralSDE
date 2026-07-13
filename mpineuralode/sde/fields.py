@@ -1,50 +1,62 @@
-"""JAX/equinox drift and diffusion fields for the Neural SDE extension.
+"""Torch drift and diffusion fields for the Neural SDE extension.
 
-``DriftMLP`` mirrors ``mpineuralode.models.NeuralODEField`` layer-for-layer
-(same dims, tanh, clamp(-20, 20) output) so torch checkpoints transfer
-via ``drift_from_torch``.
+``DriftMLP`` subclasses ``mpineuralode.models.NeuralODEField`` layer-for-layer
+(same dims, tanh, clamp(-20, 20) output, and identical ``net.{2i}`` state_dict
+keys) so torch checkpoints transfer verbatim via ``drift_from_torch``.
 """
 from __future__ import annotations
 
 import math
 
-import equinox as eqx
-import jax
-import jax.numpy as jnp
-import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from mpineuralode.models import NeuralODEField
 
 
 def _softplus_inv(x: float) -> float:
     return math.log(math.expm1(x))
 
 
-class DriftMLP(eqx.Module):
-    """f_theta: same architecture as the torch NeuralODEField (clamp mode)."""
+def _xavier_normal_(weight: torch.Tensor, generator: torch.Generator) -> None:
+    """Reproducible xavier-normal fill using a CPU generator.
 
-    weights: list
-    biases: list
+    Mirrors ``nn.init.xavier_normal_`` (gain=1) but sources randomness from the
+    passed generator so inits are identical across cpu/cuda/mps.  The parameter
+    lives on CPU at construction time; we draw on CPU then copy in.
+    """
+    fan_in, fan_out = nn.init._calculate_fan_in_and_fan_out(weight)
+    std = math.sqrt(2.0 / float(fan_in + fan_out))
+    with torch.no_grad():
+        noise = torch.randn(weight.shape, generator=generator) * std
+        weight.copy_(noise.to(weight.device))
+
+
+class DriftMLP(NeuralODEField):
+    """f_theta: NeuralODEField with the ``clamp`` positivity wrapper fixed.
+
+    Same architecture and state_dict keys as the base field, so
+    ``drift_from_torch`` loads torch checkpoints verbatim.  ``forward(t, z)``
+    (inherited) returns the clamped drift, and the bare call == drift, giving
+    the ".f == drift" semantics the physics residual relies on.
+    """
 
     def __init__(self, state_dim: int = 2, hidden: int = 128,
-                 layers: int = 4, *, key: jax.Array):
-        if layers < 2:
-            raise ValueError("layers must be >= 2 (input + output)")
-        dims = [state_dim] + [hidden] * (layers - 1) + [state_dim]
-        self.weights, self.biases = [], []
-        for d_in, d_out in zip(dims[:-1], dims[1:]):
-            key, sub = jax.random.split(key)
-            std = math.sqrt(2.0 / (d_in + d_out))  # xavier normal
-            self.weights.append(std * jax.random.normal(sub, (d_out, d_in)))
-            self.biases.append(jnp.zeros(d_out))
-
-    def __call__(self, t, y):
-        h = y
-        for w, b in zip(self.weights[:-1], self.biases[:-1]):
-            h = jnp.tanh(h @ w.T + b)
-        out = h @ self.weights[-1].T + self.biases[-1]
-        return jnp.clip(out, -20.0, 20.0)
+                 layers: int = 4, *, generator: torch.Generator | None = None):
+        super().__init__(state_dim=state_dim, hidden=hidden,
+                         layers=layers, neg_mode="clamp")
+        if generator is not None:
+            # Re-seed xavier init reproducibly; iterate in net.modules() order
+            # to match NeuralODEField's own init loop.
+            for m in self.net.modules():
+                if isinstance(m, nn.Linear):
+                    _xavier_normal_(m.weight, generator)
+                    with torch.no_grad():
+                        m.bias.zero_()
 
 
-class DiffusionHead(eqx.Module):
+class DiffusionHead(nn.Module):
     """g_theta: state-dependent diagonal diffusion, softplus-positive.
 
     The final layer is zero-initialised and ``raw_bias`` starts at
@@ -52,33 +64,42 @@ class DiffusionHead(eqx.Module):
     the near-deterministic limit stage 0 requires.
     """
 
-    weights: list
-    biases: list
-    raw_bias: jax.Array
-    g_min: float = eqx.field(static=True)
-
     def __init__(self, state_dim: int = 2, hidden: int = 64,
-                 g0: float = 1e-3, g_min: float = 1e-5, *, key: jax.Array):
+                 g0: float = 1e-3, g_min: float = 1e-5, *,
+                 generator: torch.Generator | None = None):
+        super().__init__()
         if g0 <= 0:
             raise ValueError("g0 must be positive")
-        std = math.sqrt(2.0 / (state_dim + hidden))
-        self.weights = [std * jax.random.normal(key, (hidden, state_dim)),
-                        jnp.zeros((state_dim, hidden))]
-        self.biases = [jnp.zeros(hidden), jnp.zeros(state_dim)]
-        self.raw_bias = jnp.full((state_dim,), _softplus_inv(g0))
-        self.g_min = g_min
+        self.g_min = float(g_min)  # plain float attr, not a parameter
 
-    def __call__(self, t, y):
-        h = jnp.tanh(y @ self.weights[0].T + self.biases[0])
-        raw = h @ self.weights[1].T + self.biases[1]
-        return self.g_min + jax.nn.softplus(raw + self.raw_bias)
+        self.linear0 = nn.Linear(state_dim, hidden)
+        self.linear1 = nn.Linear(hidden, state_dim)
+
+        with torch.no_grad():
+            if generator is not None:
+                _xavier_normal_(self.linear0.weight, generator)
+            else:
+                nn.init.xavier_normal_(self.linear0.weight)
+            self.linear0.bias.zero_()
+            self.linear1.weight.zero_()
+            self.linear1.bias.zero_()
+
+        self.raw_bias = nn.Parameter(
+            torch.full((state_dim,), _softplus_inv(g0)))
+
+    def forward(self, t, y):
+        h = torch.tanh(self.linear0(y))
+        raw = self.linear1(h) + self.raw_bias
+        return self.g_min + F.softplus(raw)
 
 
-class SDEField(eqx.Module):
+class SDEField(nn.Module):
     """dz = f_theta(z) dt + g_theta(z) dW  (diagonal noise)."""
 
-    drift: DriftMLP
-    diffusion: DiffusionHead
+    def __init__(self, drift: DriftMLP, diffusion: DiffusionHead):
+        super().__init__()
+        self.drift = drift
+        self.diffusion = diffusion
 
     def f(self, t, y):
         return self.drift(t, y)
@@ -86,29 +107,47 @@ class SDEField(eqx.Module):
     def g(self, t, y):
         return self.diffusion(t, y)
 
-    def __call__(self, t, y):
+    def forward(self, t, y):
         # bare call == drift, so the physics residual sees f_theta
         return self.drift(t, y)
 
 
-def make_sde_field(state_dim: int, cfg, *, key: jax.Array) -> SDEField:
-    k_f, k_g = jax.random.split(key)
-    drift = DriftMLP(state_dim, cfg.hidden, cfg.layers, key=k_f)
+def make_sde_field(state_dim: int, cfg, *,
+                   generator: torch.Generator | None = None) -> SDEField:
+    # Threading one generator through both heads mirrors the jax key split:
+    # sequential draws advance the generator, so drift and diffusion inits
+    # differ yet stay reproducible.
+    drift = DriftMLP(state_dim, cfg.hidden, cfg.layers, generator=generator)
     diffusion = DiffusionHead(state_dim, cfg.sde_hidden,
-                              cfg.sde_g0, cfg.sde_g_min, key=k_g)
+                              cfg.sde_g0, cfg.sde_g_min, generator=generator)
     return SDEField(drift, diffusion)
 
 
 def drift_from_torch(state_dict, state_dim: int = 2, hidden: int = 128,
-                     layers: int = 4) -> DriftMLP:
+                     layers: int = 4, neg_mode: str = "clamp") -> DriftMLP:
     """Build a DriftMLP carrying the weights of a torch NeuralODEField.
 
-    Both sides use y @ W.T + b with W of shape (out, in), so weights copy
-    verbatim from the ``net.{2i}`` Linear entries of the state_dict.
+    DriftMLP *is* a NeuralODEField, so the ``net.{2i}`` Linear entries copy
+    verbatim via ``load_state_dict``.
+
+    DriftMLP hard-codes the ``clamp`` positivity wrapper, so only checkpoints
+    trained with ``neg_handling="clamp"`` transfer faithfully; pass the source
+    model's mode so a mismatch fails loudly instead of diverging silently.
     """
-    drift = DriftMLP(state_dim, hidden, layers, key=jax.random.PRNGKey(0))
-    ws, bs = [], []
-    for i in range(layers):
-        ws.append(jnp.asarray(np.asarray(state_dict[f"net.{2 * i}.weight"])))
-        bs.append(jnp.asarray(np.asarray(state_dict[f"net.{2 * i}.bias"])))
-    return eqx.tree_at(lambda m: (m.weights, m.biases), drift, (ws, bs))
+    if neg_mode != "clamp":
+        raise ValueError(
+            f"drift_from_torch only mirrors neg_handling='clamp'; got {neg_mode!r} "
+            "(sigmoid/squared/none checkpoints would transfer with silently wrong outputs)"
+        )
+    drift = DriftMLP(state_dim, hidden, layers)
+    drift.load_state_dict(state_dict, strict=False)
+    return drift
+
+
+__all__ = [
+    "DriftMLP",
+    "DiffusionHead",
+    "SDEField",
+    "make_sde_field",
+    "drift_from_torch",
+]

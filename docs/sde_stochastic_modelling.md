@@ -69,6 +69,32 @@ $\sigma$ to compare against).
 noise ($g_\theta\to 0$) scores `sigma_rel ≈ 1` (100% relative error); a model
 that recovers the true noise scores near 0.
 
+## Known floors and biases — what a perfect model still scores
+
+Several of the numbers above have irreducible floors or biases that are
+properties of the *evaluation setup*, not of the model. Read the metrics
+against these (all verified in the math-verification doc):
+
+- **σ recovery needs a fine observation grid.** The EM pseudo-NLL estimates
+  $\sigma$ from transition statistics, and its discretisation bias grows fast
+  with the observation spacing: on a medium LV orbit $\hat\sigma$ comes out
+  **+52% high at obs $\Delta t=0.1$** (+8% at 0.05, +1% at 0.025) purely from
+  discretisation. Rule: keep the observation grid at $\Delta t \le 0.05$ when
+  σ recovery matters; $\Delta t=0.1$ is fine for the *drift* but not for σ.
+  A `sigma_rel ≈ 0.5` at the default $\Delta t=0.1$ grid is expected bias,
+  not model failure.
+- **Additive noise = short horizons only.** 5.25% of true additive paths blow
+  up by $t=30$ (0% at $t=5$) — use `t_train ≤ 5` for additive runs.
+- **Mean-path MSE has a Monte-Carlo noise floor** of ≈ 0.225 at the default
+  32 paths (σ=0.05 multiplicative, horizon 30); it scales as $1/M$
+  (`sde_n_paths`). Always report the path count next to a mean-path MSE, and
+  do not chase differences below the floor.
+- **`ham_drift` has a stochastic floor** of ≈ 0.127 at σ=0.05 (IC (0.1,0.1),
+  away from the equilibrium): the metric averages $|H-H_0|$ over paths, so the
+  $O(\sigma)$ martingale spread sets a floor no model can beat. Off
+  equilibrium it scales as $O(\sigma)$ ($O(\sigma^2)$ only at the equilibrium
+  point, where $\nabla H = 0$).
+
 ## Choosing the true noise: `additive` vs `multiplicative`
 
 This choice is not cosmetic — it was settled by the maths verification (see the
@@ -77,7 +103,7 @@ Claim 3 positivity caveat), and the empirical blow-up counts drove the defaults.
 | mode | $g_{\text{true}}(z)$ | positivity over `t_train=30` | drift recovery | use it for |
 |------|----------------------|------------------------------|----------------|------------|
 | `multiplicative` **(default)** | $\sigma\lvert z\rvert$ | safe — 0% blow-ups, max state ≈ 10 | small Itô bias $\tfrac12\sigma^2 z$ | the full-horizon population-model demo |
-| `additive` | $\sigma$ (constant) | unsafe — ~5% of paths blow up at $\sigma{=}0.05$ | exact (Itô = Stratonovich) | short-horizon, clean constant-$\sigma$ recovery |
+| `additive` | $\sigma$ (constant) | unsafe — 5.25% of paths blow up by $t{=}30$ at $\sigma{=}0.05$ (0% at $t{=}5$) | exact (Itô = Stratonovich) | short-horizon (`t_train ≤ 5`), clean constant-$\sigma$ recovery |
 
 Why: additive noise can push a population negative, and once $x<0$ the LV drift
 runs away. Multiplicative noise vanishes as $z\to 0$, so populations stay
@@ -101,4 +127,7 @@ Hamiltonian being a genuine invariant, the EM-NLL equalling an
 independent-Gaussian NLL — is verified symbolically and numerically in
 `docs/sde_stochastic_math_verification.md`. Eight of nine claims are confirmed
 outright; the ninth (Claim 3) is confirmed with the horizon caveat that shaped
-the `multiplicative` default.
+the `multiplicative` default. A 2026-07 adversarial re-verification (appended
+to that doc) re-checked everything through the actual code paths and produced
+the floors and biases quoted in this guide — most importantly the +52%
+σ̂ bias at obs $\Delta t=0.1$ and the obs-$\Delta t \le 0.05$ rule.

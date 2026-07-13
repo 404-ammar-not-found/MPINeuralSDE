@@ -20,7 +20,7 @@
 * **Closure-relation training** — the physics residual is local; the MIC curriculum is unanchored. Combined, each one constrains the regime the other cannot. Not a weighted sum.
 * **No oracle required** — `MPINODE` approaches the Universal Differential Equation oracle (which assumes the exact equations) on every axis, without itself consulting them.
 * **System-agnostic** — subclass `DynamicalSystem`, supply state dimension and an approximate `f_phys`, plug into the same training loop. Lotka–Volterra ships; Lorenz-63, FitzHugh–Nagumo, glycolytic are 30-line subclasses.
-* **Reproducible** — a single `pip install -e .` plus `python scripts/run_benchmark.py` reproduces every number and figure in the paper.
+* **Reproducible** — a single `pip install -e .` plus `python scripts/run_deterministic_benchmark.py` reproduces every number and figure in the paper.
 
 ## How It Works
 
@@ -104,8 +104,8 @@ print(f"Hamiltonian    : {report['ham_drift']:.3e}")
 ### Reproduce the paper
 
 ```bash
-python scripts/run_benchmark.py --logs-dir runs/v1
-python scripts/run_benchmark.py --replot-only --logs-dir runs/v1     # cached
+python scripts/run_deterministic_benchmark.py --logs-dir runs/v1
+python scripts/run_deterministic_benchmark.py --replot-only --logs-dir runs/v1     # cached
 ```
 
 Trains all five methods, computes the three-axis evaluation, writes `runs/v1/metrics.json`.
@@ -172,9 +172,12 @@ Then plug into the same training call: `train("MPINODE", Lorenz63(), cfg)`.
 
 ## Project Structure
 
+> New to the codebase? Read **[`ARCHITECTURE.md`](ARCHITECTURE.md)** — a map of
+> every file and how the deterministic and stochastic pipelines relate.
+
 ```
 mpineuralode/
-├── mpineuralode/                # installable package
+├── mpineuralode/                # installable package (deterministic pipeline)
 │   ├── __init__.py              # public API surface
 │   ├── config.py                # Config dataclass with Phase-1 winners baked in
 │   ├── models.py                # NeuralODEField, StructuredField, PositivityWrapper
@@ -182,15 +185,28 @@ mpineuralode/
 │   ├── training.py              # train(method, system, cfg, ...) entry point
 │   ├── evaluation.py            # three_axis_report, evaluate
 │   ├── cli.py                   # `mpineuralode` console entry point
-│   └── systems/
-│       └── __init__.py          # DynamicalSystem ABC + LotkaVolterra
+│   ├── systems/
+│   │   └── __init__.py          # DynamicalSystem ABC + LotkaVolterra/Lorenz63/FitzHughNagumo
+│   └── sde/                     # Neural SDE extension — mirrors the base files (pure torch)
+│       ├── fields.py            # DriftMLP + DiffusionHead + SDEField     (↔ models.py)
+│       ├── integrate.py         # integrate_sde (EM/Heun) + integrate_ode
+│       ├── losses.py            # em_nll_loss + physics/continuity/L1      (↔ losses.py)
+│       ├── training.py          # train_sde(method, ..., device=)         (↔ training.py)
+│       ├── evaluation.py        # evaluate_sde (MC mean-path + σ recovery) (↔ evaluation.py)
+│       └── systems.py           # TrueDiagonalSDE + re-exported systems    (↔ systems/)
 │
 ├── scripts/
-│   └── run_benchmark.py         # reproduce the paper's five-method table
+│   └── run_deterministic_benchmark.py    # reproduce the paper's five-method table
 │
-├── tests/
-│   └── test_smoke.py            # 19 deterministic tests (~30s on CPU)
+├── experiments/lotka_volterra/           # the stochastic experiments (see its README.md)
+│   ├── run_full_experiment_grid.py       # the big SDE axes A–D grid
+│   ├── run_sde_quick_benchmark.py        # quick one-setting SDE table
+│   ├── run_det_vs_stoch_mirror.py        # "does the advantage survive noise?" study
+│   └── plot_experiment_figures.py        # render figures from a grid run
 │
+├── tests/                                # test_smoke (base) + test_sde* (stochastic)
+├── docs/                                 # SDE maths: plan, verification, usage
+├── ARCHITECTURE.md                       # ← file-by-file map
 ├── pyproject.toml
 └── README.md
 ```
@@ -202,7 +218,7 @@ The paper's headline numbers (`metrics.json`) and every figure can be reproduced
 ```bash
 git clone https://github.com/LakeYang0818/MPINeuralODE.git && cd MPINeuralODE
 pip install -e .
-python scripts/run_benchmark.py --logs-dir runs/repro --device cpu
+python scripts/run_deterministic_benchmark.py --logs-dir runs/repro --device cpu
 ```
 
 On a single CPU core this completes in roughly two hours. With CUDA, under twenty minutes.

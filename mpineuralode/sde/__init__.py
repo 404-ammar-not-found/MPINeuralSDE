@@ -1,13 +1,22 @@
-"""Neural SDE extension (JAX/diffrax pipeline).
+"""Neural SDE extension (pure PyTorch pipeline).
 
-Optional subpackage: requires the ``sde`` extra (jax, diffrax, equinox,
-optax). The deterministic torch pipeline in the parent package is untouched.
+A torch-native re-implementation of the Neural SDE experiment (formerly a
+JAX/diffrax pipeline). It has no jax dependency and runs on cpu, cuda and mps
+via the ``device`` argument of ``train_sde``/``evaluate_sde``.
 
-Stage 0: Euler–Maruyama solver (diffrax) with a diffusion head g_theta
-initialised near zero — reproduces the deterministic baseline in the
-low-noise limit.
-Stage 1: cfg.sde_loss == "em_nll" replaces pathwise trajectory MSE with the
-Euler–Maruyama transition pseudo-likelihood as L_data.
+Model: ``SDEField = DriftMLP + DiffusionHead``. ``DriftMLP`` subclasses the base
+``NeuralODEField`` (clamp mode) so torch checkpoints transfer verbatim via
+``drift_from_torch``; ``DiffusionHead`` is softplus-positive diagonal noise,
+zero-init final layer so ``g_theta == g_min + sde_g0`` at init (low-noise limit).
+
+Solver: ``integrate_sde`` is a hand-written fixed-step Euler-Maruyama / Heun
+integrator (``cfg.sde_solver``). Heun reads the noise as Stratonovich and its
+order-2 drift accuracy lets the ``g -> 0`` limit reproduce the dopri5 ODE.
+
+Loss: ``cfg.sde_loss="em_nll"`` uses the Euler-Maruyama transition pseudo-NLL
+(identifies drift AND diffusion from transition statistics); ``"mse"`` keeps
+pathwise MSE. Physics residual (drift-only, symmetric), MIC continuity and L1
+mirror the torch losses.
 """
 from __future__ import annotations
 
@@ -28,8 +37,11 @@ from mpineuralode.sde.losses import (
     physics_residual,
 )
 from mpineuralode.sde.systems import (
+    FitzHughNagumo,
     FitzHughNagumoJax,
+    Lorenz63,
     Lorenz63Jax,
+    LotkaVolterra,
     LotkaVolterraJax,
     TrueDiagonalSDE,
     make_true_sde,
@@ -44,6 +56,7 @@ __all__ = [
     "data_mse", "em_nll_loss", "physics_residual",
     "continuity_loss", "l1_penalty",
     "train_sde", "evaluate_sde",
-    "LotkaVolterraJax", "FitzHughNagumoJax", "Lorenz63Jax",
+    "LotkaVolterra", "Lorenz63", "FitzHughNagumo",
+    "LotkaVolterraJax", "Lorenz63Jax", "FitzHughNagumoJax",
     "TrueDiagonalSDE", "make_true_sde",
 ]

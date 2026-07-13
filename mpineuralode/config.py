@@ -57,7 +57,7 @@ class Config:
     atol_eval:  float = 1e-8
     rk4_step:   float = 0.05
 
-    # Neural SDE extension (mpineuralode.sde, JAX/diffrax pipeline)
+    # Neural SDE extension (mpineuralode.sde, pure-torch pipeline)
     sde_loss:   str   = "em_nll"   # em_nll | mse (mse = stage-0 sanity mode)
     sde_solver: str   = "heun"     # heun | euler (heun: order-2 drift accuracy)
     sde_dt:     float = 0.01       # SDE solver step

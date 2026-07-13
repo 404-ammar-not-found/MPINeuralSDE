@@ -151,6 +151,8 @@ def train(
     log_dir: str | None = None,
     device: torch.device | str = "cpu",
     verbose: bool = True,
+    ckpt_every: int = 0,
+    log_param_stats: bool = False,
 ) -> tuple[nn.Module, dict]:
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {METHODS}")
@@ -158,7 +160,8 @@ def train(
         cfg = Config()
     device = torch.device(device) if isinstance(device, str) else device
 
-    return train_method(method, system, cfg, log_dir, device, verbose)
+    return train_method(method, system, cfg, log_dir, device, verbose,
+                        ckpt_every=ckpt_every, log_param_stats=log_param_stats)
 
 
 def train_method(
@@ -168,7 +171,18 @@ def train_method(
     log_dir: str | None,
     device: torch.device,
     verbose: bool = True,
+    *,
+    ckpt_every: int = 0,
+    log_param_stats: bool = False,
 ) -> tuple[nn.Module, dict]:
+    """Train one torch method.
+
+    ``ckpt_every`` (>0) saves a CPU copy of ``model.state_dict()`` to
+    ``<log_dir>/checkpoints/epoch_NNNNN.pth`` every ``ckpt_every`` accepted
+    epochs (plus the last), giving the full parameter-space trajectory.
+    ``log_param_stats`` records per-epoch global and per-parameter gradient and
+    weight statistics into the history dict. Both are device-agnostic (tensors
+    are moved to CPU before saving or reduction)."""
     use_pinn = method in ("PINN", "MPINODE")
     use_mic  = method in ("MIC", "MPINODE")
     is_struct = method == "Structured"
@@ -207,6 +221,15 @@ def train_method(
     hist = dict(ep=[], total=[], data=[], phys=[], cont=[], val_mse=[], lr=[])
     if is_struct:
         hist["params"] = []
+    if log_param_stats:
+        for _k in ("grad_norm", "weight_norm", "grad_leaf_norms",
+                   "weight_leaf_norms", "weight_leaf_mean", "weight_leaf_std",
+                   "weight_leaf_min", "weight_leaf_max"):
+            hist[_k] = []
+    ckpt_dir = None
+    if ckpt_every and log_dir is not None:
+        ckpt_dir = os.path.join(log_dir, "checkpoints")
+        os.makedirs(ckpt_dir, exist_ok=True)
 
     best_val = float("inf")
 
@@ -277,7 +300,7 @@ def train_method(
 
         opt.zero_grad()
         total.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
+        gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
         opt.step()
         sched.step()
 
@@ -297,6 +320,40 @@ def train_method(
         hist["lr"].append(opt.param_groups[0]["lr"])
         if is_struct:
             hist["params"].append(model.params_dict())
+
+        if log_param_stats:
+            # grads still populated (zeroed only at the next iteration); move to
+            # CPU before reduction so this is identical on cpu/cuda/mps.
+            gln, wln, wmean, wstd, wmin, wmax, names = [], [], [], [], [], [], []
+            wnorm_sq = 0.0
+            for name, prm in model.named_parameters():
+                w = prm.detach().cpu()
+                wl = float(w.norm())
+                wln.append(wl)
+                wnorm_sq += wl * wl
+                wmean.append(float(w.mean()))
+                wstd.append(float(w.std()) if w.numel() > 1 else 0.0)
+                wmin.append(float(w.min()))
+                wmax.append(float(w.max()))
+                gln.append(float(prm.grad.detach().cpu().norm())
+                           if prm.grad is not None else 0.0)
+                names.append(name)
+            hist["grad_norm"].append(float(gnorm))
+            hist["weight_norm"].append(wnorm_sq ** 0.5)
+            hist["grad_leaf_norms"].append(gln)
+            hist["weight_leaf_norms"].append(wln)
+            hist["weight_leaf_mean"].append(wmean)
+            hist["weight_leaf_std"].append(wstd)
+            hist["weight_leaf_min"].append(wmin)
+            hist["weight_leaf_max"].append(wmax)
+            if "param_names" not in hist:
+                hist["param_names"] = names
+
+        if ckpt_dir is not None and (ep % ckpt_every == 0 or ep == n_ep):
+            cpu_state = {k: v.detach().cpu()
+                         for k, v in model.state_dict().items()}
+            torch.save(cpu_state,
+                       os.path.join(ckpt_dir, f"epoch_{ep:05d}.pth"))
 
         if verbose and (ep == 1 or ep % max(1, n_ep // 10) == 0 or ep == n_ep):
             msg = (f"  ep {ep:5d}  tot={total.item():.3e}  "

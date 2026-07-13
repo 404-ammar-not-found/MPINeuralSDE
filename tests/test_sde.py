@@ -1,6 +1,7 @@
-"""Tests for the Neural SDE extension (mpineuralode.sde, JAX/diffrax).
+"""Tests for the Neural SDE extension (mpineuralode.sde, pure PyTorch).
 
-Skipped entirely if the sde extra (jax/diffrax/equinox/optax) is missing.
+The SDE pipeline is now torch-native (no jax/diffrax/equinox), so it is always
+available — the base package already depends on torch + torchdiffeq.
 """
 from __future__ import annotations
 
@@ -9,16 +10,10 @@ from dataclasses import replace as _replace
 
 import numpy as np
 import pytest
+import torch
 
-jax = pytest.importorskip("jax")
-pytest.importorskip("diffrax")
-
-import equinox as eqx  # noqa: E402
-import jax.numpy as jnp  # noqa: E402
-import torch  # noqa: E402
-
-from mpineuralode import Config, NeuralODEField  # noqa: E402
-from mpineuralode.sde import (  # noqa: E402
+from mpineuralode import Config, NeuralODEField
+from mpineuralode.sde import (
     METHODS_SDE,
     DiffusionHead,
     LotkaVolterraJax,
@@ -35,6 +30,10 @@ from mpineuralode.sde import (  # noqa: E402
 )
 
 
+def _gen(seed: int) -> torch.Generator:
+    return torch.Generator().manual_seed(seed)
+
+
 def _toy_cfg() -> Config:
     return _replace(
         Config(),
@@ -47,51 +46,51 @@ def _toy_cfg() -> Config:
 
 
 def test_diffusion_head_initial_magnitude():
-    head = DiffusionHead(2, 8, g0=1e-3, g_min=1e-5, key=jax.random.PRNGKey(0))
-    z = jnp.array([[1.0, 1.0], [0.1, 9.0], [5.0, 0.3]])
+    head = DiffusionHead(2, 8, g0=1e-3, g_min=1e-5, generator=_gen(0))
+    z = torch.tensor([[1.0, 1.0], [0.1, 9.0], [5.0, 0.3]])
     g = head(0.0, z)
     assert g.shape == z.shape
-    assert bool(jnp.all(g > 0))
-    assert bool(jnp.all(jnp.abs(g - 1e-3) < 5e-4))  # ~g0 everywhere at init
+    assert bool((g > 0).all())
+    assert bool((torch.abs(g - 1e-3) < 5e-4).all())  # ~g0 everywhere at init
 
 
 def test_low_noise_sde_matches_ode():
     """Stage 0: with g ~ 0 the SDE solver must recover the ODE solution."""
     sys_ = LotkaVolterraJax()
-    ts = jnp.arange(0, 3.0 + 0.1, 0.1)
-    z0 = jnp.array([[1.0, 1.0], [2.0, 0.5]])
+    ts = torch.arange(0, 3.0 + 0.1, 0.1)
+    z0 = torch.tensor([[1.0, 1.0], [2.0, 0.5]])
 
     class TrueDriftSDE:
         def f(self, t, y):
             return sys_(t, y)
 
         def g(self, t, y):
-            return jnp.full_like(y, 1e-6)
+            return torch.full_like(y, 1e-6)
 
     ode = integrate_ode(sys_, z0, ts, rtol=1e-10, atol=1e-10)
-    sde = integrate_sde(TrueDriftSDE(), z0, ts, dt=0.01,
-                        key=jax.random.PRNGKey(0))
+    sde = integrate_sde(TrueDriftSDE(), z0, ts, dt=0.01, generator=_gen(0))
     assert ode.shape == sde.shape == (ts.shape[0], 2, 2)
-    assert float(jnp.abs(ode - sde).max()) < 0.05
+    assert float(torch.abs(ode - sde).max()) < 0.05
 
 
 def test_torch_weight_transfer_matches_pointwise():
     torch.manual_seed(0)
     tf = NeuralODEField(state_dim=2, hidden=32, layers=3)
-    jf = drift_from_torch(tf.state_dict(), state_dim=2, hidden=32, layers=3)
-    zs = np.random.RandomState(0).uniform(0.1, 10, (64, 2)).astype(np.float32)
+    df = drift_from_torch(tf.state_dict(), state_dim=2, hidden=32, layers=3)
+    zs = torch.from_numpy(
+        np.random.RandomState(0).uniform(0.1, 10, (64, 2)).astype(np.float32))
     with torch.no_grad():
-        out_t = tf(torch.zeros(()), torch.from_numpy(zs)).numpy()
-    out_j = np.asarray(jf(0.0, jnp.asarray(zs)))
-    assert np.abs(out_t - out_j).max() < 1e-5
+        out_t = tf(torch.zeros(()), zs)
+        out_d = df(torch.zeros(()), zs)
+    assert float(torch.abs(out_t - out_d).max()) < 1e-5
 
 
 def test_em_nll_prefers_true_drift():
     """The EM pseudo-NLL of LV data must be lower for the true drift than
     for a perturbed one (drift identifiability, fixed small diffusion)."""
     sys_ = LotkaVolterraJax()
-    ts = jnp.arange(0, 5.0 + 0.1, 0.1)
-    z0 = jnp.array([[1.0, 1.0], [2.0, 0.5], [3.0, 2.0]])
+    ts = torch.arange(0, 5.0 + 0.1, 0.1)
+    z0 = torch.tensor([[1.0, 1.0], [2.0, 0.5], [3.0, 2.0]])
     traj = integrate_ode(sys_, z0, ts, rtol=1e-10, atol=1e-10)
 
     class Wrapped:
@@ -102,7 +101,7 @@ def test_em_nll_prefers_true_drift():
             return self.drift(t, y)
 
         def g(self, t, y):
-            return jnp.full_like(y, 0.05)
+            return torch.full_like(y, 0.05)
 
     true_nll = em_nll_loss(Wrapped(sys_), traj, ts)
     wrong = LotkaVolterraJax(alpha=2.5, beta=0.5, gamma=2.0, delta=1.5)
@@ -114,17 +113,16 @@ def test_em_nll_recovers_ou_diffusion():
     """On synthetic OU data with known sigma, the sigma minimising the EM
     pseudo-NLL (drift held at truth) is close to the true sigma."""
     theta, sigma_true, dt = 1.0, 0.3, 0.01
-    key = jax.random.PRNGKey(0)
+    gen = _gen(0)
     n_steps, n_paths = 400, 64
-    z = jnp.zeros((n_paths, 1)) + 1.0
+    z = torch.zeros((n_paths, 1)) + 1.0
     traj = [z]
-    for i in range(n_steps):
-        key, sub = jax.random.split(key)
-        noise = jax.random.normal(sub, z.shape)
+    for _ in range(n_steps):
+        noise = torch.randn(z.shape, generator=gen)
         z = z - theta * z * dt + sigma_true * math.sqrt(dt) * noise
         traj.append(z)
-    traj = jnp.stack(traj)  # (T, B, 1)
-    ts = jnp.arange(n_steps + 1, dtype=jnp.float32) * dt
+    traj = torch.stack(traj)  # (T, B, 1)
+    ts = torch.arange(n_steps + 1, dtype=torch.float32) * dt
 
     class OU:
         def __init__(self, sigma):
@@ -134,7 +132,7 @@ def test_em_nll_recovers_ou_diffusion():
             return -theta * y
 
         def g(self, t, y):
-            return jnp.full_like(y, self.sigma)
+            return torch.full_like(y, self.sigma)
 
     sigmas = np.linspace(0.1, 0.6, 26)
     nlls = [float(em_nll_loss(OU(s), traj, ts)) for s in sigmas]
@@ -146,39 +144,45 @@ def test_em_nll_matches_independent_gaussian_logpdf():
     """em_nll_loss must equal the mean of -logpdf under the EM transition
     Gaussian, computed independently via scipy."""
     scipy_stats = pytest.importorskip("scipy.stats")
-    field = make_sde_field(2, _toy_cfg(), key=jax.random.PRNGKey(3))
-    ts = jnp.array([0.0, 0.1, 0.25, 0.3])  # non-uniform on purpose
-    traj = jnp.asarray(
+    field = make_sde_field(2, _toy_cfg(), generator=_gen(3))
+    ts = torch.tensor([0.0, 0.1, 0.25, 0.3])  # non-uniform on purpose
+    traj = torch.tensor(
         np.random.RandomState(1).uniform(0.2, 5.0, (4, 3, 2)),
-        dtype=jnp.float32)
+        dtype=torch.float32)
 
-    ours = float(em_nll_loss(field, traj, ts, var_eps=0.0))
+    with torch.no_grad():
+        ours = float(em_nll_loss(field, traj, ts, var_eps=0.0))
 
-    z, z_next = np.asarray(traj[:-1]), np.asarray(traj[1:])
-    dt = np.asarray(ts[1:] - ts[:-1]).reshape(-1, 1, 1)
-    f = np.asarray(field.f(0.0, traj[:-1]))
-    g = np.asarray(field.g(0.0, traj[:-1]))
+    z, z_next = traj[:-1].numpy(), traj[1:].numpy()
+    dt = (ts[1:] - ts[:-1]).numpy().reshape(-1, 1, 1)
+    with torch.no_grad():
+        f = field.f(0.0, traj[:-1]).detach().cpu().numpy()
+        g = field.g(0.0, traj[:-1]).detach().cpu().numpy()
     ref = -scipy_stats.norm.logpdf(
         z_next, loc=z + f * dt, scale=g * np.sqrt(dt)).mean()
     assert abs(ours - ref) / abs(ref) < 1e-5
 
 
 def test_heun_is_second_order_in_dt():
-    """Order-2 guard: halving dt must ~quarter the deterministic error."""
+    """Order-2 guard: halving dt must ~quarter the deterministic error.
+
+    Uses float64 so the terminal error stays above the float32 floor (~1e-6),
+    which would otherwise wash out the order-2 slope.
+    """
     sys_ = LotkaVolterraJax()
-    ts = jnp.arange(0, 3.0 + 0.1, 0.1)
-    z0 = jnp.array([[1.0, 1.0], [2.0, 0.5]])
+    ts = torch.arange(0, 3.0 + 0.1, 0.1, dtype=torch.float64)
+    z0 = torch.tensor([[1.0, 1.0], [2.0, 0.5]], dtype=torch.float64)
 
     class ZeroNoise:
         def f(self, t, y):
             return sys_(t, y)
 
         def g(self, t, y):
-            return jnp.zeros_like(y)
+            return torch.zeros_like(y)
 
     ref = integrate_ode(sys_, z0, ts, rtol=1e-12, atol=1e-12)
-    errs = [float(jnp.abs(ref - integrate_sde(
-        ZeroNoise(), z0, ts, dt=dt, key=jax.random.PRNGKey(0))).max())
+    errs = [float(torch.abs(ref - integrate_sde(
+        ZeroNoise(), z0, ts, dt=dt, generator=_gen(0))).max())
         for dt in (0.02, 0.01)]
     assert 3.4 < errs[0] / errs[1] < 4.4
 
@@ -197,8 +201,8 @@ def test_train_sde_emnll_mpinode_runs():
     assert len(hist["ep"]) > 0
     assert all(math.isfinite(v) for v in hist["total"])
     assert hist["total"][-1] < hist["total"][0]  # NLL decreases
-    g = field.diffusion(0.0, jnp.array([[1.0, 1.0]]))
-    assert bool(jnp.all(g > 0)) and bool(jnp.all(g < 1.0))
+    g = field.diffusion(0.0, torch.tensor([[1.0, 1.0]]))
+    assert bool((g > 0).all()) and bool((g < 1.0).all())
 
 
 def test_train_sde_rejects_structured():
@@ -217,9 +221,9 @@ def test_evaluate_sde_returns_finite_scalars():
 
 def test_make_sde_field_shapes():
     cfg = _toy_cfg()
-    field = make_sde_field(2, cfg, key=jax.random.PRNGKey(0))
+    field = make_sde_field(2, cfg, generator=_gen(0))
     assert isinstance(field, SDEField)
-    z = jnp.ones((5, 2))
+    z = torch.ones((5, 2))
     assert field.f(0.0, z).shape == (5, 2)
     assert field.g(0.0, z).shape == (5, 2)
     assert field(0.0, z).shape == (5, 2)  # bare call == drift
@@ -231,16 +235,16 @@ def test_make_sde_field_shapes():
 
 def test_true_diagonal_sde_diffusion_shapes():
     sys_ = LotkaVolterraJax()
-    z = jnp.array([[1.0, 2.0], [0.5, 3.0], [4.0, 0.1]])
+    z = torch.tensor([[1.0, 2.0], [0.5, 3.0], [4.0, 0.1]])
     add = TrueDiagonalSDE(sys_, sigma=0.05, mode="additive")
     mul = TrueDiagonalSDE(sys_, sigma=0.05, mode="multiplicative")
     # additive: constant sigma everywhere
-    assert bool(jnp.allclose(add.g(0.0, z), 0.05))
+    assert bool(torch.allclose(add.g(0.0, z), torch.tensor(0.05)))
     # multiplicative: sigma * |z|
-    assert bool(jnp.allclose(mul.g(0.0, z), 0.05 * jnp.abs(z)))
+    assert bool(torch.allclose(mul.g(0.0, z), 0.05 * torch.abs(z)))
     # bare call and .f both return the deterministic drift
-    assert bool(jnp.allclose(add(0.0, z), sys_(0.0, z)))
-    assert bool(jnp.allclose(add.f(0.0, z), sys_(0.0, z)))
+    assert bool(torch.allclose(add(0.0, z), sys_(0.0, z)))
+    assert bool(torch.allclose(add.f(0.0, z), sys_(0.0, z)))
     assert add.state_dim == 2
 
 
@@ -253,21 +257,21 @@ def test_make_true_sde_from_cfg():
     cfg = _replace(_toy_cfg(), sde_true_noise="multiplicative",
                    sde_true_sigma=0.1)
     tf = make_true_sde(LotkaVolterraJax(), cfg)
-    z = jnp.array([[2.0, 3.0]])
-    assert bool(jnp.allclose(tf.g(0.0, z), 0.1 * jnp.abs(z)))
+    z = torch.tensor([[2.0, 3.0]])
+    assert bool(torch.allclose(tf.g(0.0, z), 0.1 * torch.abs(z)))
 
 
 def test_multiplicative_noise_preserves_positivity():
     """Positivity-safe claim: multiplicative noise keeps LV paths finite and
     positive over a long horizon where additive noise blows up."""
     sys_ = LotkaVolterraJax()
-    ts = jnp.arange(0, 30.0 + 0.1, 0.1)
-    z0 = jnp.array([[1.0, 1.0]] * 16)
+    ts = torch.arange(0, 30.0 + 0.1, 0.1)
+    z0 = torch.tensor([[1.0, 1.0]] * 16)
     mul = TrueDiagonalSDE(sys_, sigma=0.05, mode="multiplicative")
     tr = integrate_sde(mul, z0, ts, dt=0.01, solver="heun",
-                       span=(0.0, 30.1), key=jax.random.PRNGKey(0))
-    assert bool(jnp.all(jnp.isfinite(tr)))
-    assert bool(jnp.all(tr > -1e-3))  # stays (essentially) positive
+                       span=(0.0, 30.1), generator=_gen(0))
+    assert bool(torch.isfinite(tr).all())
+    assert bool((tr > -1e-3).all())  # stays (essentially) positive
 
 
 def test_true_sde_data_has_correct_transition_variance():
@@ -275,15 +279,15 @@ def test_true_sde_data_has_correct_transition_variance():
     about the drift step (the statistic EM-NLL identifies, Claim 7)."""
     sys_ = LotkaVolterraJax()
     sigma, dt = 0.05, 0.01
-    ts = jnp.arange(0, 2.0 + dt, dt)
-    z0 = jnp.array([[1.0, 1.0]] * 512)
+    ts = torch.arange(0, 2.0 + dt, dt)
+    z0 = torch.tensor([[1.0, 1.0]] * 512)
     add = TrueDiagonalSDE(sys_, sigma=sigma, mode="additive")
     tr = integrate_sde(add, z0, ts, dt=dt, solver="heun",
-                       span=(0.0, 2.0 + dt), key=jax.random.PRNGKey(0))
+                       span=(0.0, 2.0 + dt), generator=_gen(0))
     z, z_next = tr[:-1], tr[1:]
     f = sys_(0.0, z)
     resid = z_next - (z + f * dt)
-    est_var = float(jnp.mean(resid ** 2))
+    est_var = float(torch.mean(resid ** 2))
     assert abs(est_var - sigma ** 2 * dt) < 0.3 * sigma ** 2 * dt
 
 
@@ -292,11 +296,11 @@ def test_em_nll_recovers_additive_lv_sigma():
     pseudo-NLL (drift held at truth) is close to the true sigma."""
     sys_ = LotkaVolterraJax()
     sigma_true, dt = 0.08, 0.01
-    ts = jnp.arange(0, 4.0 + dt, dt)
-    z0 = jnp.array([[1.0, 1.0], [2.0, 0.5], [1.5, 1.5]])
+    ts = torch.arange(0, 4.0 + dt, dt)
+    z0 = torch.tensor([[1.0, 1.0], [2.0, 0.5], [1.5, 1.5]])
     add = TrueDiagonalSDE(sys_, sigma=sigma_true, mode="additive")
     traj = integrate_sde(add, z0, ts, dt=dt, solver="heun",
-                         span=(0.0, 4.0 + dt), key=jax.random.PRNGKey(1))
+                         span=(0.0, 4.0 + dt), generator=_gen(1))
 
     class Wrapped:
         def __init__(self, s):
@@ -306,7 +310,7 @@ def test_em_nll_recovers_additive_lv_sigma():
             return sys_(t, y)
 
         def g(self, t, y):
-            return jnp.full_like(y, self.s)
+            return torch.full_like(y, self.s)
 
     sigmas = np.linspace(0.03, 0.15, 25)
     nlls = [float(em_nll_loss(Wrapped(s), traj, ts)) for s in sigmas]
@@ -352,6 +356,5 @@ def test_train_sde_rolls_back_nonfinite_steps():
                    n_epochs={m: 6 for m in
                              ("NN", "PINN", "MIC", "MPINODE", "Structured")})
     field, hist = train_sde("NN", LotkaVolterraJax(), cfg, verbose=False)
-    leaves = jax.tree_util.tree_leaves(
-        eqx.filter(field, eqx.is_inexact_array))
-    assert all(bool(jnp.all(jnp.isfinite(x))) for x in leaves)
+    for p in field.parameters():
+        assert bool(torch.isfinite(p).all())

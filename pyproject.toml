@@ -48,12 +48,9 @@ plotting = [
     "seaborn>=0.12",
     "scipy>=1.10",
 ]
-sde = [
-    "jax>=0.4.30",
-    "diffrax>=0.7",
-    "equinox>=0.11",
-    "optax>=0.2",
-]
+# The neural-SDE pipeline is now pure torch (torch + torchdiffeq are base
+# deps), so this extra is empty; kept so `pip install -e ".[sde]"` still works.
+sde = []
 
 [project.urls]
 Homepage   = "https://github.com/LakeYang0818/MPINeuralODE"
@@ -62,6 +59,11 @@ Issues     = "https://github.com/LakeYang0818/MPINeuralODE/issues"
 
 [project.scripts]
 mpineuralode = "mpineuralode.cli:main"
+
+[tool.pytest.ini_options]
+markers = [
+    'slow: slow tests (> ~5 s); deselect with -m "not slow"',
+]
 
 [tool.setuptools.packages.find]
 where   = ["."]
