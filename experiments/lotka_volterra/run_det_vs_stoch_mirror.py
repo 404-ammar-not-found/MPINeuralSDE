@@ -50,15 +50,11 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpineuralode import (  # noqa: E402
-    Config,
-    LotkaVolterra,
-    three_axis_report,
-    train,
-)
+from mpinode_core import Config, LotkaVolterra  # noqa: E402
+from mpinode import three_axis_report, train  # noqa: E402
 
 try:
-    from mpineuralode.sde import (  # noqa: E402
+    from mpinode_sde import (  # noqa: E402
         METHODS_SDE,
         LotkaVolterraJax,
         evaluate_sde,

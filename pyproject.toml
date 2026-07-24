@@ -58,14 +58,15 @@ Repository = "https://github.com/LakeYang0818/MPINeuralODE"
 Issues     = "https://github.com/LakeYang0818/MPINeuralODE/issues"
 
 [project.scripts]
-mpineuralode = "mpineuralode.cli:main"
+mpinode = "mpinode.cli:main"
 
 [tool.pytest.ini_options]
 markers = [
     'slow: slow tests (> ~5 s); deselect with -m "not slow"',
 ]
 
+# Three packages across three source roots (shared core + two pipelines).
 [tool.setuptools.packages.find]
-where   = ["."]
-include = ["mpineuralode*"]
-exclude = ["tests*", "scripts*", "logs*", "plots*"]
+where   = ["core", "deterministic", "stochastic"]
+include = ["mpinode_core*", "mpinode*", "mpinode_sde*"]
+exclude = ["tests*", "scripts*", "examples*"]

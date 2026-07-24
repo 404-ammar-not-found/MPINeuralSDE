@@ -1,0 +1,371 @@
+"""Neural SDE training loop (pure PyTorch), mirroring mpinode.training.
+
+Same composite loss L = L_data + pw*L_phys + cw*L_cont + l1*||theta||_1,
+same per-epoch mixed-IC sampling, same K-segment MIC multiple-shooting with
+continuity against the true boundary states, same Adam + cosine schedule.
+
+Two deliberate differences, per the SDE extension design:
+- the model rollout uses a fixed-step SDE integrator (Euler / Heun) instead of
+  dopri5 (stage 0);
+- with cfg.sde_loss == "em_nll", L_data is the Euler-Maruyama transition
+  pseudo-NLL of the observed trajectory instead of pathwise MSE (stage 1).
+  Pathwise MSE against a single sample path is not meaningful once the
+  diffusion is non-negligible.
+
+Only the neural methods are supported; "Structured" is the torch-side UDE
+oracle and has no SDE counterpart.
+
+Randomness is reproducible on cpu/cuda/mps: every stochastic role (IC sampling,
+true-SDE data noise, model-rollout noise, physics-point sampling, validation
+noise) draws from its own CPU torch.Generator whose seed is a deterministic
+function of (cfg.seed, role, epoch[, segment]); random tensors are generated on
+CPU and moved to the input device.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+
+import numpy as np
+import torch
+
+from mpinode_core.config import Config
+from mpinode_sde.fields import SDEField, make_sde_field
+from mpinode_sde.integrate import integrate_ode, integrate_sde
+from mpinode_sde.systems import make_true_sde
+from mpinode_sde.losses import (
+    continuity_loss,
+    data_mse,
+    em_nll_loss,
+    l1_penalty,
+    physics_residual,
+)
+
+METHODS_SDE = ("NN", "PINN", "MIC", "MPINODE")
+
+# Distinct integer streams so no two random roles ever share a generator.
+_ROLE_IC = 1
+_ROLE_DATA = 2
+_ROLE_NOISE = 3
+_ROLE_PHYS = 4
+
+
+def _mk_gen(*ints: int) -> torch.Generator:
+    """A CPU generator seeded deterministically from a tuple of integers.
+
+    Plays the role of jax.random.fold_in: mixing (cfg.seed, role, epoch, ...)
+    into a single reproducible seed so each stochastic role is an independent,
+    epoch-deterministic stream.
+    """
+    seed = 0
+    for i in ints:
+        seed = (seed * 1_000_003 + int(i)) & 0x7FFF_FFFF_FFFF_FFFF
+    g = torch.Generator()
+    g.manual_seed(int(seed))
+    return g
+
+
+def train_sde(
+    method: str,
+    system,
+    cfg: Config | None = None,
+    *,
+    log_dir: str | None = None,
+    verbose: bool = True,
+    ckpt_every: int = 0,
+    log_param_stats: bool = False,
+    device: torch.device | str = "cpu",
+) -> tuple[SDEField, dict]:
+    """Train a neural SDE method.
+
+    ``ckpt_every`` (>0) serialises ``field.state_dict()`` to
+    ``<log_dir>/checkpoints/epoch_NNNNN.pth`` every ``ckpt_every`` accepted
+    epochs (plus the last), so the optimisation trajectory in parameter space
+    is fully recoverable. ``log_param_stats`` records per-epoch global and
+    per-parameter gradient and weight statistics into the history dict. Both
+    are device-agnostic (tensors are moved to CPU before saving or reduction).
+    """
+    if method not in METHODS_SDE:
+        raise ValueError(
+            f"unknown SDE method {method!r}; choose from {METHODS_SDE} "
+            "(Structured is torch-only)")
+    if cfg is None:
+        cfg = Config()
+    if cfg.sde_loss not in ("em_nll", "mse"):
+        raise ValueError(f"unknown sde_loss {cfg.sde_loss!r}")
+
+    device = torch.device(device) if isinstance(device, str) else device
+
+    torch.manual_seed(cfg.seed)
+    np.random.seed(cfg.seed)
+
+    use_pinn = method in ("PINN", "MPINODE")
+    use_mic = method in ("MIC", "MPINODE")
+    use_nll = cfg.sde_loss == "em_nll"
+    n_ep = cfg.n_epochs[method]
+    state_dim = system.state_dim
+
+    system = system.to(device)
+    field = make_sde_field(
+        state_dim, cfg, generator=torch.Generator().manual_seed(cfg.seed)
+    ).to(device)
+
+    ts = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt,
+                      dtype=torch.float32, device=device)
+    T = ts.shape[0]
+    pw = cfg.physics_weight if use_pinn else 0.0
+    n_ic = cfg.batch_size_mic if use_mic else cfg.batch_size
+    mixed = use_mic and cfg.mic_mixed_dist
+
+    K = max(1, cfg.mic_num_segments)
+    seg_len = max(1, T // K)
+
+    # When true noise is requested, targets come from a genuine SDE with a
+    # known diffusion (fresh noise per epoch) instead of the deterministic ODE.
+    true_noise = cfg.sde_true_noise != "none"
+    true_field = make_true_sde(system, cfg).to(device) if true_noise else None
+
+    # Validation ICs: a fixed set drawn once from a seeded CPU generator.
+    _vg = torch.Generator().manual_seed(cfg.seed)
+    val_z0 = (cfg.ic_lo + (cfg.ic_hi - cfg.ic_lo)
+              * torch.rand(cfg.n_val, state_dim, generator=_vg)).to(device)
+    with torch.no_grad():
+        val_true = integrate_ode(system, val_z0, ts,
+                                 rtol=cfg.rtol_eval, atol=cfg.atol_eval)
+
+    lr = cfg.lr_neural
+    opt = torch.optim.Adam(field.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+        opt, T_max=n_ep, eta_min=0.1 * lr)
+
+    def _sample_ics(gen: torch.Generator, n: int, mixed: bool) -> torch.Tensor:
+        if not mixed:
+            z = torch.empty(n, state_dim).uniform_(cfg.ic_lo, cfg.ic_hi,
+                                                   generator=gen)
+            return z.to(device)
+        half = n // 2
+        normal_part = torch.empty(half, state_dim).uniform_(
+            cfg.ic_normal_lo, cfg.ic_normal_hi, generator=gen)
+        log_lo, log_hi = math.log(cfg.ic_log_lo), math.log(cfg.ic_log_hi)
+        edge_part = torch.empty(n - half, state_dim).uniform_(
+            log_lo, log_hi, generator=gen).exp()
+        return torch.cat([normal_part, edge_part], dim=0).to(device)
+
+    def _loss(z0, gt, ep):
+        if use_mic:
+            data_acc = torch.zeros((), device=device)
+            phys_acc = torch.zeros((), device=device)
+            seg_ends: list = []
+            seg_starts: list = []
+            next_ic = z0
+            prev_end = None  # endpoint of the previous valid segment
+            n_segs = 0
+            for k in range(K):
+                t_s = k * seg_len
+                t_e = min((k + 1) * seg_len + 1, T)
+                if t_e - t_s < 2:
+                    prev_end = None
+                    continue
+                seg_ts = ts[t_s:t_e]
+                seg_gt = gt[t_s:t_e]
+                seg_ic = next_ic if k == 0 else next_ic.detach()
+                seg_pred = integrate_sde(
+                    field, seg_ic, seg_ts, dt=cfg.sde_dt,
+                    solver=cfg.sde_solver,
+                    generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep, k))
+                if use_nll:
+                    data_acc = data_acc + em_nll_loss(
+                        field, seg_gt, seg_ts, var_eps=cfg.sde_var_eps)
+                else:
+                    data_acc = data_acc + data_mse(seg_pred, seg_gt)
+                if pw > 0:
+                    phys_acc = phys_acc + physics_residual(
+                        field, system, seg_pred[1:], seg_gt[1:],
+                        n_sample=cfg.n_phys_sample,
+                        generator=_mk_gen(cfg.seed, _ROLE_PHYS, ep, k))
+                if prev_end is not None:
+                    seg_ends.append(prev_end)
+                    seg_starts.append(gt[t_s])
+                prev_end = seg_pred[-1]
+                next_ic = seg_pred[-1]
+                n_segs += 1
+            if n_segs > 0:
+                data_acc = data_acc / n_segs
+                phys_acc = phys_acc / n_segs
+            c_loss = continuity_loss(seg_ends, seg_starts)
+            total = (data_acc + pw * phys_acc
+                     + cfg.mic_continuity_weight * c_loss)
+            if cfg.l1_reg > 0:
+                total = total + cfg.l1_reg * l1_penalty(field)
+            return total, data_acc, phys_acc, c_loss
+
+        # non-MIC
+        if use_nll:
+            d_loss = em_nll_loss(field, gt, ts, var_eps=cfg.sde_var_eps)
+            pred = (integrate_sde(field, z0, ts, dt=cfg.sde_dt,
+                                  solver=cfg.sde_solver,
+                                  generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep))
+                    if use_pinn else None)
+        else:
+            pred = integrate_sde(field, z0, ts, dt=cfg.sde_dt,
+                                 solver=cfg.sde_solver,
+                                 generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep))
+            d_loss = data_mse(pred, gt)
+        if use_pinn:
+            p_loss = physics_residual(
+                field, system, pred, gt, n_sample=cfg.n_phys_sample,
+                generator=_mk_gen(cfg.seed, _ROLE_PHYS, ep))
+        else:
+            p_loss = torch.zeros((), device=device)
+        total = d_loss + pw * p_loss
+        if cfg.l1_reg > 0:
+            total = total + cfg.l1_reg * l1_penalty(field)
+        return total, d_loss, p_loss, torch.zeros((), device=device)
+
+    @torch.no_grad()
+    def _validate() -> float:
+        # Rebuilt each call so validation noise is identical across epochs.
+        val_gen = torch.Generator().manual_seed(cfg.seed + 777)
+        pred = integrate_sde(field, val_z0, ts, dt=cfg.sde_dt,
+                             solver=cfg.sde_solver, generator=val_gen)
+        return float(((pred - val_true) ** 2).mean().detach().cpu())
+
+    if log_dir is not None:
+        os.makedirs(log_dir, exist_ok=True)
+
+    hist: dict = dict(ep=[], total=[], data=[], phys=[], cont=[], val_mse=[],
+                      lr=[])
+    if log_param_stats:
+        for _k in ("grad_norm", "weight_norm", "grad_leaf_norms",
+                   "weight_leaf_norms", "weight_leaf_mean", "weight_leaf_std",
+                   "weight_leaf_min", "weight_leaf_max"):
+            hist[_k] = []
+    ckpt_dir = None
+    if ckpt_every and log_dir is not None:
+        ckpt_dir = os.path.join(log_dir, "checkpoints")
+        os.makedirs(ckpt_dir, exist_ok=True)
+    best_val = float("inf")
+    best_state = {k: v.detach().cpu().clone()
+                  for k, v in field.state_dict().items()}
+
+    if verbose:
+        n_params = sum(p.numel() for p in field.parameters()
+                       if p.requires_grad)
+        data_src = (f"true-SDE({cfg.sde_true_noise},sigma={cfg.sde_true_sigma})"
+                    if true_noise else "ODE")
+        print(f"[SDE-{method}] {n_params} params, {n_ep} epochs, lr={lr}, "
+              f"n_ic={n_ic}, loss={cfg.sde_loss}, solver={cfg.sde_solver} "
+              f"dt={cfg.sde_dt}, g0={cfg.sde_g0}, data={data_src}")
+
+    for ep in range(1, n_ep + 1):
+        field.train()
+        g_ic = _mk_gen(cfg.seed, _ROLE_IC, ep)
+        z0 = _sample_ics(g_ic, n_ic, mixed)
+
+        with torch.no_grad():
+            if true_noise:
+                gt = integrate_sde(true_field, z0, ts, dt=cfg.sde_dt,
+                                   solver=cfg.sde_solver,
+                                   generator=_mk_gen(cfg.seed, _ROLE_DATA, ep))
+            else:
+                gt = integrate_ode(system, z0, ts,
+                                   rtol=cfg.rtol_eval, atol=cfg.atol_eval)
+        gt = gt.detach()
+
+        total, d, p, c = _loss(z0, gt, ep)
+
+        opt.zero_grad()
+        total.backward()
+
+        finite = bool(torch.isfinite(total).detach().cpu())
+
+        # Per-parameter grad/weight stats (grads still populated). Computed on
+        # CPU so results are identical across cpu/cuda/mps. Only recorded on
+        # accepted epochs (rejected epochs append nothing to history).
+        stats = None
+        if log_param_stats and finite:
+            gln, wln, wmean, wstd, wmin, wmax, names = [], [], [], [], [], [], []
+            wnorm_sq = 0.0
+            for name, prm in field.named_parameters():
+                w = prm.detach().cpu()
+                wl = float(w.norm())
+                wln.append(wl)
+                wnorm_sq += wl * wl
+                wmean.append(float(w.mean()))
+                wstd.append(float(w.std()) if w.numel() > 1 else 0.0)
+                wmin.append(float(w.min()))
+                wmax.append(float(w.max()))
+                gln.append(float(prm.grad.detach().cpu().norm())
+                           if prm.grad is not None else 0.0)
+                names.append(name)
+            stats = (gln, wln, wmean, wstd, wmin, wmax, wnorm_sq ** 0.5, names)
+
+        gnorm = torch.nn.utils.clip_grad_norm_(field.parameters(),
+                                               cfg.grad_clip)
+        lr_now = opt.param_groups[0]["lr"]  # lr used for this epoch's update
+        if finite:
+            opt.step()
+        sched.step()  # epoch-indexed schedule advances every epoch
+
+        if not finite:
+            # reject the step entirely — keep the last finite field rather than
+            # committing NaN/Inf updates (a rare blow-up in the true-SDE targets
+            # must not corrupt the model).
+            continue
+
+        total_f = float(total.detach().cpu())
+        d_f = float(d.detach().cpu())
+        p_f = float(p.detach().cpu())
+        c_f = float(c.detach().cpu())
+
+        vmse = _validate()
+        if vmse < best_val:
+            best_val = vmse
+            best_state = {k: v.detach().cpu().clone()
+                          for k, v in field.state_dict().items()}
+            if log_dir is not None:
+                torch.save(best_state, os.path.join(log_dir, "best.pth"))
+
+        hist["ep"].append(ep)
+        hist["total"].append(total_f)
+        hist["data"].append(d_f)
+        hist["phys"].append(p_f)
+        hist["cont"].append(c_f)
+        hist["val_mse"].append(vmse)
+        hist["lr"].append(float(lr_now))
+
+        if log_param_stats and stats is not None:
+            gln, wln, wmean, wstd, wmin, wmax, wnorm, names = stats
+            hist["grad_norm"].append(float(gnorm.detach().cpu()))
+            hist["weight_norm"].append(wnorm)
+            hist["grad_leaf_norms"].append(gln)
+            hist["weight_leaf_norms"].append(wln)
+            hist["weight_leaf_mean"].append(wmean)
+            hist["weight_leaf_std"].append(wstd)
+            hist["weight_leaf_min"].append(wmin)
+            hist["weight_leaf_max"].append(wmax)
+            if "param_names" not in hist:
+                hist["param_names"] = names
+
+        if ckpt_dir is not None and (ep % ckpt_every == 0 or ep == n_ep):
+            cpu_state = {k: v.detach().cpu()
+                         for k, v in field.state_dict().items()}
+            torch.save(cpu_state,
+                       os.path.join(ckpt_dir, f"epoch_{ep:05d}.pth"))
+
+        if verbose and (ep == 1 or ep % max(1, n_ep // 10) == 0 or ep == n_ep):
+            print(f"  ep {ep:5d}  tot={total_f:.3e}  data={d_f:.3e}  "
+                  f"phys={p_f:.3e}  val={vmse:.3e}")
+
+    # restore best parameters
+    field.load_state_dict(best_state)
+
+    if log_dir is not None:
+        with open(os.path.join(log_dir, "history.json"), "w") as f:
+            json.dump(hist, f)
+
+    field.eval()
+    if verbose:
+        print(f"[SDE-{method}] done - best val_mse = {best_val:.3e}")
+    return field, hist

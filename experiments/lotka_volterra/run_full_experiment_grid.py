@@ -2,7 +2,7 @@
 """Stochastic-vs-deterministic benchmark suite driver (suite contract v1).
 
 Trains and evaluates the neural SDE methods (pure-torch pipeline in
-``mpineuralode.sde``) side by side with the deterministic torch baselines
+``mpinode_sde``) side by side with the deterministic torch baselines
 along four axes:
 
   headline   A: 4 SDE methods (multiplicative sigma=0.05, em_nll, heun,
@@ -49,12 +49,13 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpineuralode import Config, LotkaVolterra, evaluate, train  # noqa: E402
-from mpineuralode.evaluation import _integrate as _torch_integrate  # noqa: E402
+from mpinode_core import Config, LotkaVolterra  # noqa: E402
+from mpinode import evaluate, train  # noqa: E402
+from mpinode.evaluation import _integrate as _torch_integrate  # noqa: E402
 
 # The SDE pipeline is now pure torch (no jax extra); it is always importable
 # alongside the base package.
-from mpineuralode.sde import (  # noqa: E402
+from mpinode_sde import (  # noqa: E402
     METHODS_SDE,
     DiffusionHead,
     LotkaVolterraJax,
