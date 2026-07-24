@@ -179,7 +179,7 @@ Reproduce: `.venv/bin/python scratchpad/numeric.py` (Claim 4 block)
 μ=z_k+fΔt, s=g√Δt reduces to **0** (`expand_log(force=True)`).
 
 **Numerical (against the real code).** Fed a constant-drift/diffusion field into
-the actual `mpineuralode.sde.losses.em_nll_loss` (T=40, dt=0.1) and compared to
+the actual `mpinode_sde.losses.em_nll_loss` (T=40, dt=0.1) and compared to
 `−scipy.stats.norm.logpdf` summed over coords: **|Δ| = 9.3e-6** (float32 jax).
 Pure-NumPy formula vs SciPy: **2.8e-14** (float64, machine precision).
 
@@ -344,7 +344,7 @@ Reproduce: `.venv/bin/python scratchpad/symbolic.py` (Claim 9 block)
 ## 2026-07 adversarial re-verification
 
 A second independent pass re-attacked the claims above **through the actual
-`mpineuralode.sde` code paths** (SymPy exact + seeded Monte-Carlo, JAX/NumPy
+`mpinode_sde` code paths** (SymPy exact + seeded Monte-Carlo, JAX/NumPy
 float64), extending to the implementation-level claims in the code and
 CLAUDE.md. Verifier scripts live under `scratchpad/verify_*/`. Verdicts
 (CONFIRMED = holds as stated; QUALIFIED = holds with the stated correction):

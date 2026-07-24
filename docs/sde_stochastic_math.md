@@ -1,7 +1,7 @@
 # Stochastic modelling: the mathematics
 
 This document plans the maths for turning the **existing** Neural SDE code
-(`mpineuralode/sde/`, which already learns a drift + diffusion from
+(`stochastic/mpinode_sde/`, which already learns a drift + diffusion from
 deterministic ODE targets) into a pipeline that actually *demonstrates
 stochastic modelling*: it learns from data produced by a **true stochastic
 process with a known noise level**, and it is scored on how well it recovers

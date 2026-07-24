@@ -5,7 +5,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white)](https://python.org)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-19_passed-brightgreen)](tests/test_smoke.py)
+[![Tests](https://img.shields.io/badge/tests-19_passed-brightgreen)](deterministic/tests/test_smoke.py)
 [![Paper](https://img.shields.io/badge/paper-AI4Physics_ICML_2026-b31b1b)](#citation)
 
 [Quick Start](#quick-start) · [How It Works](#how-it-works) · [API](#api) · [Reproducing the Paper](#reproducing-the-paper) · [Custom Systems](#custom-systems)
@@ -20,7 +20,7 @@
 * **Closure-relation training** — the physics residual is local; the MIC curriculum is unanchored. Combined, each one constrains the regime the other cannot. Not a weighted sum.
 * **No oracle required** — `MPINODE` approaches the Universal Differential Equation oracle (which assumes the exact equations) on every axis, without itself consulting them.
 * **System-agnostic** — subclass `DynamicalSystem`, supply state dimension and an approximate `f_phys`, plug into the same training loop. Lotka–Volterra ships; Lorenz-63, FitzHugh–Nagumo, glycolytic are 30-line subclasses.
-* **Reproducible** — a single `pip install -e .` plus `python scripts/run_deterministic_benchmark.py` reproduces every number and figure in the paper.
+* **Reproducible** — a single `pip install -e .` plus `python deterministic/scripts/run_benchmark.py` reproduces every number and figure in the paper.
 
 ## How It Works
 
@@ -81,8 +81,8 @@ uv pip install -e .
 
 ```python
 import torch
-from mpineuralode import Config, train, three_axis_report
-from mpineuralode.systems import LotkaVolterra
+from mpinode_core import Config, LotkaVolterra
+from mpinode import train, three_axis_report
 
 cfg     = Config()                                     # LV-tuned defaults
 system  = LotkaVolterra(alpha=1.5, beta=1.0, gamma=3.0, delta=1.0)
@@ -104,8 +104,8 @@ print(f"Hamiltonian    : {report['ham_drift']:.3e}")
 ### Reproduce the paper
 
 ```bash
-python scripts/run_deterministic_benchmark.py --logs-dir runs/v1
-python scripts/run_deterministic_benchmark.py --replot-only --logs-dir runs/v1     # cached
+python deterministic/scripts/run_benchmark.py --logs-dir runs/v1
+python deterministic/scripts/run_benchmark.py --replot-only --logs-dir runs/v1     # cached
 ```
 
 Trains all five methods, computes the three-axis evaluation, writes `runs/v1/metrics.json`.
@@ -114,18 +114,18 @@ Trains all five methods, computes the three-axis evaluation, writes `runs/v1/met
 
 | Public symbol | Module | Purpose |
 | --- | --- | --- |
-| `Config` | `mpineuralode.config` | Dataclass holding every training hyperparameter; Phase-1 winners baked in as defaults |
-| `train` | `mpineuralode.training` | `train(method, system, cfg, log_dir, device) → (model, history)` |
-| `evaluate` | `mpineuralode.evaluation` | Returns the four headline scalars: `in_mse`, `oos_mse`, `long_mse`, `ham_drift` |
-| `three_axis_report` | `mpineuralode.evaluation` | Same scalars plus arrays needed for plotting (long-horizon curve, Hamiltonian trajectory) |
-| `NeuralODEField` | `mpineuralode.models` | The MLP vector-field model used by NN, PINN, MIC, MPINODE |
-| `StructuredField` | `mpineuralode.models` | The 4-parameter Lotka–Volterra UDE used by `Structured` |
-| `PositivityWrapper` | `mpineuralode.models` | One of `none / sigmoid / squared / clamp` applied to the raw vector-field output |
-| `data_loss` | `mpineuralode.losses` | Trajectory MSE |
-| `physics_residual_loss` | `mpineuralode.losses` | Symmetric `‖f_θ − f_phys‖²` over two collocation sets |
-| `mic_continuity_loss` | `mpineuralode.losses` | Segment-interface MSE vs true trajectory state at each boundary |
-| `DynamicalSystem` | `mpineuralode.systems` | Abstract base for ground-truth systems |
-| `LotkaVolterra` | `mpineuralode.systems` | Reference implementation with closed-form Hamiltonian |
+| `Config` | `mpinode_core` | Dataclass holding every training hyperparameter; Phase-1 winners baked in as defaults |
+| `train` | `mpinode` | `train(method, system, cfg, log_dir, device) → (model, history)` |
+| `evaluate` | `mpinode` | Returns the four headline scalars: `in_mse`, `oos_mse`, `long_mse`, `ham_drift` |
+| `three_axis_report` | `mpinode` | Same scalars plus arrays needed for plotting (long-horizon curve, Hamiltonian trajectory) |
+| `NeuralODEField` | `mpinode_core` | The MLP vector-field model used by NN, PINN, MIC, MPINODE |
+| `StructuredField` | `mpinode` | The 4-parameter Lotka–Volterra UDE used by `Structured` |
+| `PositivityWrapper` | `mpinode_core` | One of `none / sigmoid / squared / clamp` applied to the raw vector-field output |
+| `data_loss` | `mpinode` | Trajectory MSE |
+| `physics_residual_loss` | `mpinode` | Symmetric `‖f_θ − f_phys‖²` over two collocation sets |
+| `mic_continuity_loss` | `mpinode` | Segment-interface MSE vs true trajectory state at each boundary |
+| `DynamicalSystem` | `mpinode_core` | Abstract base for ground-truth systems |
+| `LotkaVolterra` | `mpinode_core` | Reference implementation with closed-form Hamiltonian |
 
 ## Custom Systems
 
@@ -133,7 +133,7 @@ Any continuous, (weakly) autonomous, sufficiently smooth dynamical system for wh
 
 ```python
 import torch
-from mpineuralode.systems import DynamicalSystem
+from mpinode_core import DynamicalSystem
 
 class Lorenz63(DynamicalSystem):
     """The Lorenz 1963 system. Chaotic, no closed-form Hamiltonian."""
@@ -176,37 +176,41 @@ Then plug into the same training call: `train("MPINODE", Lorenz63(), cfg)`.
 > every file and how the deterministic and stochastic pipelines relate.
 
 ```
-mpineuralode/
-├── mpineuralode/                # installable package (deterministic pipeline)
-│   ├── __init__.py              # public API surface
+MPINeuralODE/                    # one workspace, `pip install -e .` installs all 3 packages
+├── core/mpinode_core/           # SHARED: Config, systems, base NeuralODEField
 │   ├── config.py                # Config dataclass with Phase-1 winners baked in
-│   ├── models.py                # NeuralODEField, StructuredField, PositivityWrapper
-│   ├── losses.py                # data_loss, physics_residual_loss, mic_continuity_loss
-│   ├── training.py              # train(method, system, cfg, ...) entry point
-│   ├── evaluation.py            # three_axis_report, evaluate
-│   ├── cli.py                   # `mpineuralode` console entry point
-│   ├── systems/
-│   │   └── __init__.py          # DynamicalSystem ABC + LotkaVolterra/Lorenz63/FitzHughNagumo
-│   └── sde/                     # Neural SDE extension — mirrors the base files (pure torch)
-│       ├── fields.py            # DriftMLP + DiffusionHead + SDEField     (↔ models.py)
-│       ├── integrate.py         # integrate_sde (EM/Heun) + integrate_ode
-│       ├── losses.py            # em_nll_loss + physics/continuity/L1      (↔ losses.py)
-│       ├── training.py          # train_sde(method, ..., device=)         (↔ training.py)
-│       ├── evaluation.py        # evaluate_sde (MC mean-path + σ recovery) (↔ evaluation.py)
-│       └── systems.py           # TrueDiagonalSDE + re-exported systems    (↔ systems/)
+│   ├── fields.py                # NeuralODEField, PositivityWrapper (SDE subclasses these)
+│   └── systems/__init__.py      # DynamicalSystem ABC + LotkaVolterra/Lorenz63/FitzHughNagumo
 │
-├── scripts/
-│   └── run_deterministic_benchmark.py    # reproduce the paper's five-method table
+├── deterministic/               # DETERMINISTIC pipeline — package `mpinode`
+│   ├── mpinode/
+│   │   ├── models.py            # StructuredField (deterministic-only UDE oracle)
+│   │   ├── losses.py            # data_loss, physics_residual_loss, mic_continuity_loss
+│   │   ├── training.py          # train(method, system, cfg, ...) entry point
+│   │   ├── evaluation.py        # three_axis_report, evaluate
+│   │   └── cli.py               # `mpinode` console entry point
+│   ├── scripts/run_benchmark.py # reproduce the paper's five-method table
+│   ├── examples/                # run_three_systems.py demo
+│   └── deterministic/tests/test_smoke.py
 │
-├── experiments/lotka_volterra/           # the stochastic experiments (see its README.md)
-│   ├── run_full_experiment_grid.py       # the big SDE axes A–D grid
-│   ├── run_sde_quick_benchmark.py        # quick one-setting SDE table
-│   ├── run_det_vs_stoch_mirror.py        # "does the advantage survive noise?" study
-│   └── plot_experiment_figures.py        # render figures from a grid run
+├── stochastic/                  # STOCHASTIC pipeline — package `mpinode_sde` (mirrors deterministic)
+│   ├── mpinode_sde/
+│   │   ├── fields.py            # DriftMLP + DiffusionHead + SDEField     (↔ core/fields.py)
+│   │   ├── integrate.py         # integrate_sde (EM/Heun) + integrate_ode
+│   │   ├── losses.py            # em_nll_loss + physics/continuity/L1      (↔ losses.py)
+│   │   ├── training.py          # train_sde(method, ..., device=)         (↔ training.py)
+│   │   ├── evaluation.py        # evaluate_sde (MC mean-path + σ recovery) (↔ evaluation.py)
+│   │   ├── systems.py           # TrueDiagonalSDE + re-exported systems    (↔ systems/)
+│   │   └── baselines.py         # score_predictor seam + DeepEnsemble + registry
+│   ├── scripts/                 # run_benchmark.py, run_baseline_comparison.py
+│   ├── tests/                   # test_sde*, test_baselines
+│   └── RESEARCH_DIRECTION.md    # beat other stochastic methods — scope + compute budget
 │
-├── tests/                                # test_smoke (base) + test_sde* (stochastic)
-├── docs/                                 # SDE maths: plan, verification, usage
-├── ARCHITECTURE.md                       # ← file-by-file map
+├── experiments/lotka_volterra/  # CROSS-PIPELINE studies (import both; see its README.md)
+│   ├── run_full_experiment_grid.py   run_det_vs_stoch_mirror.py   plot_experiment_figures.py
+│
+├── docs/                        # SDE maths: plan, verification, usage
+├── ARCHITECTURE.md              # ← file-by-file map
 ├── pyproject.toml
 └── README.md
 ```
@@ -218,7 +222,7 @@ The paper's headline numbers (`metrics.json`) and every figure can be reproduced
 ```bash
 git clone https://github.com/LakeYang0818/MPINeuralODE.git && cd MPINeuralODE
 pip install -e .
-python scripts/run_deterministic_benchmark.py --logs-dir runs/repro --device cpu
+python deterministic/scripts/run_benchmark.py --logs-dir runs/repro --device cpu
 ```
 
 On a single CPU core this completes in roughly two hours. With CUDA, under twenty minutes.
@@ -250,7 +254,7 @@ The architecture, temporal sampling, and positivity-handling choices are selecte
 ## Testing
 
 ```bash
-python -m pytest tests/test_smoke.py -q
+python -m pytest deterministic/tests/test_smoke.py -q
 ```
 
 Nineteen tests covering imports, API contracts, loss properties (zero at truth), and a tiny end-to-end training round. Runs in ~30 seconds on CPU.

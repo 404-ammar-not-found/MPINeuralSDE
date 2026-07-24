@@ -47,9 +47,11 @@ from mpinode_sde.systems import (
     make_true_sde,
 )
 from mpinode_sde.training import METHODS_SDE, train_sde
+from mpinode_sde.baselines import BASELINES, DeepEnsemble, score_predictor
 
 __all__ = [
     "METHODS_SDE",
+    "BASELINES", "DeepEnsemble", "score_predictor",
     "DriftMLP", "DiffusionHead", "SDEField",
     "make_sde_field", "drift_from_torch",
     "integrate_ode", "integrate_sde",

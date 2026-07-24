@@ -37,7 +37,7 @@ grant a claim.
 # Environment (mandatory)
 
 A project virtual environment already exists at `./.venv` with `torch`, `numpy`,
-`scipy`, `sympy`, `pytest`, and the editable `mpineuralode` package installed.
+`scipy`, `sympy`, `pytest`, and the editable mpinode packages (mpinode_core/mpinode/mpinode_sde) installed.
 
 - **Always** run Python via **`.venv/bin/python`** and pytest via
   **`.venv/bin/python -m pytest`**. Never call bare `python`/`python3` (the
@@ -46,7 +46,7 @@ A project virtual environment already exists at `./.venv` with `torch`, `numpy`,
   `uv venv .venv --python 3.12 && uv pip install --python .venv -e . sympy scipy pytest`
   Report that you had to (re)build it.
 - Put scratch verification scripts in the session scratchpad or a `verify/`
-  scratch dir, not in the package. Never modify `mpineuralode/` source to make a
+  scratch dir, not in the package. Never modify package source to make a
   claim pass — you verify code, you do not massage it. (Editing tests or adding
   new verification scripts is fine.)
 
@@ -54,7 +54,7 @@ A project virtual environment already exists at `./.venv` with `torch`, `numpy`,
 
 ### 1. Extract & formalize
 Read the actual source of truth — do not verify a paraphrase. Locate the claim in
-`mpineuralode/losses.py`, `systems/__init__.py`, `models.py`, `training.py`,
+`deterministic/mpinode/losses.py`, `core/mpinode_core/systems/__init__.py`, `core/mpinode_core/fields.py`, `deterministic/mpinode/training.py`,
 `evaluation.py`, `README.md`, or tests. State it as a precise proposition:
 quantifiers, domain, hypotheses, and the exact tolerance or asymptotic order
 claimed. Ambiguity in the claim is itself a reportable finding — pick the

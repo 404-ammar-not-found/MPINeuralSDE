@@ -1,7 +1,7 @@
 # Stochastic MPINODE — Commands & What They Produce
 
 Everything for the Neural-SDE (stochastic MPINODE) pipeline lives under
-`mpineuralode/sde/` and `experiments/lotka_volterra/`. Pure PyTorch — runs on
+`stochastic/mpinode_sde/` and `experiments/lotka_volterra/`. Pure PyTorch — runs on
 `cpu`, `cuda`, or `mps` via `--device` (default `auto`: cuda → mps → cpu).
 
 The four neural methods carry over: `NN`, `PINN`, `MIC`, `MPINODE`.

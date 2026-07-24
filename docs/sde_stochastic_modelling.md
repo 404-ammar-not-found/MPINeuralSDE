@@ -8,7 +8,7 @@ extension does, how to run it, and how to read the numbers.**
 ## The one-paragraph version
 
 The base package learns a deterministic vector field $f_\theta$ (a Neural ODE).
-The `mpineuralode.sde` extension learns a **Neural SDE**,
+The `mpinode_sde` extension learns a **Neural SDE**,
 $\mathrm{d}z = f_\theta(z)\,\mathrm{d}t + g_\theta(z)\,\mathrm{d}W$, that also
 learns the *noise* $g_\theta$. This guide covers the piece that turns "the SDE
 code exists" into "stochastic modelling is demonstrated": the model now learns
