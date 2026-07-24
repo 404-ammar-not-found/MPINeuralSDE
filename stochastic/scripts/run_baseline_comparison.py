@@ -44,7 +44,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--noise", default="multiplicative",
                    choices=["none", "additive", "multiplicative"])
     p.add_argument("--sigma", type=float, default=0.05)
-    p.add_argument("--device", default="cpu", choices=["auto", "cpu", "cuda", "mps"])
+    p.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     p.add_argument("--logs-dir", default="runs/sde_baseline_cmp")
     return p
 

@@ -36,8 +36,21 @@ def integrate_ode(f, z0, ts, *, rtol: float = 1e-8, atol: float = 1e-8,
 _SDE_SOLVERS = ("euler", "heun")
 
 
+def sde_n_steps(ts, dt: float) -> int:
+    """Number of fine steps ``integrate_sde`` takes for grid ``ts`` at step ``dt``.
+
+    Exposed so a Monte-Carlo caller can pre-draw the whole ``(n_steps, B, d)``
+    Brownian block per path (and batch the paths) using the SAME value the
+    integrator itself computes.
+    """
+    t0 = float(ts[0].item())
+    t1 = float(ts[-1].item())
+    return max(1, int(round((t1 - t0) / dt)))
+
+
 def integrate_sde(field, z0, ts, *, dt: float, solver: str = "heun",
                   generator: torch.Generator | None = None,
+                  noise: torch.Tensor | None = None,
                   span: tuple[float, float] | None = None):
     """Batched SDE rollout of dz = f dt + g dW (diagonal noise).
 
@@ -46,6 +59,14 @@ def integrate_sde(field, z0, ts, *, dt: float, solver: str = "heun",
     element.  ``span`` is accepted only for call-site compatibility with the
     former diffrax signature and is IGNORED (the fixed grid is built from ``ts``
     and ``dt`` directly).
+
+    ``noise`` optionally supplies the raw standard-normal increments, shape
+    ``(n_steps, B, d)`` (unscaled — scaled by ``sqrt(dt)`` internally). This lets
+    a Monte-Carlo caller batch ``n_paths`` independent paths into the batch dim
+    ``B`` (drawing each path with its own CPU generator) and run ONE rollout
+    instead of ``n_paths`` sequential ones — a large CUDA win with identical
+    numerics. When ``None``, increments are drawn on CPU via ``generator`` (the
+    cross-device-reproducible path) and moved to ``z0``'s device.
 
     "heun" reads the noise as Stratonovich -- for the near-zero / weakly
     state-dependent diffusions used here the Ito correction 0.5*g*dg/dy is
@@ -97,14 +118,23 @@ def integrate_sde(field, z0, ts, *, dt: float, solver: str = "heun",
     T = len(save_idx_list)
 
     # Draw ALL Brownian increments up front on CPU via the passed generator,
-    # then move to the input device (MPS/CUDA-safe + reproducible).
-    if generator is not None:
-        noise = torch.randn((n_steps, B, d), generator=generator,
-                            dtype=z0.dtype)
+    # then move to the input device (MPS/CUDA-safe + reproducible) -- unless the
+    # caller pre-supplied them (batched-MC path).
+    if noise is None:
+        if generator is not None:
+            noise = torch.randn((n_steps, B, d), generator=generator,
+                                dtype=z0.dtype)
+        else:
+            noise = torch.randn((n_steps, B, d), dtype=z0.dtype)
+        noise = noise.to(device)
     else:
-        noise = torch.randn((n_steps, B, d), dtype=z0.dtype)
-    noise = noise.to(device)
-    sqrt_dt = math.sqrt(dt)
+        if tuple(noise.shape) != (n_steps, B, d):
+            raise ValueError(
+                f"noise must be shaped {(n_steps, B, d)}, got {tuple(noise.shape)}")
+        noise = noise.to(device=device, dtype=z0.dtype)
+    # Scale by sqrt(dt) once for the whole block instead of per step (one kernel
+    # vs n_steps tiny ones on CUDA); values are identical.
+    noise = noise * math.sqrt(dt)
 
     outputs: list = [None] * T
     z = z0
@@ -113,7 +143,7 @@ def integrate_sde(field, z0, ts, *, dt: float, solver: str = "heun",
 
     for n in range(n_steps):
         t_n = t0 + n * dt
-        dW = sqrt_dt * noise[n]
+        dW = noise[n]                      # already scaled by sqrt(dt) above
         fz = field.f(t_n, z)
         gz = field.g(t_n, z)
         if solver == "euler":

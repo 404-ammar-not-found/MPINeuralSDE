@@ -20,6 +20,7 @@ mirror the torch losses.
 """
 from __future__ import annotations
 
+from mpinode_sde.device import enable_tf32, maybe_compile, resolve_device
 from mpinode_sde.evaluation import evaluate_sde
 from mpinode_sde.fields import (
     DiffusionHead,
@@ -51,6 +52,7 @@ from mpinode_sde.baselines import BASELINES, DeepEnsemble, score_predictor
 
 __all__ = [
     "METHODS_SDE",
+    "resolve_device", "enable_tf32", "maybe_compile",
     "BASELINES", "DeepEnsemble", "score_predictor",
     "DriftMLP", "DiffusionHead", "SDEField",
     "make_sde_field", "drift_from_torch",

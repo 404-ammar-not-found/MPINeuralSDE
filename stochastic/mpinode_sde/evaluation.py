@@ -22,7 +22,8 @@ from __future__ import annotations
 import torch
 
 from mpinode_core.config import Config
-from mpinode_sde.integrate import integrate_ode, integrate_sde
+from mpinode_sde.device import resolve_device
+from mpinode_sde.integrate import integrate_ode, integrate_sde, sde_n_steps
 from mpinode_sde.systems import make_true_sde
 
 # Prime spacing so distinct evaluation roles / paths get non-overlapping,
@@ -38,21 +39,30 @@ def _gen(seed: int) -> torch.Generator:
 
 
 def _sde_ensemble(field, ics, times, seed, n_paths, cfg):
-    """(n_paths, T, B, d): n_paths independent Brownian realisations."""
-    paths = []
-    for i in range(n_paths):
-        g = _gen(seed + i)
-        paths.append(
-            integrate_sde(field, ics, times, dt=cfg.sde_dt,
-                          solver=cfg.sde_solver, generator=g)
-        )
-    return torch.stack(paths, dim=0)
+    """(n_paths, T, B, d): n_paths independent Brownian realisations, batched.
+
+    Each path's raw increments are still drawn with its own CPU generator
+    ``_gen(seed+i)`` (bit-identical to the old per-path loop), then stacked into
+    the batch dim so ONE ``integrate_sde`` over ``n_paths*B`` rows replaces
+    ``n_paths`` sequential rollouts -- a large CUDA win at identical numerics.
+    """
+    B, d = ics.shape
+    n_steps = sde_n_steps(times, cfg.sde_dt)
+    noise = torch.stack(
+        [torch.randn((n_steps, B, d), generator=_gen(seed + i), dtype=ics.dtype)
+         for i in range(n_paths)], dim=0)                  # (P, n_steps, B, d)
+    noise = noise.permute(1, 0, 2, 3).reshape(n_steps, n_paths * B, d)
+    ics_tiled = ics.repeat(n_paths, 1)                     # row p*B+b == ics[b]
+    out = integrate_sde(field, ics_tiled, times, dt=cfg.sde_dt,
+                        solver=cfg.sde_solver, noise=noise)   # (T, P*B, d)
+    T = out.shape[0]
+    return out.reshape(T, n_paths, B, d).permute(1, 0, 2, 3)  # (P, T, B, d)
 
 
 def evaluate_sde(field, system, cfg: Config, *,
                  generator: torch.Generator | None = None,
                  drift_only: bool = False,
-                 device: torch.device | str = "cpu") -> dict:
+                 device: torch.device | str = "auto") -> dict:
     """Three-axis + diffusion-recovery report for an SDE field.
 
     Caution: ``drift_only=True`` collapses ``n_paths`` to 1, so if
@@ -61,7 +71,7 @@ def evaluate_sde(field, system, cfg: Config, *,
     reference noise, not model error. For a drift-vs-ODE comparison pass a
     cfg with ``sde_true_noise="none"`` (see ``scripts/run_full_experiment_grid.py``).
     """
-    device = torch.device(device) if isinstance(device, str) else device
+    device = resolve_device(device)   # "auto" -> cuda | mps | cpu
 
     with torch.no_grad():
         field = field.to(device).eval()

@@ -22,7 +22,8 @@ from dataclasses import replace
 import torch
 
 from mpinode_core.config import Config
-from mpinode_sde.integrate import integrate_ode, integrate_sde
+from mpinode_sde.device import resolve_device
+from mpinode_sde.integrate import integrate_ode, integrate_sde, sde_n_steps
 from mpinode_sde.systems import make_true_sde
 from mpinode_sde.training import train_sde
 
@@ -36,7 +37,7 @@ def _gen(seed: int) -> torch.Generator:
 
 
 def score_predictor(predict, system, cfg: Config, *, sigma_fn=None,
-                    device: torch.device | str = "cpu") -> dict:
+                    device: torch.device | str = "auto") -> dict:
     """Score an arbitrary path predictor on MPINODE's home-turf axes.
 
     ``predict(ics, times, n_paths, seed) -> (n_paths, T, B, d)`` is the only
@@ -45,14 +46,16 @@ def score_predictor(predict, system, cfg: Config, *, sigma_fn=None,
     ``sigma_rel = NaN`` — which is itself a result (only the SDE family recovers
     the true g). Mirrors ``evaluate_sde`` so numbers are directly comparable.
     """
-    device = torch.device(device) if isinstance(device, str) else device
+    device = resolve_device(device)   # "auto" -> cuda | mps | cpu
     system = system.to(device).eval()
     with torch.no_grad():
         base = int(cfg.seed)
         role = lambda r: base + r * _ROLE_STRIDE          # noqa: E731
 
-        t_train = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt, device=device)
-        t_long = torch.arange(0, cfg.t_eval + cfg.dt, cfg.dt, device=device)
+        t_train = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt,
+                               dtype=torch.float32, device=device)
+        t_long = torch.arange(0, cfg.t_eval + cfg.dt, cfg.dt,
+                              dtype=torch.float32, device=device)
         ics_oos = torch.tensor(cfg.test_ic_oos, dtype=torch.float32, device=device)
 
         true_noise = cfg.sde_true_noise != "none"
@@ -61,11 +64,18 @@ def score_predictor(predict, system, cfg: Config, *, sigma_fn=None,
 
         def ref_mean(ics, times, r):
             if true_noise:
-                ens = torch.stack([
-                    integrate_sde(true_field, ics, times, dt=cfg.sde_dt,
-                                  solver=cfg.sde_solver, generator=_gen(role(r) + i))
-                    for i in range(n_paths)], dim=0)
-                return ens.mean(dim=0)
+                # Batched MC: per-path CPU generators (bit-identical to the loop),
+                # folded into the batch dim so one rollout replaces n_paths.
+                B, d = ics.shape
+                n_steps = sde_n_steps(times, cfg.sde_dt)
+                noise = torch.stack(
+                    [torch.randn((n_steps, B, d), generator=_gen(role(r) + i),
+                                 dtype=ics.dtype) for i in range(n_paths)],
+                    dim=0).permute(1, 0, 2, 3).reshape(n_steps, n_paths * B, d)
+                out = integrate_sde(true_field, ics.repeat(n_paths, 1), times,
+                                    dt=cfg.sde_dt, solver=cfg.sde_solver,
+                                    noise=noise)                 # (T, P*B, d)
+                return out.reshape(out.shape[0], n_paths, B, d).mean(dim=1)  # (T,B,d)
             return integrate_ode(system, ics, times,
                                  rtol=cfg.rtol_eval, atol=cfg.atol_eval)
 
@@ -119,7 +129,8 @@ class DeepEnsemble:
         self.members = members
         self.fields: list = []
 
-    def fit(self, system, cfg: Config, *, device="cpu", verbose=False):
+    def fit(self, system, cfg: Config, *, device="auto", verbose=False):
+        device = resolve_device(device)   # "auto" -> cuda | mps | cpu
         self.fields = []
         for m in range(self.members):
             cfg_m = replace(cfg, seed=cfg.seed + 100 * (m + 1))
@@ -132,7 +143,7 @@ class DeepEnsemble:
         return torch.stack(
             [integrate_ode(f.f, ics, times) for f in self.fields], dim=0)
 
-    def evaluate(self, system, cfg, *, device="cpu"):
+    def evaluate(self, system, cfg, *, device="auto"):
         return score_predictor(self.predict, system, cfg, device=device)
 
 

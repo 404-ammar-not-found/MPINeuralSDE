@@ -62,12 +62,16 @@ def physics_residual(field, f_true, pred_states: torch.Tensor,
     return loss * 0.5
 
 
-def continuity_loss(seg_endpoints, seg_true_starts) -> torch.Tensor:
+def continuity_loss(seg_endpoints, seg_true_starts, *,
+                    device: torch.device | str | None = None) -> torch.Tensor:
     """Ties each segment's predicted endpoint to the true state at the next
     boundary. Both args: lists of (B, d) tensors, aligned so that
-    seg_endpoints[k] should equal seg_true_starts[k]."""
+    seg_endpoints[k] should equal seg_true_starts[k].
+
+    ``device`` places the empty-list zero on the caller's device — without it a
+    CPU scalar would be added to a CUDA loss total and error."""
     if not seg_endpoints:
-        return torch.zeros(())
+        return torch.zeros((), device=device)
     terms = [torch.mean((e - s) ** 2)
              for e, s in zip(seg_endpoints, seg_true_starts)]
     return sum(terms) / len(terms)

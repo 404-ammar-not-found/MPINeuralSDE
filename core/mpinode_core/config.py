@@ -66,6 +66,15 @@ class Config:
     sde_g_min:  float = 1e-5       # positivity floor on g_theta
     sde_var_eps: float = 1e-10     # variance floor inside the EM pseudo-NLL
 
+    # CUDA fast-path knobs (all no-ops off CUDA, so cpu/mps numerics are
+    # unchanged). sde_compile: torch.compile the drift/diffusion during training
+    # (graceful fallback if unavailable, e.g. Python 3.14). sde_tf32: allow
+    # TF32 matmuls on Ampere+ (marginal here, and lowers fp32 parity — opt-in).
+    # sde_val_every: validate every N epochs (1 = every epoch, bit-identical).
+    sde_compile:   bool = True
+    sde_tf32:      bool = False
+    sde_val_every: int  = 1
+
     # Synthetic true noise for stochastic modelling (data is drawn from a
     # *true* SDE with this known diffusion, so there is a sigma to recover).
     sde_true_noise: str   = "none"  # none | additive | multiplicative

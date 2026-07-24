@@ -31,6 +31,7 @@ import numpy as np
 import torch
 
 from mpinode_core.config import Config
+from mpinode_sde.device import enable_tf32, maybe_compile, resolve_device
 from mpinode_sde.fields import SDEField, make_sde_field
 from mpinode_sde.integrate import integrate_ode, integrate_sde
 from mpinode_sde.systems import make_true_sde
@@ -75,7 +76,7 @@ def train_sde(
     verbose: bool = True,
     ckpt_every: int = 0,
     log_param_stats: bool = False,
-    device: torch.device | str = "cpu",
+    device: torch.device | str = "auto",
 ) -> tuple[SDEField, dict]:
     """Train a neural SDE method.
 
@@ -95,7 +96,7 @@ def train_sde(
     if cfg.sde_loss not in ("em_nll", "mse"):
         raise ValueError(f"unknown sde_loss {cfg.sde_loss!r}")
 
-    device = torch.device(device) if isinstance(device, str) else device
+    device = resolve_device(device)   # "auto" -> cuda | mps | cpu
 
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
@@ -110,6 +111,15 @@ def train_sde(
     field = make_sde_field(
         state_dim, cfg, generator=torch.Generator().manual_seed(cfg.seed)
     ).to(device)
+
+    # CUDA fast path (all no-ops off CUDA -> cpu/mps numerics unchanged):
+    # TF32 matmuls (opt-in) and torch.compile of the drift/diffusion, which cuts
+    # the launch-bound per-step overhead of the fixed-step integrator. compile
+    # shares params, so the state_dict / checkpoint bridge is unaffected.
+    enable_tf32(device, cfg.sde_tf32)
+    field.drift = maybe_compile(field.drift, enabled=cfg.sde_compile, device=device)
+    field.diffusion = maybe_compile(field.diffusion, enabled=cfg.sde_compile,
+                                    device=device)
 
     ts = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt,
                       dtype=torch.float32, device=device)
@@ -135,7 +145,10 @@ def train_sde(
                                  rtol=cfg.rtol_eval, atol=cfg.atol_eval)
 
     lr = cfg.lr_neural
-    opt = torch.optim.Adam(field.parameters(), lr=lr)
+    # fused Adam is a CUDA throughput win; the `if finite:` host-side skip guard
+    # (below) is preserved, so rollback-on-nonfinite still holds.
+    opt = torch.optim.Adam(field.parameters(), lr=lr,
+                           fused=(device.type == "cuda"))
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(
         opt, T_max=n_ep, eta_min=0.1 * lr)
 
@@ -193,7 +206,7 @@ def train_sde(
             if n_segs > 0:
                 data_acc = data_acc / n_segs
                 phys_acc = phys_acc / n_segs
-            c_loss = continuity_loss(seg_ends, seg_starts)
+            c_loss = continuity_loss(seg_ends, seg_starts, device=device)
             total = (data_acc + pw * phys_acc
                      + cfg.mic_continuity_weight * c_loss)
             if cfg.l1_reg > 0:
@@ -246,7 +259,12 @@ def train_sde(
         ckpt_dir = os.path.join(log_dir, "checkpoints")
         os.makedirs(ckpt_dir, exist_ok=True)
     best_val = float("inf")
-    best_state = {k: v.detach().cpu().clone()
+    last_vmse = float("inf")
+    val_every = max(1, cfg.sde_val_every)   # >1 => cheaper training (CUDA), best
+    #                                          is chosen among validated epochs
+    # Strip torch.compile's `_orig_mod.` so best.pth keys stay bridge-compatible.
+    _clean = lambda k: k.replace("_orig_mod.", "")            # noqa: E731
+    best_state = {_clean(k): v.detach().cpu().clone()
                   for k, v in field.state_dict().items()}
 
     if verbose:
@@ -314,18 +332,23 @@ def train_sde(
             # must not corrupt the model).
             continue
 
-        total_f = float(total.detach().cpu())
-        d_f = float(d.detach().cpu())
-        p_f = float(p.detach().cpu())
-        c_f = float(c.detach().cpu())
+        # One D2H sync for all four scalars instead of four.
+        total_f, d_f, p_f, c_f = torch.stack(
+            [total.detach(), d.detach(), p.detach(), c.detach()]).cpu().tolist()
 
-        vmse = _validate()
-        if vmse < best_val:
-            best_val = vmse
-            best_state = {k: v.detach().cpu().clone()
-                          for k, v in field.state_dict().items()}
-            if log_dir is not None:
-                torch.save(best_state, os.path.join(log_dir, "best.pth"))
+        # Validate every `val_every` epochs (and always on the last); carry the
+        # last value forward so history stays aligned. val_every==1 => unchanged.
+        if ep % val_every == 0 or ep == n_ep:
+            vmse = _validate()
+            last_vmse = vmse
+            if vmse < best_val:
+                best_val = vmse
+                best_state = {_clean(k): v.detach().cpu().clone()
+                              for k, v in field.state_dict().items()}
+                if log_dir is not None:
+                    torch.save(best_state, os.path.join(log_dir, "best.pth"))
+        else:
+            vmse = last_vmse
 
         hist["ep"].append(ep)
         hist["total"].append(total_f)
@@ -349,7 +372,7 @@ def train_sde(
                 hist["param_names"] = names
 
         if ckpt_dir is not None and (ep % ckpt_every == 0 or ep == n_ep):
-            cpu_state = {k: v.detach().cpu()
+            cpu_state = {_clean(k): v.detach().cpu()
                          for k, v in field.state_dict().items()}
             torch.save(cpu_state,
                        os.path.join(ckpt_dir, f"epoch_{ep:05d}.pth"))
@@ -358,7 +381,10 @@ def train_sde(
             print(f"  ep {ep:5d}  tot={total_f:.3e}  data={d_f:.3e}  "
                   f"phys={p_f:.3e}  val={vmse:.3e}")
 
-    # restore best parameters
+    # Restore best params into a fresh, uncompiled field: best_state carries
+    # clean keys, so this loads cleanly whether or not the trained field's
+    # submodules were torch.compile-wrapped, and returns a plain SDEField.
+    field = make_sde_field(state_dim, cfg).to(device)
     field.load_state_dict(best_state)
 
     if log_dir is not None:
