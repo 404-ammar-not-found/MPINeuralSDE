@@ -55,6 +55,8 @@ from mpinode.evaluation import _integrate as _torch_integrate  # noqa: E402
 
 # The SDE pipeline is now pure torch (no jax extra); it is always importable
 # alongside the base package.
+from mpinode_sde.evaluation import _ROLE_STRIDE  # noqa: E402
+from mpinode_sde.evaluation import _sde_ensemble as _lib_sde_ensemble  # noqa: E402
 from mpinode_sde import (  # noqa: E402
     METHODS_SDE,
     DiffusionHead,
@@ -63,7 +65,6 @@ from mpinode_sde import (  # noqa: E402
     drift_from_torch,
     evaluate_sde,
     integrate_ode,
-    integrate_sde,
     make_true_sde,
     train_sde,
 )
@@ -142,6 +143,13 @@ _BUDGETS = {
     "smoke": Budget("smoke", 3, 3, (42,), 8),
     "reduced": Budget("reduced", 300, 500, (42,), 64),
     "full": Budget("full", None, None, (42, 43, 44), 256),
+    # poster — full grid EXTENT (all four axes, 3 seeds, all-method dt sweep)
+    # at a fixed, honest result-at-budget epoch count, sized so the slowest
+    # single run (MPINODE at obs dt=0.025, measured 24.2 s/epoch on a server
+    # CPU core) finishes inside a ~2 h wall-clock window when the whole grid
+    # is sharded across cores. The cosine schedule's decay_steps follows
+    # n_epochs, so shortened runs still anneal fully.
+    "poster": Budget("poster", 300, 500, (42, 43, 44), 64),
 }
 
 
@@ -184,7 +192,7 @@ def build_grid(budget: Budget) -> list[RunSpec]:
                           t_train=t),
             ]
     else:
-        full = budget.name == "full"
+        full = budget.name in ("full", "poster")
         control = ("MPINODE", "NN") if full else ("MPINODE",)
         dts = (0.2, 0.1, 0.05, 0.025) if full else (0.05, 0.025)
         # All four SDE methods on the full dt sweep: at obs dt=0.025 the shared
@@ -432,19 +440,22 @@ def _ham_rel(h_paths: np.ndarray, h0: float) -> np.ndarray:
 def _sde_ensemble(field, z0, ts, base_seed, n_paths, cfg):
     """(n_paths, T, B, d) numpy: n_paths independent Brownian realisations.
 
-    Each path uses its own CPU ``torch.Generator`` seeded deterministically as
-    ``base_seed * 1000 + path_index`` (replaces the former jax key split /
-    fold_in), so ensembles are reproducible given ``cfg.seed`` and distinct
-    ``base_seed`` roles never overlap.
+    Delegates to the library's *batched* ensemble, which stacks the paths into
+    the batch dim so ONE ``integrate_sde`` over ``n_paths * B`` rows replaces
+    ``n_paths`` sequential rollouts. The old local loop here issued
+    n_paths x 2 ICs x 2 fields = 1024 serial rollouts per run at the full
+    budget, each 3000-6000 solver steps of tiny tensors — pure launch
+    overhead, and the dominant cost of writing eval_arrays.npz.
+
+    ``base_seed`` is spread by ``_ROLE_STRIDE`` because the batched helper
+    seeds path i as ``seed + i``: adjacent roles (per-IC, true vs model) are
+    only 1 apart, so without the stride two ICs' 256-path ensembles would
+    overlap in all but one realisation. The stride (1000003 >> n_paths) keeps
+    every role's Brownian stream disjoint, as the old ``*1000`` did.
     """
-    paths = []
-    for p in range(n_paths):
-        gen = torch.Generator()
-        gen.manual_seed((int(base_seed) * 1000 + p) & 0x7FFF_FFFF)
-        out = integrate_sde(field, z0, ts, dt=cfg.sde_dt,
-                            solver=cfg.sde_solver, generator=gen)
-        paths.append(out.detach().cpu().numpy())
-    return np.stack(paths, axis=0)
+    ens = _lib_sde_ensemble(field, z0, ts, int(base_seed) * _ROLE_STRIDE,
+                            n_paths, cfg)
+    return ens.detach().cpu().numpy()
 
 
 def _ham_np(system, arr: np.ndarray, device: torch.device) -> np.ndarray:
@@ -699,6 +710,15 @@ def _build_parser() -> argparse.ArgumentParser:
                    default=True,
                    help="skip runs whose metrics.json already exists "
                         "(resumable; default: on)")
+    p.add_argument("--shard", type=int, default=None, metavar="I",
+                   help="run only grid[I::--num-shards] (0-based). Lets N "
+                        "processes cover the grid concurrently: per-run "
+                        "artefacts are already per-directory, so shards only "
+                        "race on the root manifest/aggregate — re-run once "
+                        "without --shard afterwards to rebuild both from the "
+                        "per-run metrics.json (every run then 'skips').")
+    p.add_argument("--num-shards", type=int, default=1, metavar="N",
+                   help="total shard count (see --shard)")
     p.add_argument("--dry-run", action="store_true",
                    help="print the grid + estimated wall time and exit "
                         "(writes nothing)")
@@ -741,6 +761,12 @@ def main() -> None:
         grid = [s for s in grid if s.axis in args.axes]
     if args.methods is not None:
         grid = [s for s in grid if s.method in args.methods]
+    if args.shard is not None:
+        if not 0 <= args.shard < args.num_shards:
+            raise SystemExit(f"--shard must be in [0, {args.num_shards})")
+        # Stride, not block: consecutive grid entries are the expensive/cheap
+        # variants of the same method, so striding spreads cost across shards.
+        grid = grid[args.shard::args.num_shards]
 
     if args.dry_run:
         _print_dry_run(grid, budget)
