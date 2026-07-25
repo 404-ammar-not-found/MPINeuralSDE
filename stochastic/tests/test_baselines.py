@@ -29,10 +29,15 @@ def test_score_predictor_seam_no_training():
     assert math.isnan(m["sigma_rel"])                # no sigma_fn supplied
 
 
-def test_registry_stubs_raise():
-    for name in ("MCDropout", "LatentSDE"):
-        with pytest.raises(NotImplementedError):
-            BASELINES[name]()()
+def test_registry_entries_are_built():
+    """Every registered baseline constructs — no stubs left in the registry.
+
+    A comparison that silently drops a competitor because its factory raises is
+    the sandbagging failure mode; the registry is the place that has to fail
+    loudly instead.
+    """
+    for name in ("DeepEnsemble", "MCDropout", "LatentSDE"):
+        assert BASELINES[name]().name == name
 
 
 @pytest.mark.slow

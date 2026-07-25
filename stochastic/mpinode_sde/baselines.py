@@ -147,19 +147,12 @@ class DeepEnsemble:
         return score_predictor(self.predict, system, cfg, device=device)
 
 
-def _not_built(name, extra=""):
-    def _factory(*a, **k):
-        raise NotImplementedError(
-            f"{name} baseline is scoped but not built{extra}. "
-            "See stochastic/RESEARCH_DIRECTION.md.")
-    return _factory
-
-
 # Registry: name -> zero-arg factory. Ours is scored by evaluate_sde directly.
+# MCDropout and LatentSDE are appended at the bottom of this module: they live
+# in baselines_extra, which imports score_predictor from here, so a top-level
+# import would be a cycle.
 BASELINES = {
     "DeepEnsemble": DeepEnsemble,
-    "MCDropout": _not_built("MCDropout"),
-    "LatentSDE": _not_built("LatentSDE", " (needs optional torchsde)"),
 }
 
 
@@ -179,3 +172,9 @@ def _selfcheck():
 
 if __name__ == "__main__":
     _selfcheck()
+
+# Bottom import, deliberately: baselines_extra imports score_predictor from
+# this module, so registering at the top would be an import cycle.
+from mpinode_sde.baselines_extra import LatentSDE, MCDropout  # noqa: E402
+
+BASELINES.update(MCDropout=MCDropout, LatentSDE=LatentSDE)
