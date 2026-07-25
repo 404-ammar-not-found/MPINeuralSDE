@@ -141,9 +141,21 @@ def train_sde(
     _vg = torch.Generator().manual_seed(cfg.seed)
     val_z0 = (cfg.ic_lo + (cfg.ic_hi - cfg.ic_lo)
               * torch.rand(cfg.n_val, state_dim, generator=_vg)).to(device)
+    # Held-out targets are drawn from the SAME process that generates the
+    # training data -- the true SDE when there is one -- with one fixed noise
+    # realisation, so the selection criterion is comparable across epochs.
     with torch.no_grad():
-        val_true = integrate_ode(system, val_z0, ts,
-                                 rtol=cfg.rtol_eval, atol=cfg.atol_eval)
+        if true_noise:
+            val_true = integrate_sde(
+                true_field, val_z0, ts, dt=cfg.sde_dt, solver=cfg.sde_solver,
+                generator=torch.Generator().manual_seed(cfg.seed + 555))
+        else:
+            val_true = integrate_ode(system, val_z0, ts,
+                                     rtol=cfg.rtol_eval, atol=cfg.atol_eval)
+    # Which criterion selects best.pth. Pathwise MSE against a noise-free
+    # reference is minimised at g == 0, so it may only be used when the target
+    # process really is deterministic (see _validate).
+    val_criterion = "em_nll" if true_noise else "mse_vs_ode"
 
     lr = cfg.lr_neural
     # fused Adam is a CUDA throughput win; the `if finite:` host-side skip guard
@@ -239,7 +251,27 @@ def train_sde(
 
     @torch.no_grad()
     def _validate() -> float:
-        # Rebuilt each call so validation noise is identical across epochs.
+        """Held-out selection criterion (lower is better).
+
+        Under a true stochastic process this is the Euler-Maruyama transition
+        pseudo-NLL on held-out trajectories -- the same objective being trained,
+        scored on data the optimiser never saw.
+
+        It replaces pathwise MSE against the *deterministic* ODE, which was
+        minimised by a dead diffusion head: for a model path z with
+        E[z] = z*, E[(z - z*)^2] = bias^2 + Var(z), and the model controls
+        Var(z) only through g_theta, so that criterion is strictly decreasing
+        in g -> 0 regardless of how good the drift is. The NLL's
+        residual^2 / (g^2 dt) and log(2 pi g^2 dt) terms both diverge as
+        g -> 0 instead, so a collapsed head cannot win.
+
+        Needs no rollout, so it is also cheaper than what it replaces.
+        """
+        if true_noise:
+            return float(em_nll_loss(field, val_true, ts,
+                                     var_eps=cfg.sde_var_eps).detach().cpu())
+        # No true noise => the target really is deterministic and pathwise MSE
+        # against the ODE is the right criterion.
         val_gen = torch.Generator().manual_seed(cfg.seed + 777)
         pred = integrate_sde(field, val_z0, ts, dt=cfg.sde_dt,
                              solver=cfg.sde_solver, generator=val_gen)
@@ -248,8 +280,10 @@ def train_sde(
     if log_dir is not None:
         os.makedirs(log_dir, exist_ok=True)
 
+    # `val_mse` holds whatever `_validate` returns; `val_criterion` names it so
+    # downstream readers never have to guess which quantity selected best.pth.
     hist: dict = dict(ep=[], total=[], data=[], phys=[], cont=[], val_mse=[],
-                      lr=[])
+                      lr=[], val_criterion=val_criterion)
     if log_param_stats:
         for _k in ("grad_norm", "weight_norm", "grad_leaf_norms",
                    "weight_leaf_norms", "weight_leaf_mean", "weight_leaf_std",
@@ -275,7 +309,8 @@ def train_sde(
                     if true_noise else "ODE")
         print(f"[SDE-{method}] {n_params} params, {n_ep} epochs, lr={lr}, "
               f"n_ic={n_ic}, loss={cfg.sde_loss}, solver={cfg.sde_solver} "
-              f"dt={cfg.sde_dt}, g0={cfg.sde_g0}, data={data_src}")
+              f"dt={cfg.sde_dt}, g0={cfg.sde_g0}, data={data_src}, "
+              f"select_on={val_criterion}")
 
     for ep in range(1, n_ep + 1):
         field.train()
