@@ -12,7 +12,31 @@ Reported scalars:
   in_mse, oos_mse, long_mse  mean-path MSE (ensemble mean vs reference mean)
   ham_drift                  expected relative Hamiltonian drift over paths
   sigma_rel, sigma_mae       diffusion recovery vs the true g (NaN if no noise)
+  g_ratio                    E[g_pred]/E[g_true] -- the VARIANCE-COLLAPSE GATE
+  g_log_ratio                E|log(g_pred/g_true)| -- symmetric sigma error
   path_std                   mean marginal std across model paths (stochasticity)
+  {oos,long}_*               distributional scores vs the reference ENSEMBLE
+                             (energy distance, sliced/1-D W2, MMD, CRPS, rank
+                             histogram, coverage), each with an MC stderr
+
+CAUTION on the mean-path and sigma_rel scalars, kept for continuity with older
+runs but NOT adjudicating metrics:
+
+  * mean-path MSE is blind to spread. A model with g == 0 and a perfect drift
+    scores perfectly on it, so it cannot distinguish a Neural SDE from the
+    Neural ODE it may have silently collapsed into.
+  * ``sigma_rel`` saturates at exactly 1.0 as g_pred -> 0 while being unbounded
+    above for overshoot, so it ranks a dead diffusion head above any honest
+    over-estimate. An untrained field scores ~0.97 on it. Use ``g_log_ratio``
+    to adjudicate and ``g_ratio`` as a gate: a model with g_ratio -> 0 is
+    degenerate and should not be eligible to win a distributional axis however
+    well it scores elsewhere.
+
+``ham_drift`` measures deviation from the INITIAL value of H. Under a genuinely
+stochastic process the true H does not stay constant -- it drifts at a rate set
+by Ito's lemma -- so "least drift" is not "most physical" and a frozen model
+wins this metric. See PREREGISTRATION.md Amendment 1 for the exact law, which
+is solver-dependent (the Heun default integrates Stratonovich, not Ito).
 
 ``drift_only=True`` integrates f_theta as an ODE (the mean dynamics), bypassing
 the diffusion — the clean apples-to-apples comparison against torch baselines.
@@ -62,6 +86,7 @@ def _sde_ensemble(field, ics, times, seed, n_paths, cfg):
 def evaluate_sde(field, system, cfg: Config, *,
                  generator: torch.Generator | None = None,
                  drift_only: bool = False,
+                 distributional: bool = True,
                  device: torch.device | str = "auto") -> dict:
     """Three-axis + diffusion-recovery report for an SDE field.
 
@@ -99,13 +124,16 @@ def evaluate_sde(field, system, cfg: Config, *,
         true_field = make_true_sde(system, cfg).to(device) if true_noise else None
         n_paths = 1 if drift_only else max(1, cfg.sde_n_paths)
 
+        def _reference_ensemble(ics, times, r):
+            """(P, T, B, d) reference paths — the true SDE, else the ODE once."""
+            if true_noise:
+                return _sde_ensemble(true_field, ics, times, role(r), n_paths, cfg)
+            return integrate_ode(system, ics, times,
+                                 rtol=cfg.rtol_eval, atol=cfg.atol_eval)[None]
+
         def _reference_mean(ics, times, r):
             """Ensemble mean of the reference process (true SDE or ODE)."""
-            if true_noise:
-                ens = _sde_ensemble(true_field, ics, times, role(r), n_paths, cfg)
-                return ens.mean(dim=0)
-            return integrate_ode(system, ics, times,
-                                 rtol=cfg.rtol_eval, atol=cfg.atol_eval)
+            return _reference_ensemble(ics, times, r).mean(dim=0)
 
         def _model_ensemble(ics, times, r):
             """(n_paths, T, B, d) model paths; drift_only collapses to one ODE path."""
@@ -151,11 +179,24 @@ def evaluate_sde(field, system, cfg: Config, *,
             den = torch.sum(torch.abs(g_true), dim=-1) + 1e-12
             sigma_rel = (num / den).mean().cpu().item()
             sigma_mae = torch.abs(g_pred - g_true).mean().cpu().item()
+            # sigma_rel saturates at exactly 1.0 as g_pred -> 0 but is unbounded
+            # above for overshoot, so it ranks a DEAD diffusion head above any
+            # honest over-estimate. That is provable from the definition and is
+            # not a property of any particular run. Two replacements:
+            #   g_log_ratio  symmetric in over/under-estimation (the adjudicator)
+            #   g_ratio      the variance-collapse gate; -> 0 means the "SDE"
+            #                has silently become an ODE, whatever else it scores.
+            g_log_ratio = torch.abs(
+                torch.log((g_pred + 1e-30) / (g_true + 1e-30))).mean().cpu().item()
+            g_ratio = (g_pred.mean() / (g_true.mean() + 1e-30)).cpu().item()
         else:
             sigma_rel = float("nan")
             sigma_mae = float("nan")
+            g_log_ratio = float("nan")
+            g_ratio = float("nan")
 
         # --- stochasticity indicator: mean marginal std across model paths ---
+        dist: dict = {}
         if drift_only:
             path_std = 0.0
         else:
@@ -163,6 +204,25 @@ def evaluate_sde(field, system, cfg: Config, *,
             # ddof=0 to match jnp.std (population std; also avoids NaN at n_paths=1)
             path_std = m_ens.std(dim=0, unbiased=False).mean().cpu().item()
 
+            if distributional:
+                # Mean-path MSE is blind to spread -- a model with g == 0 and a
+                # perfect drift scores perfectly on it. These compare the whole
+                # law, each with a bootstrap MC standard error so a gap below MC
+                # error can be reported as null.
+                #
+                # t=0 is dropped: every path starts at the same IC, so that
+                # marginal is a point mass and would spike the rank histogram.
+                from mpinode_sde.metrics import ensemble_report
+                for tag, times, rm, rr in (("oos", t_train, 2, 3),
+                                           ("long", t_long, 4, 5)):
+                    mo = m_ens if tag == "oos" else _model_ensemble(ics_oos,
+                                                                    times, rm)
+                    ro = _reference_ensemble(ics_oos, times, rr)
+                    rep = ensemble_report(mo[:, 1:], ro[:, 1:],
+                                          generator=_gen(role(8)))
+                    dist.update({f"{tag}_{k}": v for k, v in rep.items()})
+
     return dict(in_mse=in_mse, oos_mse=oos_mse, long_mse=long_mse,
                 ham_drift=ham_drift, sigma_rel=sigma_rel, sigma_mae=sigma_mae,
-                path_std=path_std)
+                g_log_ratio=g_log_ratio, g_ratio=g_ratio,
+                path_std=path_std, **dist)
