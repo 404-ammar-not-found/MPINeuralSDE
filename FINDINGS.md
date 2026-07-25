@@ -242,23 +242,60 @@ against the Girsanov closed form.
 
 ## 4. Open gaps — what is NOT established
 
-### 4.1 UNRESOLVED CONFLICT: the size of the EM σ bias
+### 4.1 RESOLVED: "the EM σ bias" is not a constant — it is a functional of the state distribution
 
-Four independent measurements of the oracle EM σ multiplier at obs dt = 0.1:
+Four routes measured the same quantity and got answers 4× apart. Adjudicated
+independently (`docs/wave2_sigma_adjudication.md`): **every one was correct for
+its own protocol.** The σ-vs-σ² hypothesis was ruled out by reading both
+implementations — both quote σ. So were L1 on the head (3.014 with, 3.014
+without, identical to 3 dp), the fine-grid solver (~5%), and float32/64 (<1.5%).
 
-| source | value | protocol |
-|---|---|---|
-| repo committed docs | +52% | unstated orbit |
-| identifiability route | +49.3% | IC (5,2), t=30 |
-| identifiability route | **+152%** | IC (1,1) |
-| anchors route | **+142%** | "larger orbit" |
-| red team | **+179%** (ĝ/g = 2.79) | eval-set ICs |
+The oracle EM σ multiplier at obs dt = 0.1, measured on one protocol, varying
+only the initial-condition set (T=30, σ=0.05, cluster SEs):
 
-The working resolution is that the bias is strongly **orbit-dependent**
-(+5.6% near equilibrium to ~+180% on large orbits) and the committed "+52%" is
-one orbit, not a constant. **A wave-2 adjudication agent is resolving this
-now.** It matters: it decides whether MPINODE's observed 2.83× overshoot sits
-*at* the estimator's own optimum (a result) or well above it (not one).
+| IC set | dt=0.2 | **dt=0.1** | dt=0.05 | dt=0.025 |
+|---|---|---|---|---|
+| (3, 1.5) near equilibrium | 1.387±0.020 | **1.057±0.004** | 1.006±0.002 | 1.000±0.001 |
+| (5, 2) — *the repo's committed constant* | 3.452±0.078 | **1.523±0.019** | 1.077±0.004 | 1.009±0.001 |
+| (1, 1) | 6.952±0.137 | **2.506±0.038** | 1.277±0.008 | 1.039±0.002 |
+| 32 × U[0.1,10]² (the training support) | 23.94±1.75 | **6.292±0.363** | 2.207±0.096 | 1.203±0.020 |
+| `test_ic_oos` (what is reported) | 391±37 | **37.55±2.76** | 8.431±0.519 | 2.731±0.137 |
+| the MIC mixed training sampler | 717±152 | **42.17±5.24** | 8.475±0.773 | 2.650±0.185 |
+
+**A 40× spread, far outside every error bar.** The committed "+52% at dt=0.1"
+is one orbit, not a property of the estimator. A second, opposing ~2× factor is
+the *estimand*: a global scalar multiplier on `g_true` gives 6.29 on the same
+data where fitting the actual `DiffusionHead` gives 3.01.
+
+**At the settings `evaluate_sde` actually uses** (64 states drawn from the
+32-path MC-mean over the 6 `test_ic_oos`, obs dt = 0.1) the oracle multiplier
+is **m ≈ 2.8, range 2.5–3.3** — not ~1.4. So:
+
+- On the readout the red team stated its claim in, `mean(g_pred)/mean(g_true)`:
+  oracle 2.92 ± 0.22 vs MPINODE 2.83, **ratio 1.03**. Its inference stands.
+- On the metric actually stored in `metrics.json`: MPINODE's `sigma_rel` is
+  5.170/3.570/3.141 against an oracle 1.40–1.60 — **2–3× worse**. MPINODE
+  matches the oracle in the *level* of `g` but not its *shape*; the excess
+  comes from states where the mean path reaches `|z| ~ 2e-6`, so `g_true → 0`
+  and any floored `g_pred` gives unbounded relative error.
+
+**The deeper point, which weakens the framing whichever agent you back:** "the
+estimator's optimum" is not a scalar. It is a function of (estimator) ×
+(IC distribution) × (function class of `g_θ`) × (readout state set), and across
+those choices it takes the values 41.5 / 4.83 / 3.9 / 2.5–3.3. Quoting any one
+of them as *the* bias factor is the same under-specification the red team
+correctly accused the repo of. **Every σ number must ship with its state
+distribution.** This is registered as Amendment 4.
+
+Two corrections this forces on `RESULTS_2026-07-25.md:175-183`: "removing the
+1.52 factor leaves ~1.9×" is wrong — the factor is ~2.8 and removing it leaves
+~1.0; and "at dt=0.025 the bias falls to ~1.01" is wrong — the floor on the
+benchmark distribution is **~1.26**, so the planned `solver_dt` axis must be
+judged against 1.26, not 1.0.
+
+Still untested: whether a *drift-trained* MPINODE lands at 2.8 for the claimed
+reason. The leakage identity says `δf ≠ 0` should push it **above** 2.8, and
+2.83 leaves no room — so the mechanism is not yet confirmed.
 
 ### 4.2 No confirmatory comparison exists
 

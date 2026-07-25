@@ -240,3 +240,37 @@ claimed between-method spread.
 measures extrapolation beyond the training window. Any M2 value reported with
 `t_eval == t_train` is void. This applies to the deterministic pipeline's
 long-horizon axis as well, which shares the defect.
+
+### Amendment 4 — 2026-07-25 · every σ number ships with its state distribution
+
+**Justification.** M7 was registered without specifying the states at which
+`g_θ` and `g_true` are compared. Verification shows that is not a detail: the
+oracle EM σ multiplier at obs dt = 0.1 ranges from **1.057 ± 0.004** near the
+LV interior equilibrium to **42.17 ± 5.24** on the MIC mixed training sampler —
+a 40× spread on one protocol, varying only the IC set. A further ~2× depends on
+the estimand (a global scalar multiplier on `g_true` gives 6.29 where fitting
+the actual `DiffusionHead` gives 3.01 on the same data).
+
+This also resolves a 4× disagreement between four independent measurements of
+"the" EM σ bias: all four were correct for their own protocol. The σ-vs-σ²
+hypothesis, L1 on the diffusion head, the fine-grid solver and float32-vs-64
+were each ruled out by measurement as explanations.
+
+**Registered change.** Any reported σ quantity — M7, the legacy `sigma_rel`, or
+a bias factor — must be accompanied by (i) the IC set, (ii) the horizon, (iii)
+the readout state set, and (iv) the function class of `g_θ`. A σ number without
+these is not interpretable and will not be reported.
+
+**Registered reference values**, at the settings `evaluate_sde` actually uses
+(64 states from the 32-path MC-mean over the 6 `test_ic_oos`, T = 30, σ = 0.05
+multiplicative), for a zero-drift-error `DiffusionHead` trained by `em_nll`:
+
+| obs dt | oracle multiplier `mean(g)/mean(g_true)` |
+|---|---|
+| 0.1 | **2.92 ± 0.22** (sd 0.46 from the 64-point draw itself) |
+| 0.05 | ~1.49 |
+| 0.025 | **~1.26** — the floor is *not* 1.0 on this distribution |
+
+The dt-sweep is scored against these, not against 1.0. A method is credited
+with recovering σ when it reaches the oracle **for its own settings**, and the
+oracle is reported beside it.
