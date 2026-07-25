@@ -170,4 +170,73 @@ and a config.
 
 ## Amendments
 
-*(none yet — append below with date and justification)*
+### Amendment 1 — 2026-07-25 · the M4 target law is solver-dependent
+
+**Justification.** §1.6 registered `dE[H]/dt = ½(γσ₁² + ασ₂²)` as a hypothesis
+to be verified before use. It has now been verified — and the verification
+found the registered form is only half the story.
+
+Symbolically (SymPy, exact in α, β, γ, δ, σ₁, σ₂): `∇H·f = 0` exactly,
+`∇²H = diag(γ/x², α/y²)` exactly, and `½tr(ggᵀ∇²H) = ½(γσ₁² + ασ₂²)` exactly.
+**The Itô law is proven.**
+
+But `cfg.sde_solver` defaults to `heun`, which integrates in the **Stratonovich**
+sense. The Stratonovich→Itô correction `c = (½σ₁²x, ½σ₂²y)` contributes
+`∇H·c`, whose `−γ` and `−α` terms cancel the Itô constant identically, leaving
+
+```
+Stratonovich:  dE[H]/dt = ½(σ₁²·δ·E[x] + σ₂²·β·E[y])      — state-dependent
+Itô:           dE[H]/dt = ½(γσ₁² + ασ₂²)                   — constant
+```
+
+Measured through the repo's own `integrate_sde` (σ = (0.15, 0.30), IC (1,1),
+T = 1, 8000 antithetic paths, float64, MC SE 0.0043):
+
+| solver | measured ΔH(1) | vs Itô law 0.10125 | vs Strat law 0.04062 |
+|---|---|---|---|
+| `euler` (Itô) | 0.10179–0.10249 | **+0.12 to +0.29 SE** ✓ | +14 SE ✗ |
+| `heun` (Strat, **default**) | 0.04155–0.04181 | −13.7 SE ✗ | **+0.27 SE** ✓ |
+
+**Registered change.** M4 is scored against the law matching the solver that
+produced the run, and the run's `sde_solver` is recorded beside the M4 value.
+Scoring a Heun run against the Itô law is a 2.4× error at sub-period horizons.
+
+**Scope limit, recorded so it is not overstated.** Over a complete LV orbit
+`⟨x⟩ = γ/δ` and `⟨y⟩ = α/β` exactly, so the Stratonovich rate *time-averages*
+to the Itô constant: the measured ratio is 0.865 at T=2, 0.899 at T=5, 0.9973
+at T≥10, and 0.943 at the shipped `ham_drift` settings (IC (0.1,0.1),
+t_eval=30). **The already-published `ham_drift` numbers are therefore off by
+≤6%, not by 2.4×.** The large discrepancy is a sub-period transient. This
+amendment corrects the metric definition; it does not overturn prior runs.
+
+### Amendment 2 — 2026-07-25 · M5 requires a rank-1 Brownian driver
+
+**Justification.** M5 (pathwise `H` conservation on the conservative-noise rig)
+was registered without specifying the noise structure. Verification found this
+is not a free choice: `integrate_sde` multiplies `g` elementwise by
+**independent** per-component increments, and for d = 2 the tangent space of an
+`H` level set is 1-dimensional, so a diagonal-independent diffusion can never
+be tangent — a column `(g₁, 0)` is tangent only if `g₁ ∂ₓH = 0`.
+
+M5 therefore requires a **common (rank-1) Brownian driver**, supplied via
+`integrate_sde`'s existing `noise=` argument (`testbeds.common_brownian`), and
+the solver must be `heun`: with a shared driver, max|H − H₀| is 1.6e-3 under
+Heun versus 1.84 under Euler (≈1150× worse), and Euler's failure is
+quantitatively the Itô term (measured E[H] growth 1.1303 ± 0.0080 against a
+predicted 1.1260, i.e. 0.5 SE). Independent per-component noise gives
+0.57–2.35 and is not a conservation rig at all.
+
+### Amendment 3 — 2026-07-25 · the long-horizon axis (M2) was never a long horizon
+
+**Justification.** `Config.t_train = t_eval = 30.0`, and
+`run_full_experiment_grid.py:257` forces `"t_eval": spec.t_train`. `oos_mse`
+and `long_mse` therefore integrate the **identical** time grid. Verified on
+committed artefacts: **47 of 74** metric blocks in `runs/` have
+`oos_mse == long_mse` bit-identically; the 27 that differ are stochastic blocks
+differing only by Monte-Carlo seed, and that MC noise is 19–39% of the entire
+claimed between-method spread.
+
+**Registered change.** M2 is evaluated at `t_eval = 2 × t_train` so that it
+measures extrapolation beyond the training window. Any M2 value reported with
+`t_eval == t_train` is void. This applies to the deterministic pipeline's
+long-horizon axis as well, which shares the defect.
