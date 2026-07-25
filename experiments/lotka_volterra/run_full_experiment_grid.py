@@ -150,6 +150,13 @@ _BUDGETS = {
     # is sharded across cores. The cosine schedule's decay_steps follows
     # n_epochs, so shortened runs still anneal fully.
     "poster": Budget("poster", 250, 400, (42, 43, 44), 64),
+    # poster1k — headline-axis rerun at 4x the poster budget. At 250 epochs the
+    # sigma split reproduces in *order* (physics below drift-only) but not with
+    # separation: MPINODE 0.884 +- 0.131 overlaps NN 0.976 +- 0.014 within 1
+    # sigma, and the deterministic panel has not converged (the Structured
+    # oracle comes last). Every reference number in this repo is at 3000
+    # epochs; 1000 is the most that fits a ~4 h window on a 13.6-core box.
+    "poster1k": Budget("poster1k", 1000, 1000, (42, 43, 44), 64),
 }
 
 
@@ -710,6 +717,13 @@ def _build_parser() -> argparse.ArgumentParser:
                    default=True,
                    help="skip runs whose metrics.json already exists "
                         "(resumable; default: on)")
+    p.add_argument("--framework", type=str, nargs="+", default=None,
+                   choices=["sde", "torch"],
+                   help="restrict to these frameworks. --methods cannot do "
+                        "this: SDE and torch runs share method names, so "
+                        "'--methods MPINODE' selects both. Use this to run "
+                        "the SDE cells (which carry the sigma claim) before "
+                        "the deterministic baselines.")
     p.add_argument("--shard", type=int, default=None, metavar="I",
                    help="run only grid[I::--num-shards] (0-based). Lets N "
                         "processes cover the grid concurrently: per-run "
@@ -761,6 +775,8 @@ def main() -> None:
         grid = [s for s in grid if s.axis in args.axes]
     if args.methods is not None:
         grid = [s for s in grid if s.method in args.methods]
+    if args.framework is not None:
+        grid = [s for s in grid if s.framework in args.framework]
     if args.shard is not None:
         if not 0 <= args.shard < args.num_shards:
             raise SystemExit(f"--shard must be in [0, {args.num_shards})")
