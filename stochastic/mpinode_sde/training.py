@@ -31,7 +31,7 @@ import numpy as np
 import torch
 
 from mpinode_core.config import Config
-from mpinode_sde.device import enable_tf32, maybe_compile, resolve_device
+from mpinode_sde.device import enable_tf32, resolve_device
 from mpinode_sde.fields import SDEField, make_sde_field
 from mpinode_sde.integrate import integrate_ode, integrate_sde
 from mpinode_sde.systems import make_true_sde
@@ -113,14 +113,13 @@ def train_sde(
     ).to(device)
 
     # CUDA fast path (all no-ops off CUDA -> cpu/mps numerics unchanged):
-    # TF32 matmuls (opt-in) and torch.compile of the drift/diffusion, which cuts
-    # the launch-bound per-step overhead of the fixed-step integrator. compile
-    # shares params, so the state_dict / checkpoint bridge is unaffected.
+    # TF32 matmuls (opt-in) and torch.compile. The compile point is the SDE
+    # *step* (integrate.py), not the drift/diffusion modules: the step is where
+    # the launch-bound 3000-iteration loop lives, and compiling it once covers
+    # the update arithmetic too. Compiling the modules as well would nest
+    # torch.compile inside torch.compile for no gain -- the other callers
+    # (em_nll, physics residual) are single large batched calls, FLOP-bound.
     enable_tf32(device, cfg.tf32)
-    field.drift = maybe_compile(field.drift, enabled=cfg.sde_compile,
-                                device=device, state_dim=state_dim)
-    field.diffusion = maybe_compile(field.diffusion, enabled=cfg.sde_compile,
-                                    device=device, state_dim=state_dim)
 
     ts = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt,
                       dtype=torch.float32, device=device)
@@ -131,6 +130,13 @@ def train_sde(
 
     K = max(1, cfg.mic_num_segments)
     seg_len = max(1, T // K)
+    # Segment time grids built ONCE. integrate_sde memoises its grid analysis
+    # (the only device->host read in the rollout) on the tensor object, so
+    # reusing the same slice objects every epoch turns K reads/epoch into K
+    # reads/run.
+    seg_bounds = [(k * seg_len, min((k + 1) * seg_len + 1, T))
+                  for k in range(K)]
+    seg_ts_all = [ts[a:b] for a, b in seg_bounds]
 
     # When true noise is requested, targets come from a genuine SDE with a
     # known diffusion (fresh noise per epoch) instead of the deterministic ODE.
@@ -148,6 +154,7 @@ def train_sde(
         if true_noise:
             val_true = integrate_sde(
                 true_field, val_z0, ts, dt=cfg.sde_dt, solver=cfg.sde_solver,
+                compile_step=cfg.sde_compile,
                 generator=torch.Generator().manual_seed(cfg.seed + 555))
         else:
             val_true = integrate_ode(system, val_z0, ts,
@@ -188,17 +195,16 @@ def train_sde(
             prev_end = None  # endpoint of the previous valid segment
             n_segs = 0
             for k in range(K):
-                t_s = k * seg_len
-                t_e = min((k + 1) * seg_len + 1, T)
+                t_s, t_e = seg_bounds[k]
                 if t_e - t_s < 2:
                     prev_end = None
                     continue
-                seg_ts = ts[t_s:t_e]
+                seg_ts = seg_ts_all[k]
                 seg_gt = gt[t_s:t_e]
                 seg_ic = next_ic if k == 0 else next_ic.detach()
                 seg_pred = integrate_sde(
                     field, seg_ic, seg_ts, dt=cfg.sde_dt,
-                    solver=cfg.sde_solver,
+                    solver=cfg.sde_solver, compile_step=cfg.sde_compile,
                     generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep, k))
                 if use_nll:
                     data_acc = data_acc + em_nll_loss(
@@ -231,11 +237,13 @@ def train_sde(
             d_loss = em_nll_loss(field, gt, ts, var_eps=cfg.sde_var_eps)
             pred = (integrate_sde(field, z0, ts, dt=cfg.sde_dt,
                                   solver=cfg.sde_solver,
+                                  compile_step=cfg.sde_compile,
                                   generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep))
                     if use_pinn else None)
         else:
             pred = integrate_sde(field, z0, ts, dt=cfg.sde_dt,
                                  solver=cfg.sde_solver,
+                                 compile_step=cfg.sde_compile,
                                  generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep))
             d_loss = data_mse(pred, gt)
         if use_pinn:
@@ -274,7 +282,8 @@ def train_sde(
         # against the ODE is the right criterion.
         val_gen = torch.Generator().manual_seed(cfg.seed + 777)
         pred = integrate_sde(field, val_z0, ts, dt=cfg.sde_dt,
-                             solver=cfg.sde_solver, generator=val_gen)
+                             solver=cfg.sde_solver,
+                             compile_step=cfg.sde_compile, generator=val_gen)
         return float(((pred - val_true) ** 2).mean().detach().cpu())
 
     if log_dir is not None:
@@ -299,8 +308,26 @@ def train_sde(
     #                                          is chosen among validated epochs
     # Strip torch.compile's `_orig_mod.` so best.pth keys stay bridge-compatible.
     _clean = lambda k: k.replace("_orig_mod.", "")            # noqa: E731
-    best_state = {_clean(k): v.detach().cpu().clone()
-                  for k, v in field.state_dict().items()}
+
+    def _cpu_state() -> dict:
+        """``state_dict`` on CPU, fetched in ONE device->host transfer.
+
+        Per-tensor ``.cpu()`` is 13 separate synchronisations here, and this
+        runs on every epoch that improves validation -- i.e. most early epochs.
+        Flatten, copy once, unflatten: identical bytes, one sync.
+        """
+        items = [(_clean(k), v.detach()) for k, v in field.state_dict().items()]
+        if not items or any(v.dtype != items[0][1].dtype for _, v in items):
+            return {k: v.cpu().clone() for k, v in items}     # mixed dtypes
+        flat = torch.cat([v.reshape(-1) for _, v in items]).cpu()
+        out, off = {}, 0
+        for k, v in items:
+            n = v.numel()
+            out[k] = flat[off:off + n].view(v.shape).clone()
+            off += n
+        return out
+
+    best_state = _cpu_state()
 
     if verbose:
         n_params = sum(p.numel() for p in field.parameters()
@@ -321,6 +348,7 @@ def train_sde(
             if true_noise:
                 gt = integrate_sde(true_field, z0, ts, dt=cfg.sde_dt,
                                    solver=cfg.sde_solver,
+                                   compile_step=cfg.sde_compile,
                                    generator=_mk_gen(cfg.seed, _ROLE_DATA, ep))
             else:
                 gt = integrate_ode(system, z0, ts,
@@ -332,7 +360,15 @@ def train_sde(
         opt.zero_grad()
         total.backward()
 
-        finite = bool(torch.isfinite(total).detach().cpu())
+        # THE per-epoch device->host sync. The four logged scalars and the
+        # non-finite rollback guard come out of the SAME transfer: the guard
+        # has to be host-side (Adam's moments would be poisoned by a NaN step
+        # even at lr=0, so the skip cannot be expressed device-side), but it
+        # costs nothing extra once the scalars are already being fetched.
+        # math.isfinite of the exact float32 value == torch.isfinite on device.
+        total_f, d_f, p_f, c_f = torch.stack(
+            [total.detach(), d.detach(), p.detach(), c.detach()]).cpu().tolist()
+        finite = math.isfinite(total_f)
 
         # Per-parameter grad/weight stats (grads still populated). Computed on
         # CPU so results are identical across cpu/cuda/mps. Only recorded on
@@ -368,10 +404,6 @@ def train_sde(
             # must not corrupt the model).
             continue
 
-        # One D2H sync for all four scalars instead of four.
-        total_f, d_f, p_f, c_f = torch.stack(
-            [total.detach(), d.detach(), p.detach(), c.detach()]).cpu().tolist()
-
         # Validate every `val_every` epochs (and always on the last); carry the
         # last value forward so history stays aligned. val_every==1 => unchanged.
         if ep % val_every == 0 or ep == n_ep:
@@ -379,8 +411,7 @@ def train_sde(
             last_vmse = vmse
             if vmse < best_val:
                 best_val = vmse
-                best_state = {_clean(k): v.detach().cpu().clone()
-                              for k, v in field.state_dict().items()}
+                best_state = _cpu_state()
                 if log_dir is not None:
                     torch.save(best_state, os.path.join(log_dir, "best.pth"))
         else:
@@ -408,9 +439,7 @@ def train_sde(
                 hist["param_names"] = names
 
         if ckpt_dir is not None and (ep % ckpt_every == 0 or ep == n_ep):
-            cpu_state = {_clean(k): v.detach().cpu()
-                         for k, v in field.state_dict().items()}
-            torch.save(cpu_state,
+            torch.save(_cpu_state(),
                        os.path.join(ckpt_dir, f"epoch_{ep:05d}.pth"))
 
         if verbose and (ep == 1 or ep % max(1, n_ep // 10) == 0 or ep == n_ep):
