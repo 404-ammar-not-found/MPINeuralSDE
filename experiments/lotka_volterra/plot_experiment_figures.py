@@ -274,14 +274,26 @@ def _run_from_dir(root: Path, run_dir: Path) -> Run:
 def load_suite(root: Path) -> Suite:
     suite = Suite(root=root)
     manifest = _load_json(root / "manifest.json")
+    seen: set[Path] = set()
     if manifest:
         suite.budget = str(manifest.get("budget", "unknown"))
         for entry in manifest.get("experiments", []):
-            suite.runs.append(_run_from_entry(root, entry))
+            run = _run_from_entry(root, entry)
+            suite.runs.append(run)
+            if run.dir is not None:
+                seen.add(run.dir.resolve())
     else:
         print(f"[warn] no manifest.json in {root}; scanning directories")
-        for mpath in sorted(root.glob("*/*/metrics.json")):
+    # Union the manifest with a directory scan. Runs launched with
+    # --shard/--num-shards race on the root manifest: each process rewrites it
+    # from its OWN slice of the grid, so the surviving file can list a handful
+    # of runs while dozens sit completed on disk. Trusting the manifest alone
+    # silently renders figures from a fraction of the suite, which looks like a
+    # result rather than a bug. On-disk metrics.json is the ground truth.
+    for mpath in sorted(root.glob("*/*/metrics.json")):
+        if mpath.parent.resolve() not in seen:
             suite.runs.append(_run_from_dir(root, mpath.parent))
+            seen.add(mpath.parent.resolve())
     aggregate = _load_json(root / "aggregate.json") or {}
     for run in suite.runs:
         metrics = None
