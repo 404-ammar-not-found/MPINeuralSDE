@@ -64,14 +64,31 @@ separate, fast, CPU-only step you can re-run freely.
 # Preview the grid + wall-time estimate, write nothing:
 python experiments/lotka_volterra/run_full_experiment_grid.py --budget full --dry-run
 
-# Train the full paper suite (78 runs, 3 seeds, all four axes), auto device:
+# Train the full paper suite (96 runs, 3 seeds, all four axes), auto device:
 python experiments/lotka_volterra/run_full_experiment_grid.py --budget full --logs-dir runs/sde_suite_full
 #   resumable (--skip-existing default on); add --full-logging --ckpt-every 25 for the exhaustive artefact tree
 
 # Render the poster figure set (PDF + 300 dpi PNG, 2-col & 1-col):
 python experiments/lotka_volterra/plot_experiment_figures.py runs/sde_suite_full
 #   → plots/sde/full/fig_sde_*.{pdf,png} + captions.md   (use the vector PDFs for print)
+
+# The numbers beside the panels (mean ± std over seeds), same loader as the figures:
+python experiments/lotka_volterra/poster_tables.py runs/sde_suite_full --out tables.md
 ```
+
+**`--budget poster`** is the fixed-budget variant: the same 96-run extent and 3
+seeds at 250 SDE / 400 torch epochs, sized so the slowest run finishes in a
+bounded window. Use it when wall-clock is the constraint and report the epoch
+budget alongside the numbers — these are result-at-budget, not converged.
+
+**Parallelism.** The driver is a sequential loop; `--shard I --num-shards N`
+runs `grid[I::N]` so N processes cover the grid at once and wall-clock becomes
+the *slowest run* rather than the sum. Shards race only on the root
+`manifest.json`/`aggregate.json`, so finish with one unsharded
+`--skip-existing` pass to rebuild them (every run skips; takes seconds).
+Size N to the machine's **real** core budget — inside a container check
+`/sys/fs/cgroup/cpu.max`, because `nproc` reports host cores and will happily
+lead you to oversubscribe by 9x, at which point nothing completes.
 
 **Cheaper alternative** (laptop, ~45 min, 15 runs, 1 seed) if you don't need the
 full grid — swap the suite command for:
@@ -85,6 +102,38 @@ Render just the two money figures from a finished suite:
 
 ```bash
 python experiments/lotka_volterra/plot_experiment_figures.py runs/sde_suite_full --figs sigma solver --formats pdf
+```
+
+### Pick the observation dt deliberately — it changes what panel 4 *means*
+
+The verified EM σ bias is `+250/+52/+8/+1 %` at obs Δt `0.2/0.1/0.05/0.025`.
+The leakage identity is
+
+```
+E[ĝ² | z] = g_true(z)² + (δf)²·Δt + C(z)·Δt + o(Δt)
+```
+
+so shrinking obs Δt collapses the **floor every method shares** while leaving
+the `δf²` drift-error term — the thing that actually separates PINN/MPINODE
+from NN/MIC. Δt=0.025 therefore *de-confounds* the σ split rather than just
+shrinking it. Render both and show them together:
+
+```bash
+python experiments/lotka_volterra/plot_experiment_figures.py runs/sde_suite_full                 # Δt=0.1, artefact story
+python experiments/lotka_volterra/plot_experiment_figures.py runs/sde_suite_full --head-dt 0.025 # de-confounded story
+```
+
+`--head-dt` sets the obs dt for the per-method σ_rel bars in
+`fig_sde_sigma_recovery`. The full-budget dt sweep covers **all four** SDE
+methods, so panel (b) is a per-method σ-vs-Δt curve. The solver step follows
+the contract `sde_dt = min(0.01, obs_dt/5)` automatically — Δt=0.025 runs at
+`sde_dt=0.005`, which is 2× the solver steps and 4× the observation points, so
+budget ~2× the per-epoch cost of a Δt=0.1 run.
+
+For a standalone table at the accurate dt:
+
+```bash
+python stochastic/scripts/run_benchmark.py --dt 0.025 --logs-dir runs/sde_dt025
 ```
 
 ---
