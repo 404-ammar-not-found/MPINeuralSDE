@@ -50,7 +50,7 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpinode_core import Config, LotkaVolterra  # noqa: E402
+from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 from mpinode import three_axis_report, train  # noqa: E402
 
 try:
@@ -116,14 +116,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _pick_device(arg: str) -> torch.device:
-    if arg != "auto":
-        return torch.device(arg)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
 
 
 def _base_cfg(args, seed: int, epochs: int | None) -> Config:
@@ -255,7 +247,7 @@ def main() -> None:
     epochs_default, seeds_default = _MODE_DEFAULTS[args.mode]
     epochs = args.epochs if args.epochs is not None else epochs_default
     seeds = tuple(args.seeds) if args.seeds is not None else seeds_default
-    device = _pick_device(args.device)
+    device = resolve_device(args.device)
 
     methods = list(_NEURAL) + ([] if args.no_structured else ["Structured"])
     if args.methods is not None:

@@ -12,6 +12,7 @@ import torch.nn.functional as F
 from torchdiffeq import odeint
 
 from mpinode_core.config import Config
+from mpinode_core.device import enable_tf32, resolve_device
 from mpinode.losses import (
     data_loss,
     mic_continuity_loss,
@@ -150,7 +151,7 @@ def train(
     cfg: Config | None = None,
     *,
     log_dir: str | None = None,
-    device: torch.device | str = "cpu",
+    device: torch.device | str = "auto",
     verbose: bool = True,
     ckpt_every: int = 0,
     log_param_stats: bool = False,
@@ -159,7 +160,7 @@ def train(
         raise ValueError(f"unknown method {method!r}; choose from {METHODS}")
     if cfg is None:
         cfg = Config()
-    device = torch.device(device) if isinstance(device, str) else device
+    device = resolve_device(device)   # "auto" -> cuda | mps | cpu
 
     return train_method(method, system, cfg, log_dir, device, verbose,
                         ckpt_every=ckpt_every, log_param_stats=log_param_stats)
@@ -194,6 +195,8 @@ def train_method(
 
     model = _make_model(method, system, cfg).to(device)
     system = system.to(device)
+    # H100 fast path: TF32 matmuls (no-op off CUDA -> cpu/mps stay bit-identical).
+    enable_tf32(device, cfg.tf32)
 
     if log_dir is not None:
         os.makedirs(log_dir, exist_ok=True)
@@ -205,7 +208,9 @@ def train_method(
                 print(f"[{method}] warm-start from {ws_path}")
 
     lr = cfg.lr_structured if is_struct else cfg.lr_neural
-    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    # fused Adam is a CUDA throughput win; a plain kernel-per-op step off CUDA.
+    opt = torch.optim.Adam(model.parameters(), lr=lr,
+                           fused=(device.type == "cuda"))
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(
         opt, T_max=n_ep, eta_min=lr * 0.1)
 

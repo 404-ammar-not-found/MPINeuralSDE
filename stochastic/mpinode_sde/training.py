@@ -116,7 +116,7 @@ def train_sde(
     # TF32 matmuls (opt-in) and torch.compile of the drift/diffusion, which cuts
     # the launch-bound per-step overhead of the fixed-step integrator. compile
     # shares params, so the state_dict / checkpoint bridge is unaffected.
-    enable_tf32(device, cfg.sde_tf32)
+    enable_tf32(device, cfg.tf32)
     field.drift = maybe_compile(field.drift, enabled=cfg.sde_compile, device=device)
     field.diffusion = maybe_compile(field.diffusion, enabled=cfg.sde_compile,
                                     device=device)

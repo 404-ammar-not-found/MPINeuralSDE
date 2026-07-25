@@ -1,43 +1,19 @@
-"""Device selection + optional CUDA perf toggles, shared by training/eval/scripts.
+"""Stochastic-pipeline device helpers.
 
-``resolve_device("auto")`` is the stack default: **CUDA if present, else MPS,
-else CPU**. The ``MPINODE_DEVICE`` env var overrides ``"auto"`` (the test suite
-pins it to ``cpu`` so the deterministic float64/parity checks never land on an
-accelerator). Explicit ``"cuda"``/``"mps"``/``"cpu"`` pass straight through.
+``resolve_device`` and ``enable_tf32`` now live in ``mpinode_core.device`` (shared
+by both pipelines) and are re-exported here so the ``mpinode_sde`` API is
+unchanged. ``maybe_compile`` stays local: only the stochastic *fixed-step* solver
+can be safely CUDA-graphed by ``torch.compile(mode="reduce-overhead")``.
 """
 from __future__ import annotations
 
-import os
 import warnings
 
 import torch
 
+from mpinode_core.device import enable_tf32, resolve_device
 
-def _mps_available() -> bool:
-    return (getattr(torch.backends, "mps", None) is not None
-            and torch.backends.mps.is_available())
-
-
-def resolve_device(choice: torch.device | str = "auto") -> torch.device:
-    if isinstance(choice, torch.device):
-        return choice
-    if choice == "auto":
-        env = os.environ.get("MPINODE_DEVICE", "").strip()
-        if env:
-            return torch.device(env)
-        if torch.cuda.is_available():
-            return torch.device("cuda")
-        if _mps_available():
-            return torch.device("mps")
-        return torch.device("cpu")
-    return torch.device(choice)
-
-
-def enable_tf32(device: torch.device, enabled: bool) -> None:
-    """Allow TF32 matmuls on Ampere+ (CUDA only; lowers fp32 parity, opt-in)."""
-    if enabled and device.type == "cuda":
-        torch.backends.cuda.matmul.allow_tf32 = True
-        torch.backends.cudnn.allow_tf32 = True
+__all__ = ["resolve_device", "enable_tf32", "maybe_compile"]
 
 
 def maybe_compile(module, *, enabled: bool, device: torch.device):

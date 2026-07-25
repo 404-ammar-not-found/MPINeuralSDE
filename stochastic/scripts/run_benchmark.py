@@ -25,9 +25,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-import torch  # noqa: E402
-
-from mpinode_core import Config  # noqa: E402
+from mpinode_core import Config, resolve_device  # noqa: E402
 from mpinode_sde import (  # noqa: E402
     METHODS_SDE,
     LotkaVolterraJax,
@@ -35,15 +33,6 @@ from mpinode_sde import (  # noqa: E402
     train_sde,
 )
 
-
-def _pick_device(arg: str) -> torch.device:
-    if arg != "auto":
-        return torch.device(arg)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
 
 _KEYS = ("in_mse", "oos_mse", "long_mse", "ham_drift",
          "sigma_rel", "sigma_mae", "path_std")
@@ -88,7 +77,7 @@ def main() -> None:
     if args.n_paths is not None:
         overrides["sde_n_paths"] = args.n_paths
     cfg = replace(cfg, **overrides)
-    device = _pick_device(args.device)
+    device = resolve_device(args.device)
 
     print(f"[sde-benchmark] noise={cfg.sde_true_noise} "
           f"sigma={cfg.sde_true_sigma} loss={cfg.sde_loss} "

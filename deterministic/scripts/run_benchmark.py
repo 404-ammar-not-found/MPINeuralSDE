@@ -14,7 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np
 import torch
 
-from mpinode_core import Config, LotkaVolterra, NeuralODEField
+from mpinode_core import Config, LotkaVolterra, NeuralODEField, resolve_device
 from mpinode import (
     METHODS,
     StructuredField,
@@ -42,16 +42,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _pick_device(arg: str) -> torch.device:
-    if arg != "auto":
-        return torch.device(arg)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
-
-
 def _load_checkpoint(method: str, log_dir: Path, cfg: Config,
                      system: LotkaVolterra, device: torch.device):
     ckpt = log_dir / "best.pth"
@@ -72,7 +62,7 @@ def main() -> None:
     args = _build_parser().parse_args()
     root = Path(args.logs_dir)
     root.mkdir(parents=True, exist_ok=True)
-    device = _pick_device(args.device)
+    device = resolve_device(args.device)
     print(f"[benchmark] device = {device}")
 
     cfg = Config()

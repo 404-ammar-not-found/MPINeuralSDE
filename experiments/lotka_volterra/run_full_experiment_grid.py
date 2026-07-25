@@ -49,7 +49,7 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpinode_core import Config, LotkaVolterra  # noqa: E402
+from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 from mpinode import evaluate, train  # noqa: E402
 from mpinode.evaluation import _integrate as _torch_integrate  # noqa: E402
 
@@ -369,16 +369,6 @@ def _write_env(root: Path, device: torch.device) -> None:
         "cpu_count": os.cpu_count(),
     }
     _write_json(root / "env.json", env)
-
-
-def _pick_device(arg: str) -> torch.device:
-    if arg != "auto":
-        return torch.device(arg)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
 
 
 def _write_history_csv(run_dir: Path, hist: dict) -> None:
@@ -760,7 +750,7 @@ def main() -> None:
     root = Path(args.logs_dir or f"runs/sde_suite_{budget.name}")
     root.mkdir(parents=True, exist_ok=True)
     log = SuiteLog(root / "suite.log")
-    device = _pick_device(args.device)
+    device = resolve_device(args.device)
     _write_env(root, device)
     log(f"suite start: budget={budget.name} runs={len(grid)} "
         f"torch device={device}")
