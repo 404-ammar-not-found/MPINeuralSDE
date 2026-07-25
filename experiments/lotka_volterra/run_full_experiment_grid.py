@@ -149,7 +149,7 @@ _BUDGETS = {
     # CPU core) finishes inside a ~2 h wall-clock window when the whole grid
     # is sharded across cores. The cosine schedule's decay_steps follows
     # n_epochs, so shortened runs still anneal fully.
-    "poster": Budget("poster", 300, 500, (42, 43, 44), 64),
+    "poster": Budget("poster", 250, 400, (42, 43, 44), 64),
 }
 
 
