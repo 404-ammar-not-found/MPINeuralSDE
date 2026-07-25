@@ -180,13 +180,39 @@ script's `reframed` mode already uses, and the cosine schedule's `decay_steps`
 follows `n_epochs`, so shortened runs still anneal fully. **Report the epoch
 budget on the poster** — do not present these as converged numbers.
 
-## Known issue
+## Known issue: additive cells report null — the *reference* diverges, not the model
 
-The noise-axis **additive** cells return `oos_mse: null` / `sigma_rel: null`
-(non-finite, JSON-nulled) with EM-NLL data loss ~2.1e6. Additive noise is the
-documented-fragile config (5.25% of paths blow up by t=30, which is why those
-runs use `t_train=5`). The multiplicative headline is unaffected. If the noise
-panel needs those cells, investigate before trusting them.
+The noise-axis **additive** cells return `in_mse` / `oos_mse` / `long_mse` /
+`sigma_rel` as `null` (non-finite, JSON-nulled). Diagnosed — it is **not** a
+training failure and **not** a regression:
+
+```
+drift_only: in_mse=6.59  oos_mse=57.18  long_mse=57.18  ham_drift=4.49   <- finite
+best_val:   18.30   (val_mse 18.30 -> 18.67, LR annealed normally)       <- converged
+path_std:   0.0014
+```
+
+Training converged and the *model* is fine. What is non-finite is the **true
+additive SDE reference ensemble**: the OOS ICs include `(15, 20)` and
+`(10, 10)`, and on those orbits constant additive noise drives prey through
+zero and the true process explodes. Every mean-path metric is scored against
+that reference, so they all inherit the NaN; `sigma_rel` does too, because the
+states it samples `g` at are taken along the reference mean path.
+
+This is the documented additive pathology (5.25% of paths blow up by t=30,
+which is why these runs already use `t_train=5`) reaching the OOS corners at a
+shorter horizon. Consequences:
+
+- The **multiplicative headline is unaffected** — it is positivity-safe by
+  construction (`g = sigma*|z|`).
+- The additive runs are **still usable via their `drift_only` block**, which is
+  scored against the tight dopri5 ODE rather than the noisy reference.
+- For the noise panel, either drop additive or report the divergence as the
+  finding — it is precisely why multiplicative is the benchmark default.
+
+Note `n_epochs_run` in `metrics.json` counts *logged history rows*, not epochs —
+it reads `2` on a fully-trained 250-epoch run. Check the LR column in
+`history.csv` to confirm the schedule annealed.
 
 Note `n_epochs_run` in `metrics.json` counts *logged history rows*, not epochs —
 it reads `2` on a fully-trained 250-epoch run. Check the LR column in
