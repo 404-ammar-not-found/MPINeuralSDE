@@ -40,9 +40,9 @@ import math
 from types import SimpleNamespace
 
 import torch
-from mpinode_core.config import Config
 from torch import nn
 
+from mpinode_core.config import Config
 from mpinode_sde.baselines import score_predictor
 from mpinode_sde.device import enable_tf32, maybe_compile, resolve_device
 from mpinode_sde.fields import DiffusionHead, DriftMLP
@@ -513,7 +513,6 @@ def _selfcheck():
     from dataclasses import replace
 
     from mpinode_core import LotkaVolterra
-
     from mpinode_sde.fields import make_sde_field
 
     cfg = Config()

@@ -20,6 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import torch
+
 from mpinode_core.systems import LotkaVolterra
 from mpinode_sde.fields import DiffusionHead
 from mpinode_sde.integrate import integrate_ode

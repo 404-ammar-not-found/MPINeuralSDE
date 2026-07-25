@@ -42,8 +42,8 @@ from __future__ import annotations
 import math
 
 import torch
-from mpinode_core.config import Config
 
+from mpinode_core.config import Config
 from mpinode_sde.device import resolve_device
 from mpinode_sde.integrate import integrate_ode, integrate_sde, sde_n_steps
 from mpinode_sde.losses import (
@@ -208,7 +208,6 @@ __all__ = ["gradient_snr"]
 def _demo() -> None:
     """Tiny CPU smoke check: SNR is finite, positive, and antithetic helps."""
     from mpinode_core.systems import LotkaVolterra
-
     from mpinode_sde.fields import make_sde_field
 
     cfg = Config()

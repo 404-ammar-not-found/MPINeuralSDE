@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from mpinode import evaluate, train
 from mpinode_core import (
     Config,
     FitzHughNagumo,
-    LotkaVolterra,
     Lorenz63,
+    LotkaVolterra,
 )
-from mpinode import evaluate, train
 
 
 def short_cfg(**overrides) -> Config:

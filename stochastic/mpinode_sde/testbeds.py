@@ -53,6 +53,7 @@ import math
 from collections.abc import Sequence
 
 import torch
+
 from mpinode_core.systems import DynamicalSystem, LotkaVolterra
 
 

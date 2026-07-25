@@ -49,14 +49,9 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 from mpinode import evaluate, train  # noqa: E402
 from mpinode.evaluation import _integrate as _torch_integrate  # noqa: E402
-
-# The SDE pipeline is now pure torch (no jax extra); it is always importable
-# alongside the base package.
-from mpinode_sde.evaluation import _ROLE_STRIDE  # noqa: E402
-from mpinode_sde.evaluation import _sde_ensemble as _lib_sde_ensemble  # noqa: E402
+from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 from mpinode_sde import (  # noqa: E402
     METHODS_SDE,
     DiffusionHead,
@@ -68,6 +63,11 @@ from mpinode_sde import (  # noqa: E402
     make_true_sde,
     train_sde,
 )
+
+# The SDE pipeline is now pure torch (no jax extra); it is always importable
+# alongside the base package.
+from mpinode_sde.evaluation import _ROLE_STRIDE  # noqa: E402
+from mpinode_sde.evaluation import _sde_ensemble as _lib_sde_ensemble  # noqa: E402
 
 CONTRACT_VERSION = 1
 AXES = ("headline", "noise", "loss", "solver_dt")

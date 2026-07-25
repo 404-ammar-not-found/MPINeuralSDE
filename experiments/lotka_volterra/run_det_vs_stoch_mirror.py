@@ -50,8 +50,8 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 from mpinode import three_axis_report, train  # noqa: E402
+from mpinode_core import Config, LotkaVolterra, resolve_device  # noqa: E402
 
 try:
     from mpinode_sde import (  # noqa: E402

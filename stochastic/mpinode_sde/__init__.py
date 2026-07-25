@@ -20,6 +20,7 @@ mirror the torch losses.
 """
 from __future__ import annotations
 
+from mpinode_sde.baselines import BASELINES, DeepEnsemble, score_predictor
 from mpinode_sde.device import enable_tf32, maybe_compile, resolve_device
 from mpinode_sde.evaluation import evaluate_sde
 from mpinode_sde.fields import (
@@ -48,7 +49,6 @@ from mpinode_sde.systems import (
     make_true_sde,
 )
 from mpinode_sde.training import METHODS_SDE, train_sde
-from mpinode_sde.baselines import BASELINES, DeepEnsemble, score_predictor
 
 __all__ = [
     "METHODS_SDE",

@@ -12,6 +12,7 @@ from dataclasses import replace
 
 import pytest
 import torch
+
 from mpinode_core import Config, LotkaVolterra
 from mpinode_sde.baselines_extra import (
     BASELINES_EXTRA,

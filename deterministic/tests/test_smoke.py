@@ -6,14 +6,6 @@ from dataclasses import replace as _replace
 
 import torch
 
-from mpinode_core import (
-    Config,
-    FitzHughNagumo,
-    LotkaVolterra,
-    Lorenz63,
-    NeuralODEField,
-    PositivityWrapper,
-)
 from mpinode import (
     METHODS,
     StructuredField,
@@ -22,6 +14,14 @@ from mpinode import (
     mic_continuity_loss,
     physics_residual_loss,
     train,
+)
+from mpinode_core import (
+    Config,
+    FitzHughNagumo,
+    Lorenz63,
+    LotkaVolterra,
+    NeuralODEField,
+    PositivityWrapper,
 )
 
 

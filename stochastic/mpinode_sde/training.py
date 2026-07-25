@@ -31,10 +31,15 @@ import numpy as np
 import torch
 
 from mpinode_core.config import Config
+from mpinode_sde.anchors import default_observables, martingale_residual
+from mpinode_sde.continuity import (
+    crn_noise,
+    crn_segment_noise,
+    energy_continuity_loss,
+)
 from mpinode_sde.device import enable_tf32, resolve_device
 from mpinode_sde.fields import SDEField, make_sde_field
 from mpinode_sde.integrate import integrate_ode, integrate_sde
-from mpinode_sde.systems import make_true_sde
 from mpinode_sde.losses import (
     continuity_loss,
     data_mse,
@@ -42,6 +47,7 @@ from mpinode_sde.losses import (
     l1_penalty,
     physics_residual,
 )
+from mpinode_sde.systems import make_true_sde
 
 METHODS_SDE = ("NN", "PINN", "MIC", "MPINODE")
 
@@ -50,6 +56,7 @@ _ROLE_IC = 1
 _ROLE_DATA = 2
 _ROLE_NOISE = 3
 _ROLE_PHYS = 4
+_ROLE_CONT = 5
 
 
 def _mk_gen(*ints: int) -> torch.Generator:
@@ -143,6 +150,33 @@ def train_sde(
     true_noise = cfg.sde_true_noise != "none"
     true_field = make_true_sde(system, cfg).to(device) if true_noise else None
 
+    # --- physics anchor selection (see Config.sde_anchor) --------------------
+    if cfg.sde_anchor not in ("drift", "martingale", "both"):
+        raise ValueError(f"unknown sde_anchor {cfg.sde_anchor!r}")
+    use_drift_anchor = use_pinn and cfg.sde_anchor in ("drift", "both")
+    use_martingale = use_pinn and cfg.sde_anchor in ("martingale", "both")
+    if use_martingale and cfg.sde_solver != "heun":
+        raise ValueError(
+            "sde_anchor='martingale' requires sde_solver='heun': Euler-Maruyama's "
+            "first-order deterministic error injects H at ~16x the sigma^2 signal "
+            "at sde_dt=0.01, and the anchor then reports a diffusion ~2x too "
+            "large. This fails loudly rather than returning a confident wrong "
+            "number.")
+    observables = default_observables(system) if use_martingale else None
+
+    # --- MIC continuity formulation (see Config.sde_continuity) --------------
+    if cfg.sde_continuity not in ("pointwise", "crn", "energy"):
+        raise ValueError(f"unknown sde_continuity {cfg.sde_continuity!r}")
+    # CRN needs the data-generating Brownian path, so it exists only for
+    # synthetic targets. With no true noise the targets are a deterministic ODE
+    # and there is no path to share, so it degrades to the pointwise penalty
+    # (which is correct in that case -- there is no variance to collapse).
+    use_crn = use_mic and cfg.sde_continuity == "crn" and true_noise
+    use_energy_cont = use_mic and cfg.sde_continuity == "energy"
+    if cfg.sde_continuity == "crn" and use_mic and not true_noise:
+        print("[SDE] sde_continuity='crn' with sde_true_noise='none': no "
+              "data-generating noise to share, falling back to 'pointwise'.")
+
     # Validation ICs: a fixed set drawn once from a seeded CPU generator.
     _vg = torch.Generator().manual_seed(cfg.seed)
     val_z0 = (cfg.ic_lo + (cfg.ic_hi - cfg.ic_lo)
@@ -185,7 +219,24 @@ def train_sde(
             log_lo, log_hi, generator=gen).exp()
         return torch.cat([normal_part, edge_part], dim=0).to(device)
 
-    def _loss(z0, gt, ep):
+    def _phys(pred_states, true_states, traj, traj_ts, ep, k=0):
+        """Physics anchor: drift residual, martingale residual, or both.
+
+        The drift residual is flat in g_theta by construction; the martingale
+        residual's generator term 0.5*sum_i g_i^2 d_ii phi is what carries it.
+        """
+        acc = torch.zeros((), device=device)
+        if use_drift_anchor:
+            acc = acc + physics_residual(
+                field, system, pred_states, true_states,
+                n_sample=cfg.n_phys_sample,
+                generator=_mk_gen(cfg.seed, _ROLE_PHYS, ep, k))
+        if use_martingale:
+            acc = acc + cfg.sde_martingale_weight * martingale_residual(
+                field, system, traj, traj_ts, observables=observables)
+        return acc
+
+    def _loss(z0, gt, ep, ep_noise=None):
         if use_mic:
             data_acc = torch.zeros((), device=device)
             phys_acc = torch.zeros((), device=device)
@@ -193,6 +244,7 @@ def train_sde(
             seg_starts: list = []
             next_ic = z0
             prev_end = None  # endpoint of the previous valid segment
+            prev_ic = prev_ts = None   # its IC/grid, for the energy ensemble
             n_segs = 0
             for k in range(K):
                 t_s, t_e = seg_bounds[k]
@@ -202,30 +254,53 @@ def train_sde(
                 seg_ts = seg_ts_all[k]
                 seg_gt = gt[t_s:t_e]
                 seg_ic = next_ic if k == 0 else next_ic.detach()
+                # Under CRN the model segment is driven by the SAME increments
+                # that generated the observation, so the pointwise endpoint
+                # penalty becomes a strong (pathwise L2) comparison whose
+                # minimiser is the true diffusion rather than zero.
+                seg_noise = (crn_segment_noise(ep_noise, ts, seg_ts,
+                                               dt=cfg.sde_dt)
+                             if ep_noise is not None else None)
                 seg_pred = integrate_sde(
                     field, seg_ic, seg_ts, dt=cfg.sde_dt,
                     solver=cfg.sde_solver, compile_step=cfg.sde_compile,
-                    generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep, k))
+                    noise=seg_noise,
+                    generator=(None if seg_noise is not None
+                               else _mk_gen(cfg.seed, _ROLE_NOISE, ep, k)))
                 if use_nll:
                     data_acc = data_acc + em_nll_loss(
                         field, seg_gt, seg_ts, var_eps=cfg.sde_var_eps)
                 else:
                     data_acc = data_acc + data_mse(seg_pred, seg_gt)
                 if pw > 0:
-                    phys_acc = phys_acc + physics_residual(
-                        field, system, seg_pred[1:], seg_gt[1:],
-                        n_sample=cfg.n_phys_sample,
-                        generator=_mk_gen(cfg.seed, _ROLE_PHYS, ep, k))
+                    phys_acc = phys_acc + _phys(seg_pred[1:], seg_gt[1:],
+                                                seg_gt, seg_ts, ep, k)
                 if prev_end is not None:
-                    seg_ends.append(prev_end)
+                    if use_energy_cont:
+                        # Endpoint ENSEMBLE: P independent rollouts of the same
+                        # segment, folded into the batch dim (one rollout, not
+                        # P). Compared to the data as a distribution, so no
+                        # variance term enters as a penalty.
+                        P = max(2, cfg.sde_cont_paths)
+                        B = prev_ic.shape[0]
+                        ens = integrate_sde(
+                            field, prev_ic.repeat(P, 1), prev_ts,
+                            dt=cfg.sde_dt, solver=cfg.sde_solver,
+                            compile_step=cfg.sde_compile,
+                            generator=_mk_gen(cfg.seed, _ROLE_CONT, ep, k))
+                        seg_ends.append(ens[-1].reshape(P, B, -1))
+                    else:
+                        seg_ends.append(prev_end)
                     seg_starts.append(gt[t_s])
-                prev_end = seg_pred[-1]
+                prev_end, prev_ic, prev_ts = seg_pred[-1], seg_ic, seg_ts
                 next_ic = seg_pred[-1]
                 n_segs += 1
             if n_segs > 0:
                 data_acc = data_acc / n_segs
                 phys_acc = phys_acc / n_segs
-            c_loss = continuity_loss(seg_ends, seg_starts, device=device)
+            cont_fn = (energy_continuity_loss if use_energy_cont
+                       else continuity_loss)
+            c_loss = cont_fn(seg_ends, seg_starts, device=device)
             total = (data_acc + pw * phys_acc
                      + cfg.mic_continuity_weight * c_loss)
             if cfg.l1_reg > 0:
@@ -247,9 +322,7 @@ def train_sde(
                                  generator=_mk_gen(cfg.seed, _ROLE_NOISE, ep))
             d_loss = data_mse(pred, gt)
         if use_pinn:
-            p_loss = physics_residual(
-                field, system, pred, gt, n_sample=cfg.n_phys_sample,
-                generator=_mk_gen(cfg.seed, _ROLE_PHYS, ep))
+            p_loss = _phys(pred, gt, gt, ts, ep)
         else:
             p_loss = torch.zeros((), device=device)
         total = d_loss + pw * p_loss
@@ -344,18 +417,28 @@ def train_sde(
         g_ic = _mk_gen(cfg.seed, _ROLE_IC, ep)
         z0 = _sample_ics(g_ic, n_ic, mixed)
 
+        # Under CRN the epoch's Brownian block is drawn ONCE and drives both the
+        # observation and the model's segment rollouts, so the continuity
+        # penalty compares paths that share noise instead of two independent
+        # draws. Same cost: the block is the randn the trainer already needed.
+        ep_noise = (crn_noise(ts, n_ic, state_dim, dt=cfg.sde_dt,
+                              generator=_mk_gen(cfg.seed, _ROLE_DATA, ep))
+                    .to(device) if use_crn else None)
+
         with torch.no_grad():
             if true_noise:
                 gt = integrate_sde(true_field, z0, ts, dt=cfg.sde_dt,
                                    solver=cfg.sde_solver,
                                    compile_step=cfg.sde_compile,
-                                   generator=_mk_gen(cfg.seed, _ROLE_DATA, ep))
+                                   noise=ep_noise,
+                                   generator=(None if ep_noise is not None else
+                                              _mk_gen(cfg.seed, _ROLE_DATA, ep)))
             else:
                 gt = integrate_ode(system, z0, ts,
                                    rtol=cfg.rtol_eval, atol=cfg.atol_eval)
         gt = gt.detach()
 
-        total, d, p, c = _loss(z0, gt, ep)
+        total, d, p, c = _loss(z0, gt, ep, ep_noise)
 
         opt.zero_grad()
         total.backward()

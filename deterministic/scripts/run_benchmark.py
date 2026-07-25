@@ -14,13 +14,13 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np
 import torch
 
-from mpinode_core import Config, LotkaVolterra, NeuralODEField, resolve_device
 from mpinode import (
     METHODS,
     StructuredField,
     three_axis_report,
     train,
 )
+from mpinode_core import Config, LotkaVolterra, NeuralODEField, resolve_device
 
 
 def _build_parser() -> argparse.ArgumentParser:

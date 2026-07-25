@@ -65,6 +65,12 @@ markers = [
     'slow: slow tests (> ~5 s); deselect with -m "not slow"',
 ]
 
+# Without this, ruff/isort treats the workspace's own packages as third-party
+# and shuffles them in with numpy/torch -- which is why `ruff check --fix`
+# produced import blocks that Pylance then flagged as unresolved.
+[tool.ruff.lint.isort]
+known-first-party = ["mpinode_core", "mpinode", "mpinode_sde"]
+
 # Three packages across three source roots (shared core + two pipelines).
 [tool.setuptools.packages.find]
 where   = ["core", "deterministic", "stochastic"]

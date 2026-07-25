@@ -83,6 +83,40 @@ class Config:
     sde_true_sigma: float = 0.05    # magnitude of the true diffusion
     sde_n_paths:    int   = 32      # Monte-Carlo paths for stochastic evaluation
 
+    # --- which physics anchor the PINN/MPINODE methods impose -----------------
+    # "drift"      ||f_theta - f_true||^2. The incumbent. Provably FLAT in
+    #              g_theta: bit-identical for every diffusion multiplier, and
+    #              it has no autograd path to the diffusion parameters at all.
+    # "martingale" Dynkin residual E[phi(z_T) - phi(z_0) - int L phi ds] = 0,
+    #              whose generator term 0.5*sum_i g_i^2 d_ii phi DOES carry g.
+    #              Unbiased in the observation dt where em_nll is not, but it
+    #              supplies only n_observables scalar moment conditions, so it
+    #              regularises rather than replaces the data term.
+    #              REQUIRES sde_solver="heun": Euler-Maruyama injects H at 16x
+    #              the sigma^2 signal at sde_dt=0.01 and the anchor then reports
+    #              a diffusion ~2x too large.
+    # "both"       drift + martingale, weighted by sde_martingale_weight.
+    sde_anchor: str = "drift"        # drift | martingale | both
+    sde_martingale_weight: float = 1.0
+
+    # --- how MIC multiple-shooting ties a segment end to the observation -----
+    # "pointwise"  mean((endpoint - true_boundary)^2). The incumbent, and a
+    #              variance-collapse term: under independent noise
+    #              E||X-Y||^2 = ||mu_X-mu_Y||^2 + tr(Sigma_X) + tr(Sigma_Y), so
+    #              the minimiser over the diffusion magnitude is exactly zero
+    #              and the true model is not even a stationary point.
+    # "crn"        same penalty, but model and data share one Brownian path, so
+    #              the cross term is live and the minimiser sits AT the truth
+    #              (exact quadratic bowl, zero at c=1). Costs the same as
+    #              pointwise. SYNTHETIC DATA ONLY -- it needs the
+    #              data-generating increments, which real observations do not
+    #              come with. Any paper using it must say so.
+    # "energy"     unbiased energy distance between the segment-end ENSEMBLE and
+    #              the data ensemble. Correct on real data and hyperparameter-
+    #              free, but costs sde_cont_paths rollouts per segment.
+    sde_continuity: str = "crn"      # pointwise | crn | energy
+    sde_cont_paths: int = 8          # ensemble size for sde_continuity="energy"
+
     test_ic_in: list = field(default_factory=lambda: [
         [1.0, 1.0], [0.5, 2.0], [2.0, 0.5],
         [1.5, 0.1], [2.5, 2.2], [2.0, 1.0],

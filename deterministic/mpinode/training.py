@@ -11,16 +11,16 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torchdiffeq import odeint
 
-from mpinode_core.config import Config
-from mpinode_core.device import enable_tf32, resolve_device
 from mpinode.losses import (
     data_loss,
     mic_continuity_loss,
     physics_residual_loss,
 )
+from mpinode.models import StructuredField
+from mpinode_core.config import Config
+from mpinode_core.device import enable_tf32, resolve_device
 from mpinode_core.fields import NeuralODEField
 from mpinode_core.systems import DynamicalSystem
-from mpinode.models import StructuredField
 
 METHODS = ("NN", "PINN", "MIC", "MPINODE", "Structured")
 

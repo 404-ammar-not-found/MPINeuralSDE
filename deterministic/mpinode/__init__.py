@@ -7,7 +7,6 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
-from mpinode_core.device import enable_tf32, resolve_device
 from mpinode.evaluation import evaluate, three_axis_report
 from mpinode.losses import (
     data_loss,
@@ -16,6 +15,7 @@ from mpinode.losses import (
 )
 from mpinode.models import StructuredField
 from mpinode.training import METHODS, train, train_method
+from mpinode_core.device import enable_tf32, resolve_device
 
 __all__ = [
     "__version__", "METHODS",
