@@ -55,6 +55,12 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="data loss (default: cfg.sde_loss)")
     p.add_argument("--n-paths", type=int, default=None,
                    help="Monte-Carlo paths for evaluation (default: cfg)")
+    p.add_argument("--dt", type=float, default=None,
+                   help="observation grid step (default: cfg.dt=0.1). The EM "
+                        "pseudo-NLL sigma bias is a dt artefact "
+                        "(+250/+52/+8/+1 %% at 0.2/0.1/0.05/0.025), so use "
+                        "--dt 0.025 when sigma recovery must be accurate. "
+                        "sde_dt follows as min(cfg.sde_dt, dt/5).")
     p.add_argument("--device", type=str, default="auto",
                    choices=["auto", "cpu", "cuda", "mps"],
                    help="torch device for the SDE pipeline (default: auto)")
@@ -76,12 +82,18 @@ def main() -> None:
         overrides["sde_loss"] = args.loss
     if args.n_paths is not None:
         overrides["sde_n_paths"] = args.n_paths
+    if args.dt is not None:
+        # integrate_sde requires the obs grid to be a whole multiple of sde_dt;
+        # the suite's contract keeps the solver step at <= obs_dt / 5.
+        overrides["dt"] = args.dt
+        overrides["sde_dt"] = min(cfg.sde_dt, args.dt / 5.0)
     cfg = replace(cfg, **overrides)
     device = resolve_device(args.device)
 
     print(f"[sde-benchmark] noise={cfg.sde_true_noise} "
           f"sigma={cfg.sde_true_sigma} loss={cfg.sde_loss} "
-          f"solver={cfg.sde_solver} n_paths={cfg.sde_n_paths} device={device}")
+          f"solver={cfg.sde_solver} obs_dt={cfg.dt} sde_dt={cfg.sde_dt} "
+          f"n_paths={cfg.sde_n_paths} device={device}")
 
     system = LotkaVolterraJax(cfg.alpha, cfg.beta, cfg.gamma, cfg.delta)
     metrics: dict = {}

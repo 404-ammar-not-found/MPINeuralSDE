@@ -75,6 +75,10 @@ TORCH_HATCH = "///"
 # Verified quantitative facts (2026-07 adversarial re-verification; see the
 # suite contract).  These are ANNOTATIONS, not data.
 SIGMA_BIAS_REF = {0.025: 0.01, 0.05: 0.08, 0.1: 0.53, 0.2: 2.50}
+# Observation dt the per-method sigma_rel bar panel is drawn at; --head-dt
+# overrides it. 0.1 tells the "bias floor is an artefact" story; 0.025 (bias
+# +1%) tells the de-confounded one, where the spread is drift-error leakage.
+HEAD_DT = 0.1
 MC_FLOOR_MSE_32 = 0.225      # mean-path MC noise floor at 32 paths (scales 1/M)
 HAM_FLOOR = 0.127            # O(sigma) ham_drift floor, sigma=0.05, IC (0.1,0.1)
 ADDITIVE_BLOWUP_PCT = 5.25   # % of additive true paths blown up by t=30
@@ -653,7 +657,7 @@ def fig_sigma_recovery(suite: Suite, out: Path, formats: list[str],
                    transform=ax_dt.transAxes)
 
     # (c) sigma_rel per method / noise mode at the headline dt and sigma.
-    head_dt = 0.1
+    head_dt = HEAD_DT
     noisy = [r for r in noisy if r.loss == "em_nll" and r.solver == "heun"
              and _sig_ok(r)]
     noise_modes = sorted({r.noise for r in noisy})
@@ -715,8 +719,11 @@ def fig_sigma_recovery(suite: Suite, out: Path, formats: list[str],
                    f"seeds={seeds}; verified EM bias refs "
                    "{dt: rel err} = "
                    + str({k: v for k, v in sorted(SIGMA_BIAS_REF.items())})
-                   + ". sigma_rel at dt=0.1 is dominated by discretisation "
-                     f"bias, not model error. {X_NOTE}.")
+                   + f". panel (c) is at obs dt={head_dt:g} (EM bias floor "
+                   f"{SIGMA_BIAS_REF[head_dt]:g}); at dt=0.1 sigma_rel is "
+                   "dominated by discretisation bias, not model error, while "
+                   "at dt=0.025 the floor is +1% and the spread is drift-error "
+                   f"leakage. {X_NOTE}.")
     name = "fig_sde_sigma_recovery" + ("" if variant == "2col" else "_1col")
     _save(fig, out, name, formats)
     return ("Fig 2 (fig_sde_sigma_recovery): learned diffusion vs truth "
@@ -1473,6 +1480,7 @@ def _parse_figs(tokens: list[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global HEAD_DT
     default_syn = Path(
         "/private/tmp/claude-501/-Users-ammarnagri-Documents-GitHub-"
         "MPINeuralODE/50713acc-774c-4dc9-b241-2827694e7f7e/scratchpad/"
@@ -1491,7 +1499,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--figs", nargs="+", default=None,
                    help="subset of figures: 1-6 or names (headline, sigma, "
                         "fanchart, loss, solver, hamiltonian)")
+    p.add_argument("--head-dt", type=float, default=HEAD_DT,
+                   choices=sorted(SIGMA_BIAS_REF),
+                   help="observation dt for the per-method sigma_rel bars "
+                        "(default 0.1 = artefact story; 0.025 = bias +1%%, "
+                        "the de-confounded drift-leakage split)")
     args = p.parse_args(argv)
+    HEAD_DT = args.head_dt
 
     if args.synthetic:
         suite_dir = args.suite_dir or default_syn

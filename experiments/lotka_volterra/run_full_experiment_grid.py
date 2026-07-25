@@ -187,7 +187,11 @@ def build_grid(budget: Budget) -> list[RunSpec]:
         full = budget.name == "full"
         control = ("MPINODE", "NN") if full else ("MPINODE",)
         dts = (0.2, 0.1, 0.05, 0.025) if full else (0.05, 0.025)
-        dt_methods = ("MPINODE", "NN") if full else ("MPINODE",)
+        # All four SDE methods on the full dt sweep: at obs dt=0.025 the shared
+        # EM discretisation bias is +1% (vs +52% at dt=0.1), so the residual
+        # sigma_rel spread is drift-error leakage (delta_f^2 * dt) rather than
+        # the common floor — the de-confounded headline sigma split, per method.
+        dt_methods = tuple(METHODS_SDE) if full else ("MPINODE",)
         for seed in budget.seeds:
             # A: headline
             for m in METHODS_SDE:
