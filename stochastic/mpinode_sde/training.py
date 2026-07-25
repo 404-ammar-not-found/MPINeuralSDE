@@ -117,9 +117,10 @@ def train_sde(
     # the launch-bound per-step overhead of the fixed-step integrator. compile
     # shares params, so the state_dict / checkpoint bridge is unaffected.
     enable_tf32(device, cfg.tf32)
-    field.drift = maybe_compile(field.drift, enabled=cfg.sde_compile, device=device)
+    field.drift = maybe_compile(field.drift, enabled=cfg.sde_compile,
+                                device=device, state_dim=state_dim)
     field.diffusion = maybe_compile(field.diffusion, enabled=cfg.sde_compile,
-                                    device=device)
+                                    device=device, state_dim=state_dim)
 
     ts = torch.arange(0, cfg.t_train + cfg.dt, cfg.dt,
                       dtype=torch.float32, device=device)
