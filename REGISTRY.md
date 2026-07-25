@@ -116,4 +116,56 @@ Family A is currently dominated by likelihood-and-variational routes; if wave 2
 adds nothing to A2/A3/A5 the loss-family comparison in the pre-registered
 ablation grid cannot be populated.
 
-*(wave 1 results appended on completion)*
+**Wave 1 outcome.** All 8 routes returned artefacts. 212 fast tests green.
+Family status changes:
+
+| Route | Was | Now | Why |
+|---|---|---|---|
+| A1 likelihood | LIVE | **LIVE, characterised** | dt bias is a functional of the state distribution, not a constant (40× spread) |
+| A4 latent SDE | OPEN | **LIVE** | built on the repo's own integrator; KL path term verified against Girsanov |
+| A6 CRN pathwise | OPEN | **LIVE** | exact quadratic bowl, argmin at truth; synthetic-data-only |
+| A7 pathwise no-CRN | DEAD *a priori* | **DEAD, measured** | argmin at c=0 confirmed on OU |
+| B1 drift residual | LIVE | **LIVE but flat in `g`** | bit-identical for all c; no autograd path to diffusion params |
+| B2 martingale | OPEN | **LIVE** | dt-unbiased (c*=0.940 at both dt); needs Heun, needs an observable *set*, needs inv-var weights |
+| B3 Fokker–Planck | OPEN | **BLOCKED** | see blocking statement below |
+| B4 Gibbs | OPEN | **DEAD for LV** | noisy LV is transient — no invariant probability measure |
+| C1 pointwise continuity | LIVE | **DEAD** | variance-collapse term, minimiser at c=0 |
+| C3 distributional continuity | OPEN | **LIVE** | energy-distance continuity, argmin at truth |
+| C4 bridge | OPEN | **BLOCKED** | see blocking statement below |
+| D1 fixed-step solver | LIVE | **LIVE, orders measured** | heun strong 1.00, euler strong 0.50; "order 2" is deterministic-only |
+| D3 variance reduction | OPEN | **LIVE** | antithetic ×10.9–17.3, but ×0.92 (none) for MPINODE under MSE |
+| E2 QV init | OPEN | **LIVE** | second differences reach oracle order; plain QV does not |
+| F1/F2/F3 testbeds | OPEN | **LIVE** | OU + double-well + both LV noise rigs; `E[H]` law corrected to be solver-dependent |
+| F4 metrics | OPEN | **LIVE** | 7 estimators, each with a bootstrap MC stderr |
+
+> **B3 BLOCKED — Fokker–Planck.** The residual is a pointwise identity in the
+> transition density and needs `p, ∇p, ∇²p, ∂ₜp`; this pipeline observes samples,
+> never `p`. KDE at `n_paths = 32` cannot support a second derivative; a score
+> network *is* nonparametric estimation of the same transition law
+> `(f_θ, g_θ)` parametrises; a learnable `p_φ` makes the residual a
+> self-consistency condition between two free objects, satisfied degenerately by
+> `g_θ → 0`. **Reopen only on a mechanism that supplies density derivatives from
+> an independent source.** Note B2 is exactly its weak form — integration by
+> parts moves the derivatives off the unknown `p` onto the known `φ`.
+
+> **C4 BLOCKED — diffusion bridge.** Doob's h-transform needs
+> `∇ log p(T,y|t,x)` for the *learned* SDE: no closed form for a tanh-MLP drift
+> with softplus diffusion, and it changes every gradient step. Guided proposals
+> need a per-segment per-epoch linearisation plus an intractable path-integral
+> Radon–Nikodym correction; score-matching bridges need a second network solving
+> a problem of equal difficulty; the small-Δ Gaussian degenerates into
+> `em_nll_loss`, which is already `L_data`. **Not a budget question.**
+
+### Wave 2 — launched 2026-07-25
+
+| Agent | Route | Outcome |
+|---|---|---|
+| W2-ADJ | adjudicate the σ-bias conflict across A1/B2/G1 | **RESOLVED** — all four measurements correct for their own protocol; the bias is a functional of the state distribution (40× across IC sets). Forced prereg Amendment 4. |
+| W2-CUDA | host-sync audit, launch-bound integrator, GPU smoke script | *in flight* |
+
+**Still under-subscribed (wave 3 targets).** A2 (signature kernel), A3 (optimal
+transport), A5 (adversarial), E4 (Lipschitz/linear-growth constraints). The
+pre-registered ablation grid's `loss` axis has a named placeholder that **cannot
+be filled** until at least one of A2/A3/A5 lands. Family A remains dominated by
+likelihood + variational routes — the exact concentration the protocol says to
+redirect against.
