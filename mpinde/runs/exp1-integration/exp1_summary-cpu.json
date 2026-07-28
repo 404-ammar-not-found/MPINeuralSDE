@@ -1,0 +1,1564 @@
+{
+  "cost_model": {
+    "device": "cpu",
+    "epochs": 60,
+    "eval_budget": {
+      "dt_eval": 0.005,
+      "n_bootstrap_mc": 100,
+      "n_ics": 16,
+      "n_long_paths": 512,
+      "n_paths": 256,
+      "t_long": 20.0,
+      "w2_max_samples": 512
+    },
+    "eval_fraction_of_run": 0.6950584420900363,
+    "median_axis_s": {
+      "axis1_s": 14.278339333017357,
+      "axis2_s": 4.825318333460018,
+      "axis3a_s": 3.241796770482324,
+      "axis3b_s": 0.03972600004635751,
+      "axis4_s": 0.00466768752085045,
+      "axis5_s": 0.0015678125200793147,
+      "axis6_s": 3.322953125461936e-05
+    },
+    "median_eval_total_s": 22.310951875522733,
+    "median_total_s": 32.09938981308369,
+    "median_train_s": 9.788437937560957,
+    "median_train_s_per_epoch": 0.1631406322926826,
+    "n_runs_measured": 8,
+    "note": "Training scales with epochs; evaluation does not. Extrapolate them separately: a run at E epochs costs median_train_s_per_epoch * E + median_eval_total_s at this eval_budget. Changing n_paths, n_ics, t_long or w2_max_samples changes the second term and nothing in the first."
+  },
+  "device": "cpu",
+  "epochs": 60,
+  "n_cells": 8,
+  "n_ok": 8,
+  "n_seeds": 2,
+  "rows": [
+    {
+      "cost": {
+        "config_hash": "91566f6f49bdbf6837090e3c4506233820bbb3e6014796e5b9cf7314699d3eec",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2075082752.0,
+          "process_peak_rss_raw": 2075082752.0
+        },
+        "method": "NeuralSDE",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE-91566f6f49bd-0",
+        "seed": 0,
+        "timings_s": {
+          "axis1_s": 13.427006667014211,
+          "axis2_s": 4.492154457955621,
+          "axis3a_s": 3.2610114159760997,
+          "axis3b_s": 0.03821583406534046,
+          "axis4_s": 0.004955042037181556,
+          "axis5_s": 0.0015908750938251615,
+          "axis6_s": 3.3084070309996605e-05,
+          "epochs_per_s": 6.555537588183463,
+          "eval_total_s": 21.22496737621259,
+          "train_s": 9.152567458106205,
+          "train_s_per_epoch": 0.15254279096843676
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.028714148021062747,
+          "mc_stderr": 0.014650344724472636,
+          "n_samples": 1024,
+          "value": 0.326171875
+        },
+        "coverage_90": {
+          "ci95": 0.02464194040467956,
+          "mc_stderr": 0.012572649599202864,
+          "n_samples": 1024,
+          "value": 0.796875
+        },
+        "crps": {
+          "ci95": 0.005509696938340002,
+          "mc_stderr": 0.0028111215215176344,
+          "n_samples": 1024,
+          "value": 0.1495763659477234
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.00467149634627688,
+          "mc_stderr": 0.0023834602998448174,
+          "n_samples": 4096,
+          "value": 2.461350458842432
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.01358788162582318,
+          "mc_stderr": 0.006932720056594232,
+          "n_samples": 512,
+          "value": 0.01919119411601855
+        },
+        "entropy_production_rate": {
+          "ci95": 0.01358788162582318,
+          "mc_stderr": 0.006932720056594232,
+          "n_samples": 512,
+          "value": 0.01919119411601855
+        },
+        "fdt_residual": {
+          "ci95": 0.00018224737487816211,
+          "mc_stderr": 9.298506315203043e-05,
+          "n_samples": 4096,
+          "value": 0.2013683402510651
+        },
+        "g_err": {
+          "ci95": 0.00010304163488524022,
+          "mc_stderr": 5.2573228741966435e-05,
+          "n_samples": 4096,
+          "value": 0.10648996855707082
+        },
+        "kl_rho_inf": {
+          "ci95": 0.2380400384932484,
+          "mc_stderr": 0.12145123092611795,
+          "n_samples": 4096,
+          "value": 1.3427653981356524
+        },
+        "mfpt_model": {
+          "ci95": 0.06794177063608975,
+          "mc_stderr": 0.034664805665821294,
+          "n_samples": 512,
+          "value": 0.7843750129541149
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.04357790472808616,
+          "mc_stderr": 0.02223403341685006,
+          "n_samples": 512,
+          "value": 0.6442554653303989
+        },
+        "mfpt_true": {
+          "ci95": 0.1909847208171192,
+          "mc_stderr": 0.09744297462789231,
+          "n_samples": 512,
+          "value": 2.2048828204278834
+        },
+        "mmd2": {
+          "ci95": 0.0035276120388163124,
+          "mc_stderr": 0.0017998351330134974,
+          "n_samples": 4096,
+          "value": 0.02337749966585867
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.0005669100950584123,
+          "mc_stderr": 0.00028924515936523676,
+          "n_samples": 4096,
+          "value": 0.025939375162124634
+        },
+        "rank_uniformity": {
+          "ci95": 0.05701064106254728,
+          "mc_stderr": 0.029087596258012875,
+          "n_samples": 1024,
+          "value": 0.33203125
+        },
+        "w2": {
+          "ci95": 0.017962671544068103,
+          "mc_stderr": 0.009164796744101098,
+          "n_samples": 512,
+          "value": 0.12289334016569249
+        },
+        "w2_rho_inf": {
+          "ci95": 0.01719969522646261,
+          "mc_stderr": 0.008775515959543958,
+          "n_samples": 512,
+          "value": 0.14319644766009584
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE-91566f6f49bd-0",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.10001367330551147,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.022392114003499275,
+        "f2_fall_stderr": 0.0014854710213598723,
+        "f2_half_lives": 0.05081371372251961,
+        "f2_rho": -0.8739649902750762,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.6259608268737793,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.648429403702418,
+        "g_norm_tail": 0.6260372896989187,
+        "g_norm_tail_over_floor": 442.6752128217525,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 9.152567458106205
+      },
+      "seed": 0,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "964a797fb08c14f3332f3b8f1a86e2edc3e58992045af9f4b12f8116035d74d7",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2075082752.0,
+          "process_peak_rss_raw": 2075082752.0
+        },
+        "method": "NeuralSDE",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE-964a797fb08c-1",
+        "seed": 1,
+        "timings_s": {
+          "axis1_s": 13.295611457899213,
+          "axis2_s": 4.644689416978508,
+          "axis3a_s": 3.337825624970719,
+          "axis3b_s": 0.15638204105198383,
+          "axis4_s": 0.03977454197593033,
+          "axis5_s": 0.0143177080899477,
+          "axis6_s": 5.358399357646704e-05,
+          "epochs_per_s": 6.617634498664485,
+          "eval_total_s": 21.48865437495988,
+          "train_s": 9.066683875047602,
+          "train_s_per_epoch": 0.15111139791746003
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.02627536035274268,
+          "mc_stderr": 0.013406042437513838,
+          "n_samples": 1024,
+          "value": 0.2431640625
+        },
+        "coverage_90": {
+          "ci95": 0.027595939552009122,
+          "mc_stderr": 0.014079819715914361,
+          "n_samples": 1024,
+          "value": 0.716796875
+        },
+        "crps": {
+          "ci95": 0.005910750606304659,
+          "mc_stderr": 0.003015744499862194,
+          "n_samples": 1024,
+          "value": 0.15762877464294434
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.002679483653012464,
+          "mc_stderr": 0.0013671086173765892,
+          "n_samples": 4096,
+          "value": 0.9068706644452819
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.012033850068865102,
+          "mc_stderr": 0.0061398322437486485,
+          "n_samples": 512,
+          "value": 0.00041744941259480584
+        },
+        "entropy_production_rate": {
+          "ci95": 0.012033850068865102,
+          "mc_stderr": 0.0061398322437486485,
+          "n_samples": 512,
+          "value": 0.00041744941259480584
+        },
+        "fdt_residual": {
+          "ci95": 0.0004970997666049412,
+          "mc_stderr": 0.0002536269903559457,
+          "n_samples": 4096,
+          "value": 0.3618802501296159
+        },
+        "g_err": {
+          "ci95": 0.0003132599856773682,
+          "mc_stderr": 0.0001598294602086176,
+          "n_samples": 4096,
+          "value": 0.20200357784415246
+        },
+        "kl_rho_inf": {
+          "ci95": 0.07689690248814028,
+          "mc_stderr": 0.03923383444527208,
+          "n_samples": 4096,
+          "value": 0.8244763726684781
+        },
+        "mfpt_model": {
+          "ci95": 0.07558860316286273,
+          "mc_stderr": 0.03856632252383002,
+          "n_samples": 512,
+          "value": 0.8726562618248863
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.049630027925928,
+          "mc_stderr": 0.02532190811535484,
+          "n_samples": 512,
+          "value": 0.5948494701543225
+        },
+        "mfpt_true": {
+          "ci95": 0.18656918254964283,
+          "mc_stderr": 0.0951901075842601,
+          "n_samples": 512,
+          "value": 2.1539062583906343
+        },
+        "mmd2": {
+          "ci95": 0.0036799982208440794,
+          "mc_stderr": 0.001877584613733434,
+          "n_samples": 4096,
+          "value": 0.0416998141818945
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.000512236837064233,
+          "mc_stderr": 0.00026135012740269303,
+          "n_samples": 4096,
+          "value": 0.02511373534798622
+        },
+        "rank_uniformity": {
+          "ci95": 0.05769702905128651,
+          "mc_stderr": 0.029437800646539076,
+          "n_samples": 1024,
+          "value": 0.546875
+        },
+        "w2": {
+          "ci95": 0.012332961885293012,
+          "mc_stderr": 0.006292443117615345,
+          "n_samples": 512,
+          "value": 0.14097528628575828
+        },
+        "w2_rho_inf": {
+          "ci95": 0.01485384754132441,
+          "mc_stderr": 0.0075786329026908995,
+          "n_samples": 512,
+          "value": 0.14547856851024762
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE-964a797fb08c-1",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.080144502222538,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.06725202997525537,
+        "f2_fall_stderr": 0.0016907962839803944,
+        "f2_half_lives": 0.16240761438631138,
+        "f2_rho": -0.9999999999999998,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.565710186958313,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6330824494361877,
+        "g_norm_tail": 0.5658304194609324,
+        "g_norm_tail_over_floor": 400.10252660245385,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 9.066683875047602
+      },
+      "seed": 1,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "08833cbc5edb792880e3f179d35e673863af0e018f4bbb8734a1b51645418872",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2075082752.0,
+          "process_peak_rss_raw": 2075082752.0
+        },
+        "method": "NeuralSDE+phys",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+phys-08833cbc5edb-0",
+        "seed": 0,
+        "timings_s": {
+          "axis1_s": 15.52505729207769,
+          "axis2_s": 5.05425883398857,
+          "axis3a_s": 3.3377694999799132,
+          "axis3b_s": 0.04174304206389934,
+          "axis4_s": 0.004682417027652264,
+          "axis5_s": 0.0029759580502286553,
+          "axis6_s": 3.712496254593134e-05,
+          "epochs_per_s": 5.718905500601593,
+          "eval_total_s": 23.9665241681505,
+          "train_s": 10.49151800002437,
+          "train_s_per_epoch": 0.17485863333373952
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE+phys",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.025481331240364915,
+          "mc_stderr": 0.013000918099188763,
+          "n_samples": 1024,
+          "value": 0.22265625
+        },
+        "coverage_90": {
+          "ci95": 0.029800019049724256,
+          "mc_stderr": 0.015204370735780355,
+          "n_samples": 1024,
+          "value": 0.615234375
+        },
+        "crps": {
+          "ci95": 0.006485818913921813,
+          "mc_stderr": 0.003309152089059353,
+          "n_samples": 1024,
+          "value": 0.1619998961687088
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.0007055460233108933,
+          "mc_stderr": 0.00035997907557289334,
+          "n_samples": 4096,
+          "value": 1.0493993434734832
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.01345255025815427,
+          "mc_stderr": 0.0068636721716655354,
+          "n_samples": 512,
+          "value": 0.01264570036302004
+        },
+        "entropy_production_rate": {
+          "ci95": 0.01345255025815427,
+          "mc_stderr": 0.0068636721716655354,
+          "n_samples": 512,
+          "value": 0.01264570036302004
+        },
+        "fdt_residual": {
+          "ci95": 0.0019714092943319363,
+          "mc_stderr": 0.0010058395510744898,
+          "n_samples": 4096,
+          "value": 0.3492902643583875
+        },
+        "g_err": {
+          "ci95": 0.0012118259720920838,
+          "mc_stderr": 0.0006182899184121813,
+          "n_samples": 4096,
+          "value": 0.19431145275348172
+        },
+        "kl_rho_inf": {
+          "ci95": 0.059277003706224296,
+          "mc_stderr": 0.03024392497708822,
+          "n_samples": 4096,
+          "value": 0.9701130763232406
+        },
+        "mfpt_model": {
+          "ci95": 0.05158228558695654,
+          "mc_stderr": 0.02631797624539585,
+          "n_samples": 512,
+          "value": 0.5955078230472282
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.03308491824573229,
+          "mc_stderr": 0.01688037051022463,
+          "n_samples": 512,
+          "value": 0.7299140718364059
+        },
+        "mfpt_true": {
+          "ci95": 0.1909847208171192,
+          "mc_stderr": 0.09744297462789231,
+          "n_samples": 512,
+          "value": 2.2048828204278834
+        },
+        "mmd2": {
+          "ci95": 0.006100532638126212,
+          "mc_stderr": 0.0031125738463800537,
+          "n_samples": 4096,
+          "value": 0.083169745755443
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.0004401062191987325,
+          "mc_stderr": 0.00022454811551142484,
+          "n_samples": 4096,
+          "value": 0.027512412518262863
+        },
+        "rank_uniformity": {
+          "ci95": 0.057033085646050766,
+          "mc_stderr": 0.02909904778655142,
+          "n_samples": 1024,
+          "value": 0.595703125
+        },
+        "w2": {
+          "ci95": 0.01702085433236651,
+          "mc_stderr": 0.00868426892872769,
+          "n_samples": 512,
+          "value": 0.16104736535175798
+        },
+        "w2_rho_inf": {
+          "ci95": 0.013462015715115589,
+          "mc_stderr": 0.006868501575183142,
+          "n_samples": 512,
+          "value": 0.175799595433905
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+phys-08833cbc5edb-0",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.0810084193944931,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 1,
+        "f2_fall": 0.40726127475500107,
+        "f2_fall_stderr": 0.0005139407754120804,
+        "f2_half_lives": 1.414444837273149,
+        "f2_rho": -0.9974437343706584,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.24538101255893707,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.653192937374115,
+        "g_norm_tail": 0.24593166261911392,
+        "g_norm_tail_over_floor": 173.8999463464576,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 10.49151800002437
+      },
+      "seed": 0,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "9941c4ba1ce552a62de9ca870c68dd2eb1f3f5644279f00f93e3f5908e3f5237",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2075082752.0,
+          "process_peak_rss_raw": 2075082752.0
+        },
+        "method": "NeuralSDE+phys",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+phys-9941c4ba1ce5-1",
+        "seed": 1,
+        "timings_s": {
+          "axis1_s": 15.547942042001523,
+          "axis2_s": 5.618343667010777,
+          "axis3a_s": 3.452382499934174,
+          "axis3b_s": 0.03641787508968264,
+          "axis4_s": 0.004584082984365523,
+          "axis5_s": 0.001450665993615985,
+          "axis6_s": 3.3374992199242115e-05,
+          "epochs_per_s": 6.611667814305032,
+          "eval_total_s": 24.661154208006337,
+          "train_s": 9.074866082984954,
+          "train_s_per_epoch": 0.15124776804974924
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE+phys",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.02631107791898776,
+          "mc_stderr": 0.013424266020460675,
+          "n_samples": 1024,
+          "value": 0.244140625
+        },
+        "coverage_90": {
+          "ci95": 0.02795677702557004,
+          "mc_stderr": 0.014263923850687836,
+          "n_samples": 1024,
+          "value": 0.7041015625
+        },
+        "crps": {
+          "ci95": 0.006067781652233274,
+          "mc_stderr": 0.003095863852649927,
+          "n_samples": 1024,
+          "value": 0.16040533781051636
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.0037318306146579415,
+          "mc_stderr": 0.0019040301985618845,
+          "n_samples": 4096,
+          "value": 6.845256650870348
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.01531695493435988,
+          "mc_stderr": 0.00781491652661889,
+          "n_samples": 512,
+          "value": 0.04290077554964
+        },
+        "entropy_production_rate": {
+          "ci95": 0.01531695493435988,
+          "mc_stderr": 0.00781491652661889,
+          "n_samples": 512,
+          "value": 0.04290077554964
+        },
+        "fdt_residual": {
+          "ci95": 0.0007201174861639991,
+          "mc_stderr": 0.0003674136320076256,
+          "n_samples": 4096,
+          "value": 0.2374191753733612
+        },
+        "g_err": {
+          "ci95": 0.000422597751713931,
+          "mc_stderr": 0.00021561505979055134,
+          "n_samples": 4096,
+          "value": 0.127285452961587
+        },
+        "kl_rho_inf": {
+          "ci95": 0.0621358881033649,
+          "mc_stderr": 0.031702566268301285,
+          "n_samples": 4096,
+          "value": 0.7370371588058298
+        },
+        "mfpt_model": {
+          "ci95": 0.053781595959708765,
+          "mc_stderr": 0.027440093993528012,
+          "n_samples": 512,
+          "value": 0.6208984492550371
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.03531196500126242,
+          "mc_stderr": 0.018016639734096493,
+          "n_samples": 512,
+          "value": 0.7117337642544561
+        },
+        "mfpt_true": {
+          "ci95": 0.18656918254964283,
+          "mc_stderr": 0.0951901075842601,
+          "n_samples": 512,
+          "value": 2.1539062583906343
+        },
+        "mmd2": {
+          "ci95": 0.0035761337623330214,
+          "mc_stderr": 0.0018245915693048996,
+          "n_samples": 4096,
+          "value": 0.039152326111956626
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.0005221635369950819,
+          "mc_stderr": 0.0002664148632902652,
+          "n_samples": 4096,
+          "value": 0.026632068678736687
+        },
+        "rank_uniformity": {
+          "ci95": 0.056577765007521784,
+          "mc_stderr": 0.02886673706955841,
+          "n_samples": 1024,
+          "value": 0.53125
+        },
+        "w2": {
+          "ci95": 0.013752304867546802,
+          "mc_stderr": 0.007016611007152799,
+          "n_samples": 512,
+          "value": 0.1351465678686458
+        },
+        "w2_rho_inf": {
+          "ci95": 0.014814276109105462,
+          "mc_stderr": 0.00755844302546301,
+          "n_samples": 512,
+          "value": 0.14502683347892426
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+phys-9941c4ba1ce5-1",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.09574289619922638,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.025128573179244995,
+        "f2_fall_stderr": 0.00042034843599621805,
+        "f2_half_lives": 0.057994702654148474,
+        "f2_rho": -0.9096971380939148,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.6140365600585938,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6391692161560059,
+        "g_norm_tail": 0.6140406429767609,
+        "g_norm_tail_over_floor": 434.19230257301535,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 9.074866082984954
+      },
+      "seed": 1,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "3bf8f1e39eb43504a9cdcdbc1a361c9108c1ed740185397b136dbef7a1798830",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2076344320.0,
+          "process_peak_rss_raw": 2076344320.0
+        },
+        "method": "NeuralSDE+MIC",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+MIC-3bf8f1e39eb4-0",
+        "seed": 0,
+        "timings_s": {
+          "axis1_s": 13.784305875073187,
+          "axis2_s": 5.005947249941528,
+          "axis3a_s": 3.2225821249885485,
+          "axis3b_s": 0.03619395906571299,
+          "axis4_s": 0.004653124953620136,
+          "axis5_s": 0.001521417056210339,
+          "axis6_s": 2.983398735523224e-05,
+          "epochs_per_s": 5.933523521796824,
+          "eval_total_s": 22.055233585066162,
+          "train_s": 10.11203541699797,
+          "train_s_per_epoch": 0.16853392361663283
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE+MIC",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.02841373559311503,
+          "mc_stderr": 0.014497070261106302,
+          "n_samples": 1024,
+          "value": 0.3134765625
+        },
+        "coverage_90": {
+          "ci95": 0.02672552758970372,
+          "mc_stderr": 0.01363572381967795,
+          "n_samples": 1024,
+          "value": 0.744140625
+        },
+        "crps": {
+          "ci95": 0.005719496822709684,
+          "mc_stderr": 0.0029181642457842827,
+          "n_samples": 1024,
+          "value": 0.14611609280109406
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.0027837475988178517,
+          "mc_stderr": 0.0014203054855985609,
+          "n_samples": 4096,
+          "value": 2.108462114424934
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.012773517268232839,
+          "mc_stderr": 0.006517220402511839,
+          "n_samples": 512,
+          "value": 0.01569137461575565
+        },
+        "entropy_production_rate": {
+          "ci95": 0.012773517268232839,
+          "mc_stderr": 0.006517220402511839,
+          "n_samples": 512,
+          "value": 0.01569137461575565
+        },
+        "fdt_residual": {
+          "ci95": 0.0004625282263478621,
+          "mc_stderr": 0.00023598812529017154,
+          "n_samples": 4096,
+          "value": 0.5671682389074704
+        },
+        "g_err": {
+          "ci95": 0.00035247026028031896,
+          "mc_stderr": 0.00017983506996075408,
+          "n_samples": 4096,
+          "value": 0.34236674333078554
+        },
+        "kl_rho_inf": {
+          "ci95": 0.1264491127815751,
+          "mc_stderr": 0.06451603895734288,
+          "n_samples": 4096,
+          "value": 0.9803304509743764
+        },
+        "mfpt_model": {
+          "ci95": 0.09825841682575494,
+          "mc_stderr": 0.05013276652061201,
+          "n_samples": 512,
+          "value": 1.1343750133237336
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.0630230252623243,
+          "mc_stderr": 0.032155195584940274,
+          "n_samples": 512,
+          "value": 0.4855168706409555
+        },
+        "mfpt_true": {
+          "ci95": 0.1909847208171192,
+          "mc_stderr": 0.09744297462789231,
+          "n_samples": 512,
+          "value": 2.2048828204278834
+        },
+        "mmd2": {
+          "ci95": 0.004079708076351475,
+          "mc_stderr": 0.0020815219608787162,
+          "n_samples": 4096,
+          "value": 0.03367494651013714
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.0005004125626754123,
+          "mc_stderr": 0.00025531722349114716,
+          "n_samples": 4096,
+          "value": 0.021780412644147873
+        },
+        "rank_uniformity": {
+          "ci95": 0.058599381328837234,
+          "mc_stderr": 0.029898192921432067,
+          "n_samples": 1024,
+          "value": 0.369140625
+        },
+        "w2": {
+          "ci95": 0.015781803322911802,
+          "mc_stderr": 0.008052088429887822,
+          "n_samples": 512,
+          "value": 0.1257012577410167
+        },
+        "w2_rho_inf": {
+          "ci95": 0.017999648239310405,
+          "mc_stderr": 0.009183662751606323,
+          "n_samples": 512,
+          "value": 0.15157955285912814
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+MIC-3bf8f1e39eb4-0",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.054158758372068405,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.18251315752665198,
+        "f2_fall_stderr": 0.0014701853355084118,
+        "f2_half_lives": 0.47796513305411686,
+        "f2_rho": -0.8883578771881077,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.46633797883987427,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6486001412073771,
+        "g_norm_tail": 0.4660869836807251,
+        "g_norm_tail_over_floor": 329.5732667834244,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 10.11203541699797
+      },
+      "seed": 0,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "106af205e54501d1fed95487c79c074595209d610fb01c9934bcdd8d620f6df6",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2076344320.0,
+          "process_peak_rss_raw": 2076344320.0
+        },
+        "method": "NeuralSDE+MIC",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+MIC-106af205e545-1",
+        "seed": 1,
+        "timings_s": {
+          "axis1_s": 14.78181329194922,
+          "axis2_s": 4.575616999994963,
+          "axis3a_s": 3.1618208340369165,
+          "axis3b_s": 0.041236166027374566,
+          "axis4_s": 0.00466554204467684,
+          "axis5_s": 0.001486040884628892,
+          "axis6_s": 3.1291041523218155e-05,
+          "epochs_per_s": 6.3126099116688925,
+          "eval_total_s": 22.566670165979303,
+          "train_s": 9.50478500011377,
+          "train_s_per_epoch": 0.1584130833352295
+        },
+        "torch": "2.13.0"
+      },
+      "method": "NeuralSDE+MIC",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.026590248365003503,
+          "mc_stderr": 0.013566702538793565,
+          "n_samples": 1024,
+          "value": 0.251953125
+        },
+        "coverage_90": {
+          "ci95": 0.028340927988543575,
+          "mc_stderr": 0.014459922841487498,
+          "n_samples": 1024,
+          "value": 0.689453125
+        },
+        "crps": {
+          "ci95": 0.006050580840823587,
+          "mc_stderr": 0.003087087767198682,
+          "n_samples": 1024,
+          "value": 0.15707993507385254
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.001542225811730462,
+          "mc_stderr": 0.0007868643627614296,
+          "n_samples": 4096,
+          "value": 0.6376002498289183
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.011857370518149429,
+          "mc_stderr": 0.006049790002101495,
+          "n_samples": 512,
+          "value": 0.0018400144359702608
+        },
+        "entropy_production_rate": {
+          "ci95": 0.011857370518149429,
+          "mc_stderr": 0.006049790002101495,
+          "n_samples": 512,
+          "value": 0.0018400144359702608
+        },
+        "fdt_residual": {
+          "ci95": 0.0004625347525595857,
+          "mc_stderr": 0.00023599145505121563,
+          "n_samples": 4096,
+          "value": 0.570653107468388
+        },
+        "g_err": {
+          "ci95": 0.0003521483071376263,
+          "mc_stderr": 0.00017967080513485312,
+          "n_samples": 4096,
+          "value": 0.34507666732679354
+        },
+        "kl_rho_inf": {
+          "ci95": 0.05190027694510449,
+          "mc_stderr": 0.02648021971550868,
+          "n_samples": 4096,
+          "value": 0.7862816891844453
+        },
+        "mfpt_model": {
+          "ci95": 0.0912206237292479,
+          "mc_stderr": 0.046541989775722686,
+          "n_samples": 512,
+          "value": 1.0531250105705112
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.05989371298936019,
+          "mc_stderr": 0.030558578352354513,
+          "n_samples": 512,
+          "value": 0.5110627463623277
+        },
+        "mfpt_true": {
+          "ci95": 0.18656918254964283,
+          "mc_stderr": 0.0951901075842601,
+          "n_samples": 512,
+          "value": 2.1539062583906343
+        },
+        "mmd2": {
+          "ci95": 0.0038921250406014148,
+          "mc_stderr": 0.001985814571748257,
+          "n_samples": 4096,
+          "value": 0.049828626743732674
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.00046697641200443054,
+          "mc_stderr": 0.000238257649471052,
+          "n_samples": 4096,
+          "value": 0.022633273154497147
+        },
+        "rank_uniformity": {
+          "ci95": 0.057864544761217766,
+          "mc_stderr": 0.02952326941599229,
+          "n_samples": 1024,
+          "value": 0.568359375
+        },
+        "w2": {
+          "ci95": 0.012433664495356236,
+          "mc_stderr": 0.006343822944417038,
+          "n_samples": 512,
+          "value": 0.14187610384470545
+        },
+        "w2_rho_inf": {
+          "ci95": 0.014244148895582101,
+          "mc_stderr": 0.007267556448964436,
+          "n_samples": 512,
+          "value": 0.14873288282349775
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-NeuralSDE+MIC-106af205e545-1",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.05371490865945816,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.1519266664981842,
+        "f2_fall_stderr": 0.0017390109600784384,
+        "f2_half_lives": 0.39705346647056794,
+        "f2_rho": -0.6893581550430674,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.4809679388999939,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6328835785388947,
+        "g_norm_tail": 0.48095691204071045,
+        "g_norm_tail_over_floor": 340.0878939625282,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 9.50478500011377
+      },
+      "seed": 1,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "c4936906fb65d39b20d84bd5830add753f7ccbe3ee4f127f89a578ba6edb97cd",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2076344320.0,
+          "process_peak_rss_raw": 2076344320.0
+        },
+        "method": "MPINeuralSDE",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-MPINeuralSDE-c4936906fb65-0",
+        "seed": 0,
+        "timings_s": {
+          "axis1_s": 14.772372790961526,
+          "axis2_s": 5.4034084170125425,
+          "axis3a_s": 3.196244749939069,
+          "axis3b_s": 0.04274525004439056,
+          "axis4_s": 0.004669832997024059,
+          "axis5_s": 0.0015580420149490237,
+          "axis6_s": 3.2374984584748745e-05,
+          "epochs_per_s": 5.957055068762124,
+          "eval_total_s": 23.421031457954086,
+          "train_s": 10.072090875008143,
+          "train_s_per_epoch": 0.16786818125013572
+        },
+        "torch": "2.13.0"
+      },
+      "method": "MPINeuralSDE",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.027238925242153975,
+          "mc_stderr": 0.013897666210711597,
+          "n_samples": 1024,
+          "value": 0.271484375
+        },
+        "coverage_90": {
+          "ci95": 0.028062536397446033,
+          "mc_stderr": 0.014317883705414865,
+          "n_samples": 1024,
+          "value": 0.7001953125
+        },
+        "crps": {
+          "ci95": 0.005955818256372556,
+          "mc_stderr": 0.0030387386213988066,
+          "n_samples": 1024,
+          "value": 0.15440598130226135
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.0019885393272511165,
+          "mc_stderr": 0.0010145795243874179,
+          "n_samples": 4096,
+          "value": 2.0193404303909688
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.013589705282250363,
+          "mc_stderr": 0.006933650510644188,
+          "n_samples": 512,
+          "value": 0.01874231805619786
+        },
+        "entropy_production_rate": {
+          "ci95": 0.013589705282250363,
+          "mc_stderr": 0.006933650510644188,
+          "n_samples": 512,
+          "value": 0.01874231805619786
+        },
+        "fdt_residual": {
+          "ci95": 0.0017647556243153225,
+          "mc_stderr": 0.0009004020677091466,
+          "n_samples": 4096,
+          "value": 0.3203724971117481
+        },
+        "g_err": {
+          "ci95": 0.0010640184045325614,
+          "mc_stderr": 0.000542876508408013,
+          "n_samples": 4096,
+          "value": 0.17635006549789978
+        },
+        "kl_rho_inf": {
+          "ci95": 0.09095245813066347,
+          "mc_stderr": 0.04640516807864066,
+          "n_samples": 4096,
+          "value": 0.9055885544120734
+        },
+        "mfpt_model": {
+          "ci95": 0.0662838290990059,
+          "mc_stderr": 0.033818901582806773,
+          "n_samples": 512,
+          "value": 0.7652343885274604
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.042514499731846664,
+          "mc_stderr": 0.02169146987760776,
+          "n_samples": 512,
+          "value": 0.6529364819582758
+        },
+        "mfpt_true": {
+          "ci95": 0.1909847208171192,
+          "mc_stderr": 0.09744297462789231,
+          "n_samples": 512,
+          "value": 2.2048828204278834
+        },
+        "mmd2": {
+          "ci95": 0.0044135155169909455,
+          "mc_stderr": 0.0022518350091145518,
+          "n_samples": 4096,
+          "value": 0.04676519008905511
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.000473013244015324,
+          "mc_stderr": 0.00024133772240020335,
+          "n_samples": 4096,
+          "value": 0.02453027106821537
+        },
+        "rank_uniformity": {
+          "ci95": 0.05547776442571917,
+          "mc_stderr": 0.028305501970097766,
+          "n_samples": 1024,
+          "value": 0.470703125
+        },
+        "w2": {
+          "ci95": 0.01593048361246914,
+          "mc_stderr": 0.008127947114399429,
+          "n_samples": 512,
+          "value": 0.13516909649609435
+        },
+        "w2_rho_inf": {
+          "ci95": 0.01239260609393258,
+          "mc_stderr": 0.0063228743954908745,
+          "n_samples": 512,
+          "value": 0.1517741288876829
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-MPINeuralSDE-c4936906fb65-0",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.08470316231250763,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": 0.13015792767206835,
+        "f2_fall_stderr": 0.00033388965363300577,
+        "f2_half_lives": 0.32155612647465304,
+        "f2_rho": -0.846401778271742,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.5227610468864441,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6528758009274801,
+        "g_norm_tail": 0.5227178732554117,
+        "g_norm_tail_over_floor": 369.61735282631184,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 10.072090875008143
+      },
+      "seed": 0,
+      "status": "ok"
+    },
+    {
+      "cost": {
+        "config_hash": "74e4e2011077168f95e4920f2c991ab02296dc1147a5c1f7e949e5251bd35e62",
+        "device": "cpu",
+        "epochs": 60,
+        "eval_budget": {
+          "dt_eval": 0.005,
+          "n_bootstrap_mc": 100,
+          "n_ics": 16,
+          "n_long_paths": 512,
+          "n_paths": 256,
+          "t_long": 20.0,
+          "w2_max_samples": 512
+        },
+        "memory": {
+          "process_peak_rss_bytes": 2076344320.0,
+          "process_peak_rss_raw": 2076344320.0
+        },
+        "method": "MPINeuralSDE",
+        "n_params": 38148,
+        "nfe_axis1_drift": 402,
+        "platform": "macOS-26.5.2-arm64-arm-64bit",
+        "run_dir": "runs/exp1-integration/exp1-sanity-MPINeuralSDE-74e4e2011077-1",
+        "seed": 1,
+        "timings_s": {
+          "axis1_s": 13.384775166981854,
+          "axis2_s": 4.638221250032075,
+          "axis3a_s": 3.06176345795393,
+          "axis3b_s": 0.03697170899249613,
+          "axis4_s": 0.004625042085535824,
+          "axis5_s": 0.0015775830252096057,
+          "axis6_s": 3.404100425541401e-05,
+          "epochs_per_s": 4.666371241952571,
+          "eval_total_s": 21.127968250075355,
+          "train_s": 12.857956833904609,
+          "train_s_per_epoch": 0.21429928056507683
+        },
+        "torch": "2.13.0"
+      },
+      "method": "MPINeuralSDE",
+      "metrics": {
+        "coverage_50": {
+          "ci95": 0.026590248365003503,
+          "mc_stderr": 0.013566702538793565,
+          "n_samples": 1024,
+          "value": 0.251953125
+        },
+        "coverage_90": {
+          "ci95": 0.02768156595880011,
+          "mc_stderr": 0.014123507460927227,
+          "n_samples": 1024,
+          "value": 0.7138671875
+        },
+        "crps": {
+          "ci95": 0.006068696156944096,
+          "mc_stderr": 0.0030963304452598095,
+          "n_samples": 1024,
+          "value": 0.16090255975723267
+        },
+        "detailed_balance_residual": {
+          "ci95": 0.0025339327416007223,
+          "mc_stderr": 0.0012928465837066705,
+          "n_samples": 4096,
+          "value": 5.270446648436305
+        },
+        "entropy_production_abs_err": {
+          "ci95": 0.014441389152835705,
+          "mc_stderr": 0.007368191082462504,
+          "n_samples": 512,
+          "value": 0.03571580434493171
+        },
+        "entropy_production_rate": {
+          "ci95": 0.014441389152835705,
+          "mc_stderr": 0.007368191082462504,
+          "n_samples": 512,
+          "value": 0.03571580434493171
+        },
+        "fdt_residual": {
+          "ci95": 0.0009758274367407827,
+          "mc_stderr": 0.0004978802898614388,
+          "n_samples": 4096,
+          "value": 0.20717285352384351
+        },
+        "g_err": {
+          "ci95": 0.000548319240091834,
+          "mc_stderr": 0.00027975985498555396,
+          "n_samples": 4096,
+          "value": 0.10986191906795284
+        },
+        "kl_rho_inf": {
+          "ci95": 0.05130971526723524,
+          "mc_stderr": 0.026178907200315786,
+          "n_samples": 4096,
+          "value": 0.7430664834735126
+        },
+        "mfpt_model": {
+          "ci95": 0.04902770214536043,
+          "mc_stderr": 0.02501459339665662,
+          "n_samples": 512,
+          "value": 0.5660156358208042
+        },
+        "mfpt_rel_err": {
+          "ci95": 0.03219064944718798,
+          "mc_stderr": 0.01642410253509948,
+          "n_samples": 512,
+          "value": 0.7372143594384082
+        },
+        "mfpt_true": {
+          "ci95": 0.18656918254964283,
+          "mc_stderr": 0.0951901075842601,
+          "n_samples": 512,
+          "value": 2.1539062583906343
+        },
+        "mmd2": {
+          "ci95": 0.003577831290948911,
+          "mc_stderr": 0.0018254576712482412,
+          "n_samples": 4096,
+          "value": 0.04156632432315277
+        },
+        "n_params": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 38148.0
+        },
+        "nfe": {
+          "ci95": 0.0,
+          "mc_stderr": 0.0,
+          "n_samples": 1,
+          "value": 402.0
+        },
+        "oos_mse": {
+          "ci95": 0.0004915076072792591,
+          "mc_stderr": 0.000250773795414716,
+          "n_samples": 4096,
+          "value": 0.027471473440527916
+        },
+        "rank_uniformity": {
+          "ci95": 0.05876064055611516,
+          "mc_stderr": 0.029980469549242536,
+          "n_samples": 1024,
+          "value": 0.533203125
+        },
+        "w2": {
+          "ci95": 0.013604142259085725,
+          "mc_stderr": 0.006941016450502899,
+          "n_samples": 512,
+          "value": 0.13992219555162475
+        },
+        "w2_rho_inf": {
+          "ci95": 0.01443265947978826,
+          "mc_stderr": 0.007363737085799146,
+          "n_samples": 512,
+          "value": 0.14995454688867738
+        }
+      },
+      "run_dir": "runs/exp1-integration/exp1-sanity-MPINeuralSDE-74e4e2011077-1",
+      "scalars": {
+        "axis1_n_paths_total": 4096,
+        "axis1_w2_capped_at": 512,
+        "axis2_diverged": 0,
+        "axis2_log_partition_abs_error": 8.239254990652932e-10,
+        "axis2_stationary_samples": 51712,
+        "axis3a_events_model": 512,
+        "axis3a_events_true": 512,
+        "axis3a_horizon": 20.0,
+        "axis3b_model_D": 0.09921607375144958,
+        "axis3b_model_D_is_constant_approximation": 1,
+        "axis3b_target": 0.0,
+        "axis3b_true_D": 0.125,
+        "axis4_cases": 512,
+        "f2_collapsed": 0,
+        "f2_fall": -0.015519976615905762,
+        "f2_fall_stderr": 0.0002817090827020289,
+        "f2_half_lives": -0.03480878919480197,
+        "f2_rho": 0.87229786051681,
+        "f2_rho_stderr": 0.13018891098082389,
+        "g_norm_final": 0.6525538563728333,
+        "g_norm_floor": 0.0014142135623730952,
+        "g_norm_head": 0.6369308233261108,
+        "g_norm_tail": 0.6524507999420166,
+        "g_norm_tail_over_floor": 461.35238502958737,
+        "g_norm_trajectory_len": 60,
+        "nfe_diffusion_axis1": 402,
+        "nfe_solver_steps_axis1": 400,
+        "wall_clock_train_s": 12.857956833904609
+      },
+      "seed": 1,
+      "status": "ok"
+    }
+  ],
+  "seed_count_meets_prereg_minimum": false,
+  "seeds": [
+    0,
+    1
+  ],
+  "verdict": "null (n_seeds < 5): exp 1 exercises the comparison machinery and reports no comparison. \u00a78.4 makes a gap below the seed spread a null result and 2 seeds cannot resolve a spread."
+}

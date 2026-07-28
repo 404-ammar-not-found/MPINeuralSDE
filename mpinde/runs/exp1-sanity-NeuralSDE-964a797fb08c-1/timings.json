@@ -1,0 +1,38 @@
+{
+  "config_hash": "964a797fb08c14f3332f3b8f1a86e2edc3e58992045af9f4b12f8116035d74d7",
+  "device": "cpu",
+  "epochs": 60,
+  "eval_budget": {
+    "dt_eval": 0.005,
+    "n_bootstrap_mc": 100,
+    "n_ics": 16,
+    "n_long_paths": 512,
+    "n_paths": 256,
+    "t_long": 20.0,
+    "w2_max_samples": 512
+  },
+  "memory": {
+    "process_peak_rss_bytes": 2075017216.0,
+    "process_peak_rss_raw": 2075017216.0
+  },
+  "method": "NeuralSDE",
+  "n_params": 38148,
+  "nfe_axis1_drift": 402,
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "run_dir": "/Users/ammarnagri/Documents/GitHub/MPINeuralODE/mpinde/runs/exp1-sanity-NeuralSDE-964a797fb08c-1",
+  "seed": 1,
+  "timings_s": {
+    "axis1_s": 18.366640750085935,
+    "axis2_s": 6.0585725830169395,
+    "axis3a_s": 5.084467249922454,
+    "axis3b_s": 0.049797333078458905,
+    "axis4_s": 0.005021042074076831,
+    "axis5_s": 0.0019019159954041243,
+    "axis6_s": 3.658398054540157e-05,
+    "epochs_per_s": 5.251511343904199,
+    "eval_total_s": 29.566437458153814,
+    "train_s": 11.425282375072129,
+    "train_s_per_epoch": 0.19042137291786881
+  },
+  "torch": "2.13.0"
+}

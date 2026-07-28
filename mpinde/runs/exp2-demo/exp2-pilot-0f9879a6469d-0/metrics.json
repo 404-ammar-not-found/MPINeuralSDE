@@ -1,0 +1,19 @@
+{
+  "any_collapsed": 0,
+  "coupling_status": "blocked",
+  "d_paired": -6.906219924125601,
+  "gap": -0.01920566829297064,
+  "gap_mc_stderr": 0.005558815234750122,
+  "gap_rival": "mic",
+  "min_attainable_p": 0.25,
+  "n_runs": 12,
+  "null_floor": -0.0012819818965004125,
+  "null_floor_stderr": 0.002038194821624558,
+  "p_perm_paired": 0.25,
+  "reason": "the combined cell was WORSE than 'mic' at pilot length (gap -0.01921, beyond the 0.00536 null floor); \u00a76's closure claim requires it to beat BOTH single ingredients, and no seed count detects an effect of the wrong sign. Reduced epochs could in principle reverse this, so the defensible reading is 'not demonstrated', not 'disproved'.",
+  "seconds_per_epoch": 0.8014293427786712,
+  "seed_sd": 0.002780923356622223,
+  "seeds_required": -1,
+  "seeds_required_conservative": -1,
+  "verdict": "NO-GO"
+}

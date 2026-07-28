@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "-"
+  ],
+  "config_hash": "e15faac485440f89f3e0405daa3373f6b78ed35dacc24fbfd0316600bc323aec",
+  "finished_utc": "2026-07-27T10:37:57Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [
+      "M .gitignore",
+      " M CLAUDE.md",
+      "?? RESEARCH_BRIEF.md",
+      "?? docs/cloud_plan.md",
+      "?? mpinde/",
+      "?? scripts/cloud/"
+    ],
+    "root": "/Users/ammarnagri/Documents/GitHub/MPINeuralODE",
+    "sha": "3e5d737aa11dcef7d1e24a692dd2c018404a95d3"
+  },
+  "method": "MPINeuralSDE",
+  "name": "exp2-coupling-drift_diffusion",
+  "seed": 0,
+  "started_utc": "2026-07-27T10:37:57Z",
+  "status": "raised:NotImplementedError",
+  "system": "schlogl"
+}

@@ -1,0 +1,3 @@
+# config.env holds a live instance's ssh host, port and (later) a provider token.
+# The tracked record of the knobs is config.env.example.
+config.env

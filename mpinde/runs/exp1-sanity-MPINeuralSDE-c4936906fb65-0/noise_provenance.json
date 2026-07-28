@@ -1,0 +1,16 @@
+{
+  "antithetic": false,
+  "dt_hint": 0.005,
+  "entropy": 2018387688,
+  "halfway_tree": false,
+  "levy_area_approximation": "none",
+  "seed": 0,
+  "size": [
+    4096,
+    2
+  ],
+  "stream": "eval:axis1",
+  "t0": 0.0,
+  "t1": 2.0,
+  "tol": 0.0
+}

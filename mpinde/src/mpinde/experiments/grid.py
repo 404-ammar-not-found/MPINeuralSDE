@@ -1,0 +1,714 @@
+r"""The pre-registered ablation grid of §6, enumerated honestly.
+
+Paper section: §6 (*"the ablation grid **is** the paper"*), §8.2 (pre-register before
+comparing), §9 (*"baseline sandbagging -- the most common fake result in this literature"*).
+
+What this module is
+===================
+
+One function, :func:`enumerate_cells`, turns the registered grid
+
+.. code-block:: text
+
+    { physics in (none, drift, drift+diffusion coupling, Fokker-Planck, martingale) }   5
+        x { MIC in (off, on) }                                                          2
+        x { data loss in the F1 admissible set }                                        6
+        x { seed in (0,1,2,3,4) }                                                       5
+        = 300 runs per testbed
+    + { 10 registered baselines B1-B10 } x { 5 seeds }                                 50
+                                                                                  --------
+    enumerated per testbed                                                            350
+    x 4 testbeds (Tiers 1, 3, 2, 4)                                                 1,400
+
+into a list of :class:`Cell` objects, each carrying the :class:`~mpinde.core.config.RunConfig`
+that would produce it and an :class:`Impl` verdict saying whether the code to run it exists
+**today**.
+
+Enumerated cells are not training runs -- reconcile before budgeting
+====================================================================
+
+The 1,400 above is the number of *rows in the paper's tables*.  The number of *trainings*
+that cost money is **1,320**, and the difference is not rounding:
+
+.. code-block:: text
+
+    1,400 enumerated
+    -   80 B1-B4 duplicates (4 baselines x 5 seeds x 4 testbeds)
+    = 1,320 distinct configs == distinct training runs
+
+Baselines B1-B4 (plain Neural SDE / +physics / +MIC / MPINeuralSDE) **are** four grid cells:
+``physics in (none, drift) x MIC in (off, on)`` at :data:`HEADLINE_DATA_LOSS`.  Their
+:meth:`Cell.config` returns the grid twin's config unchanged, so the two rows share a config
+hash, the runner trains them once, and both rows are populated from that one run.
+
+For the same reason the "1,380 runs" figure in the experiment plan does not reproduce here.
+That figure is ``(300 grid + 45 baselines) x 4`` with 45 = 9 baselines x 5 seeds; it counts
+B1-B4 as separate from the grid (they are not: -80) and omits the B10 structured oracle
+(+20).  ``1,380 - 80 + 20 = 1,320``.  The corrected number is the one :func:`coverage`
+returns and the one the cost model must be applied to.
+
+
+Why the ``IMPLEMENTED`` / ``NOT YET IMPLEMENTED`` flag exists
+============================================================
+
+Most of this grid cannot be run today.  ``sde/train.py`` implements one data loss
+(``pathwise_mse``, which §4 F1 says is *inadmissible* without declared common random
+numbers), one physics anchor (``drift``) and one continuity form (``pointwise``, which §4 F2
+says is the variance-collapse failure mode).  ``baselines/`` is empty.
+
+The dangerous alternative is a runner that silently substitutes what it has for what was
+asked: the ledger row then names an objective that was never optimised (§8.1) and the missing
+baselines score whatever an unrun model scores, which is §9's "baseline sandbagging" verbatim.
+So every cell is classified, and the classification is **derived from the trainer's own
+registry**, never from a second hand-written list here:
+
+* data loss / physics anchor / continuity form -> :func:`_trainer_accepts` calls
+  ``sde.train``'s own ``_check_implemented``.  When another agent implements ``em_nll``, 60
+  cells per testbed flip to ``IMPLEMENTED`` with no edit to this file, and this file can never
+  disagree with the trainer about what exists.
+* baselines -> :func:`importlib.util.find_spec` on the module each baseline is registered to
+  live in.  The module path is therefore a contract with whoever implements it.
+
+A cell that is not implemented is **not** dropped from the enumeration.  §8.7 and the
+PREREGISTRATION amendment rule both require a missing cell to be visible as *not run* rather
+than absent.
+
+Pre-registration status of the level sets below
+==============================================
+
+``PREREGISTRATION.md`` §5 registers the physics and MIC axes as final, and registers the data
+loss axis as *"the exact enumerated level set is fixed by a dated amendment below **before**
+the first comparison run in that family"*.  **That amendment has not been written.**
+:data:`DATA_LOSSES` here is the literal six-item list of PREREGISTRATION §5 ("transition-density
+pseudo-likelihood, signature-kernel scoring rule, MMD, Sinkhorn on marginals, latent-SDE ELBO,
+SDE-GAN"), transcribed rather than chosen, so that transcribing it is not a smuggled decision.
+Two consequences a reader must not have to discover for themselves:
+
+1. ``pathwise_mse`` is **absent** from the grid: §4 F1 rules it inadmissible except under
+   declared CRN.  It is the only data loss implemented today, so today's implemented fraction
+   of the grid is exactly zero, and :func:`coverage` says so.
+2. ``elbo`` and ``gan`` name *architectures* (latent SDE, SDE-GAN) as much as objectives, and
+   they also appear as baselines B6 and B7.  A grid cell trains the MPINeuralSDE architecture
+   under that objective; the baseline trains the published architecture.  They are different
+   runs with different config hashes and are enumerated separately.
+
+Both points, and the ``weighting="gradnorm"`` choice recorded in :func:`Cell.config`, are
+pre-registration items: they must appear in a dated ``PREREGISTRATION.md`` amendment before
+the first comparison run, not after seeing a result.
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+from dataclasses import dataclass, replace
+from typing import Any
+
+from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
+from mpinde.core.protocols import BaseSystem, DiffusionHeadName, NoiseType
+
+__all__ = [
+    "BASELINES",
+    "DATA_LOSSES",
+    "HEADLINE_DATA_LOSS",
+    "MIC_LEVELS",
+    "PHYSICS_ANCHORS",
+    "SEEDS",
+    "TESTBEDS",
+    "Baseline",
+    "Cell",
+    "Impl",
+    "Testbed",
+    "build_system",
+    "coverage",
+    "enumerate_cells",
+    "testbed",
+]
+
+
+# ---------------------------------------------------------------------------
+# The registered axes (PREREGISTRATION.md §5)
+# ---------------------------------------------------------------------------
+
+#: §4 F11 (i)-(v) as five *levels of one axis*: "none" is the absence of the anchor, and the
+#: other four are the four anchor forms the brief names.  F11 (v) ("stationary-measure
+#: matching") is the fifth *form* but the brief's own five-level list for the grid is
+#: none/drift/drift+diffusion/Fokker-Planck/martingale, so that is what is registered here.
+#: These are different methods with different blind spots and are deliberately not collapsed
+#: into one on/off flag.
+PHYSICS_ANCHORS: tuple[str, ...] = (
+    "none",
+    "drift",
+    "drift_diffusion",
+    "fokker_planck",
+    "martingale",
+)
+
+MIC_LEVELS: tuple[bool, ...] = (False, True)
+
+#: PREREGISTRATION §5, transcribed.  See the module docstring for what is *not* in it and why.
+DATA_LOSSES: tuple[str, ...] = (
+    "em_nll",  # transition-density pseudo-likelihood (Euler); F1's first named family
+    "sig_kernel",  # signature-kernel scoring rule (Issa et al. 2023)
+    "mmd",  # MMD on marginals
+    "sinkhorn",  # entropic OT on marginals
+    "elbo",  # latent-SDE ELBO
+    "gan",  # SDE-GAN adversarial objective
+)
+
+#: The data loss the *decisive* cells are run at (see ``exp3_full`` for the ordering rule).
+#: ``em_nll``, because it is the one F1 family that is a drop-in replacement for L_data with
+#: no architectural change, it is ``SDEConfig``'s own default, and it is the objective the
+#: closure claim will be stated at.  Registered here so the priority ordering is a committed
+#: decision rather than a runtime argument.
+HEADLINE_DATA_LOSS = "em_nll"
+
+#: §8.4.  Five is the floor, not a target.
+SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
+
+#: The physics anchors whose closure quartet runs first.  ``drift`` because B1-B4 (the
+#: published method's own ablation arms) use it; ``drift_diffusion`` because it is the §3
+#: novelty.  Running both quartets first costs 10 extra runs per testbed and removes any
+#: dependence on guessing which one the paper's headline turns out to be.
+CLOSURE_ANCHORS: tuple[str, ...] = ("none", "drift", "drift_diffusion")
+
+
+# ---------------------------------------------------------------------------
+# Testbeds (§5 Tiers 1-4)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Testbed:
+    """One §5 tier: the ground-truth system plus the config fields it forces.
+
+    Only fields the *geometry of the system* determines are carried here.  Everything else
+    (epochs, lr, dt, dt_obs, t1, n_paths, architecture) is taken from
+    :class:`~mpinde.core.config.CoreConfig` / :class:`~mpinde.core.config.SDEConfig`
+    defaults and is therefore identical on all four testbeds -- which is what makes a
+    per-testbed cost measurement transferable and a cross-testbed comparison exact by
+    construction rather than by convention.
+
+    Attributes:
+        tier: §5 tier number.
+        name: ``RunConfig.system``; also the greppable stem of the run directory.
+        target: ``"module:ClassName"`` of the ground-truth system, resolved by
+            :func:`build_system`.  A string, not the class, so a :class:`Cell` stays a
+            plain frozen dataclass that pickles into a worker process without importing
+            torch in the parent.
+        state_dim: ``D``.  Schlögl is 1-D; the other three are 2-D.
+        noise_type / diffusion_head: the *model's* diffusion parameterisation, matched to
+            the truth's noise structure.  ``general`` truth (Tier 2's non-diagonal
+            ``sigma(x)``, Tier 3's ``g gᵀ = S diag(h) Sᵀ``) needs the Cholesky head; a diagonal
+            head there is §4 F8's "diagonal parameterisations quietly fail".
+        ic_low / ic_high: the IC box.  Chosen from the system's own fixed points -- Tier 1
+            wells at ``(±¼, ±¼)``, Tier 2 wells at ``x₁ = ±1``, Tier 4 limit-cycle amplitude
+            ≈ 2, Tier 3 macroscopic roots ``0.214 / 1.039 / 3.747`` (computed from
+            ``Schlogl.macroscopic_roots()``, not guessed) -- and then **measured for §4 F12
+            viability**, which is not the same thing and which cut the Tier-1 box by half.
+
+            Measured 2026-07-27 on this machine, integrating each *true* system with the
+            trainer's own settings (``euler``, ``dt = 0.01``, ``t ∈ [0, 10]``) from an 11x11
+            lattice of ICs, over five independent Brownian realisations:
+
+            =========================  =========================================
+            Tier 1 half-width          reference paths finite
+            =========================  =========================================
+            2.00, 1.50                 0 / 5   -- the reference itself explodes
+            1.25                       5 / 5
+            1.00, 0.75                 5 / 5
+            =========================  =========================================
+
+            Tiers 2, 3 and 4 are finite over their full registered boxes.  Tier 1's drift
+            carries ``-16(x1+x2)^3``, so an explicit Euler step at ``dt = 0.01`` is unstable
+            once ``|x1+x2|`` is large, and at half-width 2 the *ground truth* diverges before
+            any model is involved.  The registered box is **±1.0**: one notch inside the
+            measured boundary, still containing both wells (±¼) and the saddle at the origin
+            with 4x margin.  §4 F12 -- a testbed that explodes scores every method on
+            garbage, and it would have done so silently in the ``L_data`` target.
+            Re-measure if ``dt``, ``t1`` or ``sigma`` changes; the ``dt`` sweep of
+            PREREGISTRATION §6 changes exactly the quantity this bound depends on.
+        signed_log_ics: whether the MIC sampler's log-uniform half draws signed magnitudes.
+            False only for Tier 3, whose state is a molecule count and cannot be negative.
+        priority: tie-break among testbeds, low first.  Tier 1 is the §5 primary testbed;
+            Tier 3 is "required if the drift-diffusion coupling head is a headline claim",
+            which it is (§3), so it outranks the two "strengthens the paper" tiers.
+    """
+
+    tier: int
+    name: str
+    target: str
+    state_dim: int
+    noise_type: NoiseType
+    diffusion_head: DiffusionHeadName
+    ic_low: tuple[float, ...]
+    ic_high: tuple[float, ...]
+    signed_log_ics: bool
+    priority: int
+
+
+TESTBEDS: tuple[Testbed, ...] = (
+    Testbed(
+        tier=1,
+        name="double_well_2d",
+        target="mpinde.systems.sde.double_well_2d:DoubleWell2D",
+        state_dim=2,
+        noise_type="diagonal",
+        diffusion_head="diagonal",
+        ic_low=(-1.0, -1.0),  # §4 F12: measured; ±1.5 diverges the reference. See Testbed.
+        ic_high=(1.0, 1.0),
+        signed_log_ics=True,
+        priority=0,
+    ),
+    Testbed(
+        tier=3,
+        name="schlogl_cle",
+        target="mpinde.systems.sde.chemical_langevin:Schlogl",
+        state_dim=1,
+        noise_type="general",
+        diffusion_head="cholesky",
+        ic_low=(0.05,),
+        ic_high=(5.0,),
+        signed_log_ics=False,
+        priority=1,
+    ),
+    Testbed(
+        tier=2,
+        name="double_well_multiplicative",
+        target="mpinde.systems.sde.double_well_multiplicative:DoubleWellMultiplicative",
+        state_dim=2,
+        noise_type="general",
+        diffusion_head="cholesky",
+        ic_low=(-2.0, -2.0),
+        ic_high=(2.0, 2.0),
+        signed_log_ics=True,
+        priority=2,
+    ),
+    Testbed(
+        tier=4,
+        name="stochastic_van_der_pol",
+        target="mpinde.systems.sde.stochastic_van_der_pol:StochasticVanDerPol",
+        state_dim=2,
+        noise_type="diagonal",
+        diffusion_head="diagonal",
+        ic_low=(-3.0, -3.0),
+        ic_high=(3.0, 3.0),
+        signed_log_ics=True,
+        priority=3,
+    ),
+)
+
+
+def testbed(name: str) -> Testbed:
+    """Look one up by :attr:`Testbed.name`."""
+    for tb in TESTBEDS:
+        if tb.name == name:
+            return tb
+    raise KeyError(f"unknown testbed {name!r}; known: {[t.name for t in TESTBEDS]}")
+
+
+def build_system(tb: Testbed) -> BaseSystem:
+    """Instantiate the ground-truth system at its **published default parameters**.
+
+    No parameter is overridden here.  Every constant of every testbed (``DoubleWell2D``'s
+    ``sigma = 0.5``, Schlögl's ``Ω = 20`` and rate constants, Van der Pol's ``μ = 1``) lives in
+    the system class next to the derivation that verifies it; re-specifying one here would
+    create a second place for it to be wrong.  A noise-amplitude sweep (PREREGISTRATION §6)
+    varies ``sigma`` deliberately and is a separate experiment, not this grid.
+    """
+    module_name, _, class_name = tb.target.partition(":")
+    cls = getattr(importlib.import_module(module_name), class_name)
+    system: BaseSystem = cls()
+    return system
+
+
+# ---------------------------------------------------------------------------
+# Baselines (PREREGISTRATION.md §4, brief §6)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """One registered baseline.
+
+    Attributes:
+        tag: ``B1``..``B10``, the PREREGISTRATION §4 identifier.
+        name: ledger ``method`` string.
+        role: why it is in the table (floor / ablation arm / proposed / ceiling / ...).
+        module: the module that must exist for this baseline to be runnable.  For B1-B4 it
+            is ``mpinde.sde.train`` (they are the trainer's own methods); for the rest it is
+            the ``baselines/`` module §7 assigns it, and the path is a **contract** with
+            whoever implements it -- change it here and the coverage report changes with it.
+        grid_equivalent: ``(physics, mic)`` when this baseline *is* a grid cell at
+            :data:`HEADLINE_DATA_LOSS`, else ``None``.  B1-B4 are exactly the physics x MIC
+            quartet at the drift anchor, so enumerating them separately would double-count
+            20 runs; the runner de-duplicates on config hash and reports the row twice.
+        ceiling: never counted as a competitor (§9 "oracle confusion").  A ceiling that
+            loses to the method is evidence of a bug, not a win.
+    """
+
+    tag: str
+    name: str
+    role: str
+    module: str
+    grid_equivalent: tuple[str, bool] | None = None
+    ceiling: bool = False
+
+
+BASELINES: tuple[Baseline, ...] = (
+    Baseline("B1", "NeuralSDE", "floor", "mpinde.sde.train", ("none", False)),
+    Baseline(
+        "B2", "NeuralSDE+phys", "ablation arm (closure)", "mpinde.sde.train", ("drift", False)
+    ),
+    Baseline("B3", "NeuralSDE+MIC", "ablation arm (closure)", "mpinde.sde.train", ("none", True)),
+    Baseline("B4", "MPINeuralSDE", "proposed method", "mpinde.sde.train", ("drift", True)),
+    Baseline("B5", "SPINODE", "nearest related work", "mpinde.baselines.spinode"),
+    Baseline("B6", "LatentSDE", "required", "mpinde.baselines.latent_sde"),
+    Baseline("B7", "SDE-GAN", "required (or documented omission)", "mpinde.baselines.sde_gan"),
+    Baseline("B8", "SigKernelSDE", "required", "mpinde.baselines.sig_kernel_sde"),
+    Baseline(
+        "B9",
+        "MPINeuralODE-on-SDE-data",
+        "most important possible negative result",
+        "mpinde.baselines.ode_on_sde",
+    ),
+    Baseline(
+        "B10",
+        "StructuredSDEOracle",
+        "CEILING for reference, never a defeated competitor (§9)",
+        "mpinde.baselines.structured_oracle",
+        ceiling=True,
+    ),
+)
+
+#: Extra dependency a baseline needs beyond its own module.  Checked separately so the
+#: coverage report can distinguish "nobody wrote it" from "written, but ``pip install``
+#: missing" -- two different blockers with two different fixes.
+_EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
+    "B8": ("sigkernel",),
+}
+
+
+# ---------------------------------------------------------------------------
+# Implementation status
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Impl:
+    """Whether a cell can be run **today**, and if not, exactly what is missing.
+
+    ``reasons`` is a tuple because a single cell can be blocked by several things at once
+    (e.g. an unimplemented data loss *and* an unimplemented continuity form); reporting only
+    the first would understate the work and let a coverage number drift upward while nothing
+    became runnable.
+    """
+
+    implemented: bool
+    reasons: tuple[str, ...] = ()
+
+    @property
+    def label(self) -> str:
+        return "IMPLEMENTED" if self.implemented else "NOT YET IMPLEMENTED"
+
+
+def _trainer_accepts(field_name: str, value: str) -> str:
+    """``""`` if ``sde.train`` implements ``cfg.sde.<field_name> = value``, else why not.
+
+    Asks the trainer, by calling the very function it uses to reject an unimplemented
+    setting.  A second list in this module would be a second source of truth about what
+    exists, and the failure mode of a stale copy here is precisely the one §9 calls baseline
+    sandbagging: a cell reported as run, scoring whatever a substituted objective scores.
+    """
+    from mpinde.sde.train import _check_implemented
+
+    try:
+        _check_implemented(field_name, value)
+    except NotImplementedError as exc:
+        return str(exc).split(". Wave 0")[0]
+    except KeyError:  # not a field the trainer knows at all
+        return f"cfg.sde.{field_name} is not a field sde.train validates"
+    return ""
+
+
+def _module_exists(dotted: str) -> bool:
+    try:
+        return importlib.util.find_spec(dotted) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+# ---------------------------------------------------------------------------
+# A cell
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One enumerated run: a point of the grid, or a baseline, at one seed.
+
+    Frozen and picklable with no torch objects inside, so a cell crosses a
+    ``ProcessPoolExecutor`` boundary unchanged and the worker rebuilds the system itself.
+    """
+
+    kind: str  # "grid" | "baseline"
+    testbed: str
+    seed: int
+    physics: str
+    mic: bool
+    data_loss: str
+    baseline: str = ""  # Baseline.tag, "" for grid cells
+
+    # -- identity ----------------------------------------------------------
+
+    @property
+    def label(self) -> str:
+        """Human-readable name; also ``RunConfig.name``, so run dirs are greppable."""
+        if self.kind == "baseline":
+            return f"{self.testbed}.{self.baseline}"
+        mic = "MIC" if self.mic else "noMIC"
+        return f"{self.testbed}.{self.physics}.{mic}.{self.data_loss}"
+
+    @property
+    def method(self) -> str:
+        """The ``sde.train`` method string this cell corresponds to.
+
+        The two boolean flags of the published method (§2) are recovered from the two grid
+        axes: an anchor other than ``none`` turns ``L_phys`` on, ``mic`` turns the shooting
+        curriculum on.  Baselines B5-B10 are not ``sde.train`` methods and return their own
+        name, which is what lands in the ledger's ``method`` column.
+        """
+        if self.kind == "baseline" and self.baseline not in ("B1", "B2", "B3", "B4"):
+            return _baseline(self.baseline).name
+        phys = self.physics != "none"
+        if phys and self.mic:
+            return "MPINeuralSDE"
+        if phys:
+            return "NeuralSDE+phys"
+        if self.mic:
+            return "NeuralSDE+MIC"
+        return "NeuralSDE"
+
+    # -- config ------------------------------------------------------------
+
+    def config(self) -> RunConfig:
+        r"""The frozen :class:`~mpinde.core.config.RunConfig` this cell runs under.
+
+        Everything not forced by the cell or the testbed is left at its dataclass default,
+        so a diff between two cells' ``config.json`` shows exactly the axes that differ.
+        The four deliberate departures from the defaults, each traceable to the brief:
+
+        * ``out_wrapper="softclamp"`` -- §4 F9.  A saturating ``clamp`` has exactly zero
+          gradient at the boundary, and stochastic excursions reach the boundary far more
+          often than deterministic orbits, so the guard that was provably inert in the ODE
+          setting is an active training killer here.
+        * ``weighting="gradnorm"`` -- §4 F7.  The data-loss axis puts a log-likelihood, a
+          kernel score, an MMD and an OT cost in the same table; a **fixed** ``λ_phys``
+          cannot be dimensionally meaningful across all six, so the physics-anchor
+          comparison would be confounded by units alone.  Gradient-norm balancing is one of
+          the three remedies F7 names, and ``Weighting.effective()`` is logged every epoch,
+          so what gets reported is the measured weight, not a config field.  **This is a
+          pre-registration item** (see module docstring).
+        * ``ic_sampler="mic"`` on MIC cells -- the sampler object itself is built by the
+          runner (``core.ic_samplers`` exposes no name→object factory by design); this field
+          records *which* curriculum the run used.
+        * ``lambda_phys=0`` on ``physics="none"`` cells -- the term is absent from the
+          objective anyway (``sde.train`` builds the weighting over active terms only), so
+          this changes nothing that runs; it makes ``config.json`` unambiguous to a reader
+          who did not also open ``train.py`` to learn that ``physics_anchor`` is inert when
+          the method carries no physics term.
+
+        ``physics_anchor`` is still written as ``"drift"`` on a ``physics="none"`` cell,
+        because ``sde.train`` validates that field unconditionally and rejects ``"none"``.
+        With ``lambda_phys=0`` and a method that carries no ``phys`` term, it is inert.
+
+        **B1-B4 return their grid twin's config byte for byte**, including ``name`` and
+        ``notes``, so the two enumerated cells share a config hash and the runner trains
+        them once.  The alternative -- a distinguishing ``name`` -- would make the hash
+        differ and quietly buy 80 duplicate trainings of an identical configuration across
+        the four testbeds.  Nothing is lost: ``Baseline.name`` for B1-B4 is exactly the
+        ``method`` string the twin already records in the ledger.
+        """
+        base = _baseline(self.baseline) if self.kind == "baseline" else None
+        if base is not None and base.grid_equivalent is not None:
+            physics, mic = base.grid_equivalent
+            return Cell("grid", self.testbed, self.seed, physics, mic, self.data_loss).config()
+        tb = testbed(self.testbed)
+        core = CoreConfig(
+            seed=self.seed,
+            state_dim=tb.state_dim,
+            out_wrapper="softclamp",
+            mic=self.mic,
+            ic_sampler="mic" if self.mic else "uniform",
+            ic_low=tb.ic_low,
+            ic_high=tb.ic_high,
+        )
+        sde = SDEConfig(
+            noise_type=tb.noise_type,
+            diffusion_head=tb.diffusion_head,
+            data_loss=self.data_loss,
+            continuity_loss="lna",  # §4 F2: pointwise segment-end matching biases g_φ → 0
+            physics_anchor="drift" if self.physics == "none" else self.physics,
+            weighting="gradnorm",
+            lambda_phys=0.0 if self.physics == "none" else SDEConfig().lambda_phys,
+        )
+        return RunConfig(
+            name=self.label,
+            method=self.method,
+            system=self.testbed,
+            notes=f"exp3 {self.kind} cell; tier {tb.tier}",
+            core=core,
+            sde=sde,
+            eval=replace(EvalConfig(), seeds=SEEDS),
+        )
+
+    # -- status ------------------------------------------------------------
+
+    def impl(self) -> Impl:
+        """Can this cell be run today?  Derived, never hand-maintained -- see module docs."""
+        if self.kind == "baseline":
+            base = _baseline(self.baseline)
+            if base.grid_equivalent is None:
+                reasons = []
+                if not _module_exists(base.module):
+                    reasons.append(f"{base.tag} needs {base.module}, which does not exist")
+                for dep in _EXTRA_REQUIREMENTS.get(base.tag, ()):
+                    if not _module_exists(dep):
+                        reasons.append(f"{base.tag} needs the {dep!r} package, not installed")
+                return Impl(not reasons, tuple(reasons))
+        reasons = []
+        for field_name, value, active in (
+            ("data_loss", self.data_loss, True),
+            ("physics_anchor", self.physics, self.physics != "none"),
+            ("continuity_loss", "lna", self.mic),
+        ):
+            if not active:
+                continue
+            why = _trainer_accepts(field_name, value)
+            if why:
+                reasons.append(why)
+        return Impl(not reasons, tuple(reasons))
+
+
+def _baseline(tag: str) -> Baseline:
+    for base in BASELINES:
+        if base.tag == tag:
+            return base
+    raise KeyError(f"unknown baseline {tag!r}")
+
+
+# ---------------------------------------------------------------------------
+# Enumeration
+# ---------------------------------------------------------------------------
+
+
+def enumerate_cells(
+    testbeds: tuple[Testbed, ...] = TESTBEDS,
+    seeds: tuple[int, ...] = SEEDS,
+) -> list[Cell]:
+    """Every cell of the pre-registered grid, on every testbed, at every seed.
+
+    Order here is enumeration order (testbed, then grid, then baselines); the *execution*
+    order is a separate, deliberate decision and lives in
+    :func:`mpinde.experiments.exp3_full.plan`.
+
+    Args:
+        testbeds: which §5 tiers to enumerate.  Defaults to all four.
+        seeds: §8.4 requires ≥ 5 for anything reported.  A shorter tuple is legal here
+            (a pilot is not a reported result) and the runner labels it as such.
+    """
+    cells: list[Cell] = []
+    for tb in testbeds:
+        for physics in PHYSICS_ANCHORS:
+            for mic in MIC_LEVELS:
+                for data_loss in DATA_LOSSES:
+                    cells += [
+                        Cell("grid", tb.name, seed, physics, mic, data_loss) for seed in seeds
+                    ]
+        for base in BASELINES:
+            physics, mic = base.grid_equivalent or ("none", False)
+            cells += [
+                Cell("baseline", tb.name, seed, physics, mic, HEADLINE_DATA_LOSS, base.tag)
+                for seed in seeds
+            ]
+    return cells
+
+
+def coverage(cells: list[Cell]) -> dict[str, Any]:
+    """Summarise what is runnable today, and count distinct configs, not enumerated rows.
+
+    ``n_distinct`` is the number that costs money: two enumerated cells with the same config
+    hash (a baseline and its grid twin -- see :attr:`Baseline.grid_equivalent`) are one
+    training run reported under two names.  ``n_cells`` is the number the paper's grid table
+    has rows for.  Reporting only one of the two is how a grid quietly shrinks.
+    """
+    hashes: dict[str, str] = {}
+    blocked: dict[str, int] = {}
+    n_impl = 0
+    for cell in cells:
+        status = cell.impl()
+        n_impl += status.implemented
+        for reason in status.reasons:
+            blocked[reason] = blocked.get(reason, 0) + 1
+        hashes.setdefault(cell.config().config_hash(), cell.label)
+    return {
+        "n_cells": len(cells),
+        "n_distinct": len(hashes),
+        "n_duplicated": len(cells) - len(hashes),
+        "n_implemented": n_impl,
+        "n_not_implemented": len(cells) - n_impl,
+        "blocked_by": dict(sorted(blocked.items(), key=lambda kv: -kv[1])),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Runnable check (`python -m mpinde.experiments.grid`)
+# ---------------------------------------------------------------------------
+
+
+def _selfcheck() -> None:
+    """Assert the enumeration is the registered one and that the status flag is live."""
+    cells = enumerate_cells()
+    grid = [c for c in cells if c.kind == "grid"]
+    base = [c for c in cells if c.kind == "baseline"]
+
+    expected_grid = len(PHYSICS_ANCHORS) * len(MIC_LEVELS) * len(DATA_LOSSES) * len(SEEDS)
+    assert expected_grid == 300, expected_grid
+    assert len(grid) == expected_grid * len(TESTBEDS) == 1200, len(grid)
+    assert len(base) == len(BASELINES) * len(SEEDS) * len(TESTBEDS) == 200, len(base)
+
+    cov = coverage(cells)
+    # B1-B4 are grid cells at the headline data loss: 4 baselines x 5 seeds x 4 testbeds
+    # share a config hash with their twin and are trained once.
+    assert cov["n_cells"] == 1400, cov
+    assert cov["n_duplicated"] == 80, cov
+    assert cov["n_distinct"] == 1200 + 6 * len(SEEDS) * len(TESTBEDS) == 1320, cov
+    # Asserted, not commented, so a silent change to any axis cannot leave the budget
+    # arithmetic in the module docstring unchallenged.
+
+    # The status flag must be *derived*: every cell whose data loss is unimplemented must be
+    # blocked, and a cell using the one implemented loss must not be blocked for that reason.
+    assert all(not c.impl().implemented for c in grid), "grid cannot be runnable today"
+    probe = Cell("grid", "double_well_2d", 0, "drift", False, "pathwise_mse")
+    assert probe.impl().implemented, probe.impl().reasons
+    assert not Cell("grid", "double_well_2d", 0, "drift", True, "pathwise_mse").impl().implemented
+
+    # Every enumerated cell must produce a valid, constructible config.
+    for cell in (cells[0], cells[-1], probe):
+        cfg = cell.config()
+        assert cfg.config_hash() == RunConfig.from_dict(cfg.to_dict()).config_hash()
+
+    # Testbed geometry: every IC box must have one bound per state component.
+    for tb in TESTBEDS:
+        assert len(tb.ic_low) == len(tb.ic_high) == tb.state_dim, tb
+
+    print(
+        f"grid: {cov['n_cells']} cells, {cov['n_distinct']} distinct configs, "
+        f"{cov['n_implemented']} implemented, {cov['n_not_implemented']} NOT YET IMPLEMENTED"
+    )
+    for reason, count in list(cov["blocked_by"].items())[:5]:
+        print(f"  {count:5d}  {reason}")
+
+
+if __name__ == "__main__":  # pragma: no cover - runnable check, not part of the suite
+    _selfcheck()

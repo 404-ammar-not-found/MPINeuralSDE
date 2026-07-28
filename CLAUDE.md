@@ -10,7 +10,8 @@ Research codebase for **MPINeuralODE** — a Neural ODE trained with a physics-i
 
 ```bash
 pip install -e .                              # or: pip install -e ".[dev,plotting]"
-python -m pytest tests/test_smoke.py -q       # full suite (~30s CPU, 19 tests, deterministic)
+python -m pytest tests/test_smoke.py -q       # torch suite (~30s CPU, 19 tests, deterministic)
+python -m pytest tests/test_sde.py -q         # SDE suite (22 tests, skips wholesale without jax/diffrax)
 python -m pytest tests/test_smoke.py::<name>  # single test
 ruff check mpineuralode                        # lint (dev extra)
 mypy mpineuralode                              # types (dev extra)
@@ -19,6 +20,7 @@ python scripts/run_benchmark.py --logs-dir runs/v1                        # trai
 python scripts/run_benchmark.py --methods NN MPINODE --device cpu         # subset / force device
 python scripts/run_benchmark.py --replot-only --logs-dir runs/v1          # recompute metrics from cached best.pth
 mpineuralode                                                              # console script == run_benchmark.py
+python examples/run_three_systems.py                                      # LV + Lorenz-63 + FHN smoke demo
 ```
 
 `--device` is `auto|cpu|cuda|mps`; auto prefers cuda, then mps, then cpu. Full 5-method run is ~2h on one CPU core, <20min on CUDA.

@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "-"
+  ],
+  "config_hash": "598cd26a66435f1fe2545995e886a1b7b1dc85b5d4d12dbd55edc415ee2fa1f5",
+  "finished_utc": "2026-07-27T10:32:53Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [
+      "M .gitignore",
+      " M CLAUDE.md",
+      "?? RESEARCH_BRIEF.md",
+      "?? docs/cloud_plan.md",
+      "?? mpinde/",
+      "?? scripts/cloud/"
+    ],
+    "root": "/Users/ammarnagri/Documents/GitHub/MPINeuralODE",
+    "sha": "3e5d737aa11dcef7d1e24a692dd2c018404a95d3"
+  },
+  "method": "NeuralSDE+phys",
+  "name": "exp2-NeuralSDE+phys",
+  "seed": 2,
+  "started_utc": "2026-07-27T10:32:09Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}

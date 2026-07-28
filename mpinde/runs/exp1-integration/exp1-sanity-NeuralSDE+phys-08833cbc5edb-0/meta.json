@@ -1,0 +1,30 @@
+{
+  "argv": [
+    "scripts/run_exp1.py",
+    "--root",
+    "runs/exp1-integration",
+    "--out",
+    "runs/exp1-integration/exp1_summary-cpu.json"
+  ],
+  "config_hash": "08833cbc5edb792880e3f179d35e673863af0e018f4bbb8734a1b51645418872",
+  "finished_utc": "2026-07-27T11:45:59Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [
+      "M .gitignore",
+      " M CLAUDE.md",
+      "?? RESEARCH_BRIEF.md",
+      "?? docs/cloud_plan.md",
+      "?? mpinde/",
+      "?? scripts/cloud/"
+    ],
+    "root": "/Users/ammarnagri/Documents/GitHub/MPINeuralODE",
+    "sha": "3e5d737aa11dcef7d1e24a692dd2c018404a95d3"
+  },
+  "method": "NeuralSDE+phys",
+  "name": "exp1-sanity-NeuralSDE+phys",
+  "seed": 0,
+  "started_utc": "2026-07-27T11:45:25Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}

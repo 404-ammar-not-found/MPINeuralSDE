@@ -1,0 +1,46 @@
+EXPERIMENT 2 -- PILOT VERDICT: NO-GO
+  the combined cell was WORSE than 'mic' at pilot length (gap -0.01921, beyond the 0.00536 null floor); §6's closure claim requires it to beat BOTH single ingredients, and no seed count detects an effect of the wrong sign. Reduced epochs could in principle reverse this, so the defensible reading is 'not demonstrated', not 'disproved'.
+
+Spec: 50 epochs (full run: 3000, reduction 60x), seeds (0, 1, 2), Tier-1 double well sigma=0.5, device=cpu
+Score: mean per-IC energy distance on 12 validation ICs x 48 paths (lower is better)
+  measured null floor (truth vs truth): -0.00128 +/- 0.00204
+
+(a) VARIANCE COLLAPSE (§4 F2)
+  any cell collapsed: False
+    base  collapsed=False  half_lives=+0.02  tail/floor=442.6
+    both  collapsed=False  half_lives=+0.02  tail/floor=442.7
+    mic   collapsed=False  half_lives=+0.03  tail/floor=441.9
+    phys  collapsed=False  half_lives=+0.00  tail/floor=448.8
+
+(b) CLOSURE EFFECT (§6)
+    base  n=3  mean=0.02413  seed_sd=0.00193  mc_stderr=0.00401
+    phys  n=3  mean=0.03932  seed_sd=0.00346  mc_stderr=0.00454
+    mic   n=3  mean=0.02317  seed_sd=0.00274  mc_stderr=0.00397
+    both  n=3  mean=0.04238  seed_sd=0.00214  mc_stderr=0.00389
+  gap (better single 'mic' minus combined) = -0.01921
+    95% bootstrap CI      -0.02143 .. -0.01711   (UNRELIABLE at this n)
+    seed spread (§8.4)    0.00278   gap clears it: False
+    MC error   (§8.5)     0.00556   gap clears it: False
+    paired effect d_z     -6.906  (unpaired d -7.804)
+    exact permutation p   0.2500 paired / 0.1000 unpaired
+    SEEDS REQUIRED        None (paired, 95%/80%); conservative None; unpaired None
+    note: n=3: normality of the per-seed differences is assumed, not tested -- Shapiro-Wilk has no useful power here. The permutation p-values below assume only exchangeability and are the assumption-light reading.
+    note: n=3: the bootstrap interval enumerates all 27 resamples but is built from only 3 distinct observations; read it as an order of magnitude.
+    note: smallest two-sided permutation p this design can produce: 0.25 (paired), 0.1 (unpaired). A p-value at that floor is not significance, it is saturation.
+    note: the combined cell did NOT beat 'mic' at pilot length (gap=-0.01921); no seed count detects an effect of the wrong sign.
+
+(c) DRIFT-DIFFUSION COUPLING (§3, Tier 3)
+  status: blocked
+    - physics_anchor='drift', seed=0: model noise_dim=1 != system noise_dim=4: one Brownian path drives both (CRN, §4 F1), so they must be driven by the same number of channels.
+    - physics_anchor='drift_diffusion', seed=0: cfg.sde.physics_anchor='drift_diffusion': 'drift_diffusion' is planned but not implemented: it is the FDT/CLE coupling (§3, §4 F11 ii) -- sde/losses/physics.py. Wave 0 implements only ('drift',). Set the config field explicitly rather than expecting a substitute -- a silently swapped objective makes the ledger row wrong (§8.1).
+
+COST (measured)
+  0.801 s/epoch, 40.1 s/run at 50 epochs, 481 s total for 12 runs
+  projection to 3000 epochs: 2404 s/run (= measured s/epoch x 3000; assumes constant per-epoch cost, excludes evaluation and any other device)
+
+CAVEATS
+  - A reduced-epoch pilot is a reliable kill-switch and a weak green light: a GO says the effect was visible early, not that it survives to convergence, on the reported ICs, on the other three testbeds, or against the nine required baselines (§6).
+  - The required-seed count is a LOWER bound on the seeds the full run needs if the epoch reduction under-separates the methods, which is the expected direction; it can bias the other way if a cell converges faster but plateaus in the same place. A reduced-epoch run cannot tell which happened.
+  - f_phys defaults to the exact generating drift, which is the most favourable possible physics anchor (§9 circularity). A GO under exact physics is therefore weaker evidence than it looks, while a NO-GO under exact physics is stronger: an anchor that does not help when it is perfect will not help when it is approximate.
+  - Only one data loss (pathwise_mse, admissible here solely because the training loop supplies common random numbers -- §4 F1) and one physics anchor (drift) are implemented. The §6 grid's 6-data-loss and 5-anchor axes are untested by this pilot and by anything else.
+  - Scores are on the pilot's own validation ICs (§8.3). Nothing here has touched a reported test set, and no number from this pilot may be reported as a result.

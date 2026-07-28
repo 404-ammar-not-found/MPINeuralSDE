@@ -1,0 +1,344 @@
+{
+  "caveats": [
+    "A reduced-epoch pilot is a reliable kill-switch and a weak green light: a GO says the effect was visible early, not that it survives to convergence, on the reported ICs, on the other three testbeds, or against the nine required baselines (\u00a76).",
+    "The required-seed count is a LOWER bound on the seeds the full run needs if the epoch reduction under-separates the methods, which is the expected direction; it can bias the other way if a cell converges faster but plateaus in the same place. A reduced-epoch run cannot tell which happened.",
+    "f_phys defaults to the exact generating drift, which is the most favourable possible physics anchor (\u00a79 circularity). A GO under exact physics is therefore weaker evidence than it looks, while a NO-GO under exact physics is stronger: an anchor that does not help when it is perfect will not help when it is approximate.",
+    "Only one data loss (pathwise_mse, admissible here solely because the training loop supplies common random numbers -- \u00a74 F1) and one physics anchor (drift) are implemented. The \u00a76 grid's 6-data-loss and 5-anchor axes are untested by this pilot and by anything else.",
+    "Scores are on the pilot's own validation ICs (\u00a78.3). Nothing here has touched a reported test set, and no number from this pilot may be reported as a result."
+  ],
+  "collapse": {
+    "any_collapsed": false,
+    "collapsed_cells": [],
+    "per_cell": {
+      "base": {
+        "collapsed": false,
+        "half_lives": 0.01802333668014087,
+        "tail_over_floor": 442.56542730585636
+      },
+      "both": {
+        "collapsed": false,
+        "half_lives": 0.01951323043130683,
+        "tail_over_floor": 442.7212273460617
+      },
+      "mic": {
+        "collapsed": false,
+        "half_lives": 0.02603232335608951,
+        "tail_over_floor": 441.88985547107524
+      },
+      "phys": {
+        "collapsed": false,
+        "half_lives": 0.0015592718715749863,
+        "tail_over_floor": 448.82741218210185
+      }
+    },
+    "short_circuited": false
+  },
+  "cost": {
+    "extrapolation_factor": 60.0,
+    "n_runs": 12.0,
+    "projected_full_run_seconds": 2404.2880283360137,
+    "seconds_per_epoch": 0.8014293427786712,
+    "seconds_per_run": 40.07146713893356,
+    "total_seconds": 480.85760566720273
+  },
+  "coupling": {
+    "blockers": [
+      "physics_anchor='drift', seed=0: model noise_dim=1 != system noise_dim=4: one Brownian path drives both (CRN, \u00a74 F1), so they must be driven by the same number of channels.",
+      "physics_anchor='drift_diffusion', seed=0: cfg.sde.physics_anchor='drift_diffusion': 'drift_diffusion' is planned but not implemented: it is the FDT/CLE coupling (\u00a73, \u00a74 F11 ii) -- sde/losses/physics.py. Wave 0 implements only ('drift',). Set the config field explicitly rather than expecting a substitute -- a silently swapped objective makes the ledger row wrong (\u00a78.1)."
+    ],
+    "runs": [],
+    "status": "blocked"
+  },
+  "null_floor": {
+    "mc_stderr": 0.002038194821624558,
+    "value": -0.0012819818965004125
+  },
+  "power": {
+    "beats_mc_error": false,
+    "beats_seed_spread": false,
+    "bootstrap_reliable": false,
+    "cells": {
+      "base": {
+        "mc_stderr": 0.004012316212872594,
+        "mean": 0.02412906232579194,
+        "n": 3,
+        "name": "base",
+        "sd": 0.001934160375241594,
+        "sem": 0.001116688013301642,
+        "values": [
+          0.026362064940198677,
+          0.02297719365801129,
+          0.023047928379165843
+        ]
+      },
+      "both": {
+        "mc_stderr": 0.003893690503201812,
+        "mean": 0.042377018029126724,
+        "n": 3,
+        "name": "both",
+        "sd": 0.002139754490313041,
+        "sem": 0.0012353878309819446,
+        "values": [
+          0.04292915519668555,
+          0.04418659267705424,
+          0.04001530621364039
+        ]
+      },
+      "mic": {
+        "mc_stderr": 0.0039673166094182696,
+        "mean": 0.02317134973615609,
+        "n": 3,
+        "name": "mic",
+        "sd": 0.0027447515744074675,
+        "sem": 0.0015846830603428006,
+        "values": [
+          0.026301919912637143,
+          0.022034210630972523,
+          0.021177918664858603
+        ]
+      },
+      "phys": {
+        "mc_stderr": 0.004542341710119062,
+        "mean": 0.039315156472851574,
+        "n": 3,
+        "name": "phys",
+        "sd": 0.0034590649887601957,
+        "sem": 0.001997092102405109,
+        "values": [
+          0.042980030789423855,
+          0.038858093001700386,
+          0.036107345627430475
+        ]
+      }
+    },
+    "d_paired": -6.906219924125601,
+    "d_paired_lo": -14.185122360853995,
+    "d_unpaired": -7.804277743318956,
+    "gap": -0.01920566829297064,
+    "gap_ci": [
+      -0.0214341332383334,
+      -0.017106101608073975
+    ],
+    "mc_stderr": 0.005558815234750122,
+    "min_attainable_p_paired": 0.25,
+    "min_attainable_p_unpaired": 0.1,
+    "n_seeds": 3,
+    "normality_tested": false,
+    "notes": [
+      "n=3: normality of the per-seed differences is assumed, not tested -- Shapiro-Wilk has no useful power here. The permutation p-values below assume only exchangeability and are the assumption-light reading.",
+      "n=3: the bootstrap interval enumerates all 27 resamples but is built from only 3 distinct observations; read it as an order of magnitude.",
+      "smallest two-sided permutation p this design can produce: 0.25 (paired), 0.1 (unpaired). A p-value at that floor is not significance, it is saturation.",
+      "the combined cell did NOT beat 'mic' at pilot length (gap=-0.01921); no seed count detects an effect of the wrong sign."
+    ],
+    "p_paired": 0.25,
+    "p_unpaired": 0.1,
+    "rival": "mic",
+    "seed_sd": 0.002780923356622223,
+    "seeds_required": null,
+    "seeds_required_conservative": null,
+    "seeds_required_unpaired": null
+  },
+  "reason": "the combined cell was WORSE than 'mic' at pilot length (gap -0.01921, beyond the 0.00536 null floor); \u00a76's closure claim requires it to beat BOTH single ingredients, and no seed count detects an effect of the wrong sign. Reduced epochs could in principle reverse this, so the defensible reading is 'not demonstrated', not 'disproved'.",
+  "runs": [
+    {
+      "best_val_mse": 0.0405283160507679,
+      "cell": "both",
+      "collapsed": false,
+      "g_norm_tail": 0.6261023640632629,
+      "half_lives": 0.01951323043130683,
+      "method": "MPINeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-MPINeuralSDE-285d197c6cbf-0",
+      "score": 0.04292915519668555,
+      "score_mc_stderr": 0.0032545358325385063,
+      "seconds": 40.140863584005274,
+      "seed": 0,
+      "tail_over_floor": 442.7212273460617
+    },
+    {
+      "best_val_mse": 0.04086022824048996,
+      "cell": "both",
+      "collapsed": false,
+      "g_norm_tail": 0.638650643825531,
+      "half_lives": 0.0134960532262607,
+      "method": "MPINeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-MPINeuralSDE-dcd1fa0f037f-1",
+      "score": 0.04418659267705424,
+      "score_mc_stderr": 0.004208556368677113,
+      "seconds": 37.912643833085895,
+      "seed": 1,
+      "tail_over_floor": 451.5942010581874
+    },
+    {
+      "best_val_mse": 0.03987593948841095,
+      "cell": "both",
+      "collapsed": false,
+      "g_norm_tail": 0.6387731552124023,
+      "half_lives": 0.0022435095030779112,
+      "method": "MPINeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-MPINeuralSDE-a029a9e12480-2",
+      "score": 0.04001530621364039,
+      "score_mc_stderr": 0.004144698663420797,
+      "seconds": 33.47381295799278,
+      "seed": 2,
+      "tail_over_floor": 451.68082969061663
+    },
+    {
+      "best_val_mse": 0.04180086776614189,
+      "cell": "phys",
+      "collapsed": false,
+      "g_norm_tail": 0.6347378134727478,
+      "half_lives": 0.0015592718715749863,
+      "method": "NeuralSDE+phys",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+phys-2d463d655d65-0",
+      "score": 0.042980030789423855,
+      "score_mc_stderr": 0.001956750366903082,
+      "seconds": 34.06409512506798,
+      "seed": 0,
+      "tail_over_floor": 448.82741218210185
+    },
+    {
+      "best_val_mse": 0.04149772971868515,
+      "cell": "phys",
+      "collapsed": false,
+      "g_norm_tail": 0.647802984714508,
+      "half_lives": -0.005527418907315943,
+      "method": "NeuralSDE+phys",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+phys-5410e83930a3-1",
+      "score": 0.038858093001700386,
+      "score_mc_stderr": 0.003950467913548353,
+      "seconds": 39.864761624950916,
+      "seed": 1,
+      "tail_over_floor": 458.065883364514
+    },
+    {
+      "best_val_mse": 0.03998923674225807,
+      "cell": "phys",
+      "collapsed": false,
+      "g_norm_tail": 0.6447358131408691,
+      "half_lives": -0.009278024840275826,
+      "method": "NeuralSDE+phys",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+phys-598cd26a6643-2",
+      "score": 0.036107345627430475,
+      "score_mc_stderr": 0.0065164051362781045,
+      "seconds": 37.34569270804059,
+      "seed": 2,
+      "tail_over_floor": 455.89706554573127
+    },
+    {
+      "best_val_mse": 0.03960447758436203,
+      "cell": "mic",
+      "collapsed": false,
+      "g_norm_tail": 0.6249266266822815,
+      "half_lives": 0.020124182379192713,
+      "method": "NeuralSDE+MIC",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+MIC-c0d6232d782e-0",
+      "score": 0.026301919912637143,
+      "score_mc_stderr": 0.003825264997795331,
+      "seconds": 47.90374300000258,
+      "seed": 0,
+      "tail_over_floor": 441.88985547107524
+    },
+    {
+      "best_val_mse": 0.04111295938491821,
+      "cell": "mic",
+      "collapsed": false,
+      "g_norm_tail": 0.6341207504272461,
+      "half_lives": 0.022156761468257034,
+      "method": "NeuralSDE+MIC",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+MIC-80ddf0c08913-1",
+      "score": 0.022034210630972523,
+      "score_mc_stderr": 0.004906456225791016,
+      "seconds": 45.05567508295644,
+      "seed": 1,
+      "tail_over_floor": 448.391082718208
+    },
+    {
+      "best_val_mse": 0.03730461373925209,
+      "cell": "mic",
+      "collapsed": false,
+      "g_norm_tail": 0.6279441118240356,
+      "half_lives": 0.02603232335608951,
+      "method": "NeuralSDE+MIC",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE+MIC-366af004b7b4-2",
+      "score": 0.021177918664858603,
+      "score_mc_stderr": 0.0029176768565310116,
+      "seconds": 46.90039504203014,
+      "seed": 2,
+      "tail_over_floor": 444.02353967693927
+    },
+    {
+      "best_val_mse": 0.04102528467774391,
+      "cell": "base",
+      "collapsed": false,
+      "g_norm_tail": 0.6258820295333862,
+      "half_lives": 0.01802333668014087,
+      "method": "NeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE-49a98bd2f0bf-0",
+      "score": 0.026362064940198677,
+      "score_mc_stderr": 0.0038457656048378783,
+      "seconds": 43.43508891703095,
+      "seed": 0,
+      "tail_over_floor": 442.56542730585636
+    },
+    {
+      "best_val_mse": 0.04259061813354492,
+      "cell": "base",
+      "collapsed": false,
+      "g_norm_tail": 0.6360297322273254,
+      "half_lives": 0.017871330551353388,
+      "method": "NeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE-723cd947e7c2-1",
+      "score": 0.02297719365801129,
+      "score_mc_stderr": 0.0035110520740141583,
+      "seconds": 38.36265091702808,
+      "seed": 1,
+      "tail_over_floor": 449.74093669420574
+    },
+    {
+      "best_val_mse": 0.039170775562524796,
+      "cell": "base",
+      "collapsed": false,
+      "g_norm_tail": 0.6317247867584228,
+      "half_lives": 0.01734057748997075,
+      "method": "NeuralSDE",
+      "n_nonfinite_paths": 0,
+      "run_dir": "runs/exp2-demo/exp2-NeuralSDE-534e174e9405-2",
+      "score": 0.023047928379165843,
+      "score_mc_stderr": 0.0046020261214434295,
+      "seconds": 36.398182875011116,
+      "seed": 2,
+      "tail_over_floor": 446.69688056050643
+    }
+  ],
+  "spec": {
+    "coupling_epochs": 200,
+    "device": "cpu",
+    "dt": 0.01,
+    "dt_obs": 0.1,
+    "epochs": 50,
+    "full_epochs": 3000,
+    "lr": 0.001,
+    "mic_batch": 32,
+    "n_ics": 12,
+    "n_paths": 48,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "sigma": 0.5,
+    "t1": 10.0
+  },
+  "verdict": "NO-GO"
+}

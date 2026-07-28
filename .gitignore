@@ -78,3 +78,9 @@ pip-log.txt
 # OS
 .DS_Store
 *.log
+
+# mpinde/ (MPINDE research repo) overrides the two rules above that would
+# swallow its deliverables: RESEARCH_BRIEF.md §8.1 requires every reported
+# number to trace to a *committed* run dir, and §7 requires a committed paper/.
+!mpinde/runs/
+!mpinde/paper/*.tex
