@@ -131,6 +131,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from torch import Tensor
 
 from mpinde.core.config import CoreConfig, RunConfig
 from mpinde.core.ic_samplers import ICSampler, MICSampler, UniformSampler
@@ -140,7 +141,7 @@ from mpinde.core.seeding import SPLIT_SEEDS, SeedContext, split_context, split_s
 from mpinde.experiments import costing
 from mpinde.experiments.evaluation import six_axis_report
 from mpinde.experiments.exp3_full import run_config
-from mpinde.experiments.grid import HEADLINE_DATA_LOSS, Cell, testbed
+from mpinde.experiments.grid import HEADLINE_DATA_LOSS, Cell, Testbed, testbed
 from mpinde.experiments.power import (
     SEEDS_INFEASIBLE,
     SEEDS_REGISTERED,
@@ -152,7 +153,7 @@ from mpinde.experiments.power import (
 from mpinde.metrics.distributional import energy_distance
 from mpinde.sde.solvers import SDESolver
 from mpinde.sde.train import train
-from mpinde.systems.sde.chemical_langevin import Schlogl
+from mpinde.systems.sde.chemical_langevin import Brusselator, cle_residual
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
 __all__ = [
@@ -166,6 +167,7 @@ __all__ = [
     "PilotVerdict",
     "RuleOutcome",
     "coupling_probe",
+    "p3_distinguishable",
     "pilot_cell",
     "run_pilot",
 ]
@@ -200,7 +202,7 @@ STAGE = "pilot"
 
 #: The §5 tiers this pilot runs on, resolved from the Experiment-3 grid.
 TIER1 = testbed("double_well_2d")
-TIER3 = testbed("schlogl_cle")
+TIER3 = testbed("brusselator_cle")
 
 #: Config fields on which a pilot cell may differ from the Experiment-3 grid cell it is a
 #: reduced copy of, ``"<sub-config>.<field>"``.  Anything else and :func:`_tier1_cfg` refuses
@@ -268,11 +270,6 @@ VAL_IC_STREAM = split_stream("val", "ic")
 #: here would be a second thing to get wrong, and a pilot whose ICs are not the grid's ICs is
 #: scoring a different problem.
 IC_BOX = float(TIER1.ic_high[0])
-
-#: Tier-3 (Schlogl) IC box, likewise from the grid.  Wells at 0.214 and 3.747, barrier at
-#: 1.039 (``Schlogl.macroscopic_roots``).
-TIER3_IC_LO = float(TIER3.ic_low[0])
-TIER3_IC_HI = float(TIER3.ic_high[0])
 
 #: The cell rule P1 is about.  P1 names ``collapse_verdict(...).collapsed`` **on the
 #: MPINeuralSDE cell**, not on any cell: a plain ``NeuralSDE`` losing its diffusion is a
@@ -650,6 +647,19 @@ class PilotVerdict:
             f"  status: {self.coupling['status']}",
         ]
         lines += [f"    - {b}" for b in self.coupling.get("blockers", ())]
+        # Both halves of P3, printed separately.  P3 is a conjunction, so a reader who sees
+        # only "FIRE" cannot tell which axis refused -- and the two mean different things:
+        # axis 5 is won by construction, so axis 1 is where the verdict is actually decided.
+        if "cle_residual_mean" in self.coupling:
+            resid = self.coupling["cle_residual_mean"]
+            lines += [
+                f"  axis 1 (energy distance)  distinguishable: "
+                f"{self.coupling['axis1_distinguishable']}",
+                f"  axis 5 (CLE residual)     drift {resid['drift']:.6e} -> "
+                f"drift_diffusion {resid['drift_diffusion']:.6e}   better: "
+                f"{self.coupling['axis5_better']} (won by construction; see "
+                f"_cle_residual_score)",
+            ]
         lines += ["", "REGISTERED DECISION RULES (PREREGISTRATION.md P1-P5)"]
         for key in sorted(self.rules):
             r = self.rules[key]
@@ -808,9 +818,12 @@ def _tier1_cfg(spec: PilotSpec, method: str, seed: int) -> RunConfig:
 
 
 def _tier3_cfg(spec: PilotSpec, method: str, seed: int, anchor: str) -> RunConfig:
-    """Tier-3 (Schlogl CLE) config for the §3 coupling probe.  See :func:`coupling_probe`.
+    """Tier-3 (Brusselator CLE) config for the §3 coupling probe.  See :func:`coupling_probe`.
 
-    Also the grid's, at pilot length: same ``general`` noise, same Cholesky head, same IC box.
+    Also the grid's, at pilot length: same ``general`` noise, same head, same IC box.  That
+    head is ``"rectangular"`` with ``M = 4`` since 2026-07-29, not ``"cholesky"`` -- the CLE
+    is driven by one Brownian motion per *reaction* and the Brusselator is ``D = 2, R = 4``,
+    so the square head this line used to name could not be paired with the system at all.
     Note the grid leaves ``lambda_diff_coupling`` at its ``0.0`` default on *every* cell,
     including ``physics="drift_diffusion"``; the pilot used to override it to 1.0, which is
     precisely the kind of pilot-only setting that makes a verdict untransferable, so it no
@@ -884,6 +897,7 @@ def _ensemble_score(
     reference: BaseSystem,
     spec: PilotSpec,
     *,
+    box: Testbed,
     model_tag: str,
 ) -> tuple[float, float, int]:
     """Mean per-IC energy distance between ``model``'s and ``reference``'s terminal ensembles.
@@ -902,8 +916,22 @@ def _ensemble_score(
     device = torch.device(spec.device)
     dtype = torch.float32
     ctx = _eval_ctx(spec)
-    # The grid's own IC boxes, so the pilot scores on the region the graded run trains on.
-    box = TIER1 if reference.state_dim == 2 else TIER3
+    # `box` is the grid's own `Testbed`, passed in by the caller, so the pilot scores on the
+    # region the graded run trains on.
+    #
+    # It is a REQUIRED argument and not inferred, because inferring it is what went wrong.
+    # This line used to read `box = TIER1 if reference.state_dim == 2 else TIER3`, which was
+    # correct only for as long as Schlögl's `D = 1` made Tier 3 the unique non-2-D testbed.
+    # Tier 3 is now the Brusselator at `D = 2`, so that expression would have scored a
+    # chemical system on Tier 1's box `(-1,-1)-(1,1)` -- i.e. on negative concentrations --
+    # and it would have done so **silently**, returning a finite, meaningless score rather
+    # than raising.  Regression test:
+    # tests/test_physics_anchors.py::test_the_pilot_scores_each_tier_on_its_own_ic_box.
+    if len(box.ic_low) != reference.state_dim:
+        raise ValueError(
+            f"IC box {box.name!r} is {len(box.ic_low)}-D but the reference system is "
+            f"{reference.state_dim}-D: the pilot would score on the wrong region"
+        )
     ics = UniformSampler(box.ic_low, box.ic_high).sample(
         spec.n_ics, generator=ctx.fork(split_stream("val", "ic"))
     )
@@ -954,14 +982,14 @@ def _ensemble_score(
     return float(v.mean()), stderr, n_bad
 
 
-def _null_floor(spec: PilotSpec, system: BaseSystem) -> dict[str, float]:
+def _null_floor(spec: PilotSpec, system: BaseSystem, *, box: Testbed = TIER1) -> dict[str, float]:
     """The score of the truth against itself: the resolution limit of the comparison.
 
     The energy distance is a U-statistic and is unbiased, so this is zero in expectation;
     measuring it anyway is what turns "the gap is 0.004" into a statement, because a gap
     below this cannot be distinguished from two samples of the same law.
     """
-    value, stderr, _ = _ensemble_score(system, system, spec, model_tag="null")
+    value, stderr, _ = _ensemble_score(system, system, spec, box=box, model_tag="null")
     return {"value": value, "mc_stderr": stderr}
 
 
@@ -1067,7 +1095,7 @@ def _train_cell(
         seconds = time.perf_counter() - started
         model = result.load_best()
         score, stderr, n_bad = _ensemble_score(
-            model, system, spec, model_tag=f"{cell}-{seed}"
+            model, system, spec, box=TIER1, model_tag=f"{cell}-{seed}"
         )
         verdict = result.collapse()
         a3a, a3a_mc, a3b, a3b_mc, axes3_status = _axes_3ab(
@@ -1111,6 +1139,80 @@ def _train_cell(
 # ---------------------------------------------------------------------------
 
 
+def p3_distinguishable(*, axis1: bool, axis5: bool) -> bool:
+    """P3's registered combination rule: the coupling cell must win **both** axes.
+
+    ``PREREGISTRATION.md`` registers P3 on "the axis-5 CLE consistency residual **and** on the
+    axis-1 distributional metric", firing unless the coupling cell is better "on either".
+    This is that conjunction, and it exists as a named function only so it has a seam a test
+    can reach with both axes varying.
+
+    **That seam is not decoration.**  Asserting the conjunction on a live pilot's own output
+    is vacuous: the coupling arm wins axis 5 by construction (see :func:`_cle_residual_score`),
+    so ``axis5`` is ``True`` in every run this repository can currently produce, and
+    ``axis1 and True == axis1``.  A mutation narrowing the rule back to axis-1-only therefore
+    survives any check written against a real run -- measured twice, 2026-07-29.  The truth
+    table is what distinguishes them, and a truth table needs a function to call.
+    """
+    return axis1 and axis5
+
+
+def _cle_residual_score(
+    model: DynamicalSystem, reference: BaseSystem, spec: PilotSpec
+) -> float:
+    r"""P3's **axis-5** arm: the mean CLE feasibility residual of the learned pair, on
+    validation ICs.
+
+    ``P3`` is registered (``PREREGISTRATION.md``, "P3") on *both* "the axis-5 CLE consistency
+    residual **and** the axis-1 distributional metric", firing unless the coupling cell beats
+    the drift-only cell on either.  Until 2026-07-29 :func:`coupling_probe` compared only
+    axis 1, so the code was evaluating a rule the pre-registration does not contain.  This
+    closes that gap.
+
+    .. math::
+
+        \text{axis-5} = \big\langle \rho^2\big(f_\theta(z),\, g_\phi g_\phi^\top(z)\big)
+        \big\rangle_{z \sim \text{val ICs}} ,
+
+    the same :func:`~mpinde.systems.sde.chemical_langevin.cle_residual` the anchor trains on,
+    evaluated at ``t = 0`` on the tier's own registered IC box under the validation stream --
+    **not** read out of ``history["coupling"]``, which is a training-set quantity averaged
+    over the anchor's own sample points.
+
+    **Say the obvious thing out loud, because §9 calls it metric gaming: the
+    ``drift_diffusion`` arm minimises this residual directly and the ``drift`` arm does not,
+    so the coupling arm wins this axis by construction.**  Adding it can therefore only make
+    P3 *harder* to pass, never easier -- P3's verdict stays decided by axis 1.  It is
+    implemented because the registered rule says to compute it, not because it discriminates.
+    A near-zero value is a **feasibility** statement about ``(f, C)`` and is never to be
+    reported as recovered noise: the residual is blind to inflation of ``C`` (measured
+    ``1.9e-10`` relative at ``C x 1e6``) and, at the true ``C``, blind to a wrong drift.
+
+    Returns ``inf`` if ``reference`` is not a reaction network, so a caller that wires this
+    to a non-CLE tier gets a value that can never win rather than a silent zero.
+    """
+    stoich = getattr(reference, "stoichiometry", None)
+    omega = getattr(reference, "omega", None)
+    if not isinstance(stoich, Tensor) or omega is None:
+        return math.inf
+
+    device = torch.device(spec.device)
+    ctx = _eval_ctx(spec)
+    ics = UniformSampler(TIER3.ic_low, TIER3.ic_high).sample(
+        spec.n_ics, generator=ctx.fork(split_stream("val", "ic"))
+    )
+    ics = ics.to(device=device, dtype=torch.float32)
+    t = torch.zeros(ics.shape[0], device=device, dtype=torch.float32)
+    with torch.no_grad():
+        f = model.drift(t, ics)
+        g = model.diffusion(t, ics)
+        if g is None:  # a drift-only model has no covariance, hence no feasibility distance
+            return math.inf
+        cov = g @ g.transpose(-1, -2)
+        rho2 = cle_residual(stoich.to(device), f, cov, float(omega))
+    return float(rho2.mean())
+
+
 def coupling_probe(
     spec: PilotSpec,
     *,
@@ -1119,28 +1221,36 @@ def coupling_probe(
 ) -> dict[str, Any]:
     """§3: is the drift-diffusion coupling head distinguishable from the drift residual?
 
-    Tier 3 (Schlogl CLE) is the only tier where the coupling has a hard analytic target --
-    the CLE's diffusion is ``sqrt(S diag(h) S^T)``, a deterministic function of the drift
-    (:func:`mpinde.systems.sde.chemical_langevin.diffusion_from_drift`).
+    Tier 3 (Brusselator CLE) is the tier where the coupling has a hard *structural* target:
+    the CLE's drift and diffusion are two images of the same propensity vector ``h >= 0``, so
+    the learned pair ``(f_theta, g_phi g_phi^T)`` is constrained to the image of the
+    propensity cone (:func:`mpinde.systems.sde.chemical_langevin.diffusion_from_drift`).
+
+    **What that constraint is, stated at the strength it actually has.**  ``S`` is
+    rank-deficient for both registered CLE presets (Brusselator ``2 x 4``), so "the diffusion
+    is determined by the drift" is false as a description of this residual and is not the
+    claim tested here.  What is pinned is the noise *geometry*; the *magnitude* is bounded
+    from below only, and inflation is not bounded at all.
+    :class:`~mpinde.sde.losses.physics.CLEConsistency` carries the measurements.
+
+    **Why the Brusselator and not Schlögl.**  Both are CLE presets and §5 of the brief offers
+    either.  Schlögl is ``D = 1``, so its covariance is a scalar and the cone has no shape to
+    constrain -- measured over its own registered IC box with the true drift held fixed,
+    halving ``C`` leaves the relative residual at zero on 100% of a 225-point lattice.  The
+    same perturbation fires on 59% of the Brusselator's, and the shape channel that fires on
+    100% of it cannot even be posed at ``D = 1``.  Registered 2026-07-29; Schlögl is retained
+    as the ``D = 1`` negative control in ``tests/test_physics_anchors.py``.
 
     **This probe does not fabricate an answer when it cannot run.**  It attempts both arms
-    through :func:`mpinde.sde.train.train` and reports whatever stops it.  Two independent
-    blockers exist at the time of writing, both structural and both verified by running
-    this function:
+    through :func:`mpinde.sde.train.train` and reports whatever stops it; the two structural
+    blockers it used to report (``drift_diffusion`` unimplemented, and no diffusion head
+    pairable with a ``D != M`` system) were both closed on 2026-07-29.
 
-    1. ``cfg.sde.physics_anchor="drift_diffusion"`` is declared in
-       :class:`~mpinde.core.config.SDEConfig` but not implemented -- ``sde/losses/physics.py``
-       defines ``DriftResidual`` only, and ``sde.train._check_implemented`` raises
-       ``NotImplementedError`` rather than silently substituting the drift residual.
-    2. No diffusion head can be paired with this system at all.  Schlogl has ``D = 1`` and
-       ``R = 4`` reactions, hence ``noise_dim = 4`` with ``noise_type="general"``; the
-       ``scalar``/``diagonal``/``cholesky`` heads of ``core/nets.py`` produce ``noise_dim``
-       ``1``, ``D`` and ``D`` respectively, so ``train`` rejects the pair. A ``(D, R)``
-       rectangular head is a prerequisite for *any* Tier-3 run, coupled or not.
-
-    Blocker 2 also blocks the drift-only control arm, so nothing about Tier 3 -- not the
-    novelty, not its baseline -- is measurable until it is lifted.  The probe is written so
-    that it starts producing a real comparison the moment both are: no edit here is needed.
+    **P3 is registered on two axes and both are computed here**: the axis-1 distributional
+    metric (:func:`_ensemble_score`, paired across seeds under CRN) **and** the axis-5 CLE
+    consistency residual (:func:`_cle_residual_score`).  ``distinguishable`` is their
+    conjunction, which is what ``PREREGISTRATION.md`` registers.  The coupling arm wins axis 5
+    by construction, so the verdict is decided by axis 1; see :func:`_cle_residual_score`.
 
     Returns:
         ``{"status", "blockers", "runs"}``.  ``status`` is ``"blocked"``, ``"ran"`` or
@@ -1148,7 +1258,7 @@ def coupling_probe(
     """
     blockers: list[str] = []
     runs: list[dict[str, Any]] = []
-    system = Schlogl()
+    system = Brusselator()
 
     for anchor in ("drift", "drift_diffusion"):
         for seed in spec.seeds:
@@ -1165,9 +1275,11 @@ def coupling_probe(
                         snr_every=0,
                     )
                     seconds = time.perf_counter() - started
+                    model = result.load_best()
                     score, stderr, n_bad = _ensemble_score(
-                        result.load_best(), system, spec, model_tag=f"cle-{anchor}-{seed}"
+                        model, system, spec, box=TIER3, model_tag=f"cle-{anchor}-{seed}"
                     )
+                    residual = _cle_residual_score(model, system, spec)
                     run.log(pilot_cell=f"coupling:{anchor}", pilot_score=score)
                     runs.append(
                         {
@@ -1176,6 +1288,7 @@ def coupling_probe(
                             "run_dir": str(run.dir),
                             "score": score,
                             "score_mc_stderr": stderr,
+                            "cle_residual": residual,
                             "n_nonfinite_paths": n_bad,
                             "seconds": seconds,
                         }
@@ -1208,12 +1321,30 @@ def coupling_probe(
             "mic": mc["drift"],
         },
     )
+    # Axis 5, the other half of the registered rule.  Lower residual is better, so the
+    # coupling arm "wins" this axis iff its mean is strictly below the drift arm's.  No CI is
+    # attached: the arm that trains on this quantity wins it by construction (see
+    # `_cle_residual_score`), so a confidence interval here would dress up a tautology.
+    resid = {
+        anchor: [r["cle_residual"] for r in runs if r["anchor"] == anchor]
+        for anchor in ("drift", "drift_diffusion")
+    }
+    mean_resid = {
+        a: (sum(v) / len(v) if v else math.inf) for a, v in resid.items()
+    }
+    axis5_better = mean_resid["drift_diffusion"] < mean_resid["drift"]
+    axis1_better = bool(comparison.beats_seed_spread and comparison.beats_mc_error)
     return {
         "status": "ran",
         "blockers": (),
         "runs": tuple(runs),
         "comparison": comparison.as_dict(),
-        "distinguishable": bool(comparison.beats_seed_spread and comparison.beats_mc_error),
+        "cle_residual_mean": mean_resid,
+        "axis5_better": axis5_better,
+        "axis1_distinguishable": axis1_better,
+        # P3 is registered on axis 5 AND axis 1; it fires unless the coupling cell is better
+        # on BOTH.  `distinguishable` is kept as the key name every existing caller reads.
+        "distinguishable": p3_distinguishable(axis1=axis1_better, axis5=axis5_better),
     }
 
 
@@ -1897,7 +2028,18 @@ def _selftest(root: str | Path | None = None) -> None:  # pragma: no cover - run
     # Only fields outside `_GRID_LOCKED` are shrunk. `eval_t_long` is cut hard, which
     # normally leaves axis 3a with no barrier crossings inside the horizon -- so this run
     # also exercises P4's `unavailable` branch, which is the branch that must never pass.
-    spec = PilotSpec(epochs=12, seeds=(0, 1), n_ics=4, n_paths=16, eval_t_long=2.0)
+    # `coupling_epochs` is reduced with everything else, and that is not cosmetic.  It
+    # defaults to 200 and this spec had reduced only `epochs`, which was harmless for as long
+    # as stage (c) could not run at all -- Tier 3 raised `noise_dim 1 != 4` and the stage
+    # reported `blocked` without training.  It became runnable on 2026-07-29, at which point
+    # this self-check silently started training a 200-epoch Tier-3 probe: measured 12.9 s on
+    # 2026-07-27 (`tests/test_selfchecks.py::_SLOW`), it then exceeded that file's 600 s
+    # subprocess timeout.  A reduced-length knob that only some stages read is a reduction
+    # nobody made -- the same shape as the MIC sampler this module's `_ic_sampler` docstring
+    # records, where a switch nobody set meant a cell tested nothing.
+    spec = PilotSpec(
+        epochs=12, coupling_epochs=12, seeds=(0, 1), n_ics=4, n_paths=16, eval_t_long=2.0
+    )
 
     # -- B5: the pilot trains the treatment the grid will run, or it does not run.
     for key, method in CELLS.items():
@@ -1955,8 +2097,27 @@ def _selftest(root: str | Path | None = None) -> None:  # pragma: no cover - run
             out = run_pilot(spec, root=base / "runs", ledger=ledger)
             assert out.verdict in ("GO", "NO-GO", "CONDITIONAL"), out.verdict
             assert out.reason, "a verdict with no reason is not a verdict"
-            # Stage (c) is structurally blocked, so it can never be a bare GO today.
             assert out.coupling["status"] in ("blocked", "ran", "failed"), out.coupling
+            # P3's registered conjunction, over the truth table rather than over this run's
+            # own values.  Asserting it against the live output is VACUOUS -- the coupling arm
+            # wins axis 5 by construction, so `axis1 and True == axis1` and a mutation
+            # narrowing the rule to axis-1-only is invisible.  Measured: that mutation
+            # survived the whole suite twice before this table existed.
+            assert [
+                p3_distinguishable(axis1=a, axis5=b)
+                for a in (False, True)
+                for b in (False, True)
+            ] == [False, False, False, True]
+            if out.coupling["status"] == "ran":
+                c = out.coupling
+                assert c["distinguishable"] == p3_distinguishable(
+                    axis1=c["axis1_distinguishable"], axis5=c["axis5_better"]
+                )
+                # Both halves must be real numbers, or the conjunction is satisfied by a
+                # missing key defaulting to something falsey.
+                resid = c["cle_residual_mean"]
+                assert all(math.isfinite(v) for v in resid.values()), resid
+                assert c["axis5_better"] == (resid["drift_diffusion"] < resid["drift"])
             assert set(out.rules) == {"P1", "P2", "P3", "P4", "P5"}, sorted(out.rules)
             assert out.reason.startswith(tuple(out.rules)) or out.verdict == "GO", out.reason
             if not out.collapse["short_circuited"]:

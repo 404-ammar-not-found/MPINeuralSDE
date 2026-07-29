@@ -235,6 +235,13 @@ class SDEConfig(Config):
     # -- diffusion head g_phi (§4 F8).  This architecture *does* need its own sweep: the
     #    published ODE Phase-1 result says nothing about it.
     diffusion_head: DiffusionHeadName = "diagonal"
+    g_noise_dim: int | None = None
+    # ``M``, the number of driving Brownian channels, for ``diffusion_head="rectangular"``
+    # only (§5 Tier 3: the CLE has one channel per *reaction*, ``D = 1, R = 4`` for Schlögl).
+    # ``None`` on the three square heads, which are ``M = D`` by construction.  It lives in
+    # the config -- rather than being read off ``system.noise_dim`` inside
+    # ``MPINeuralSDE.from_config`` -- because the config hash is the ledger row (§8.1): a
+    # model derived from the system is a head the recorded config does not describe.
     g_hidden: int = 64
     g_layers: int = 3
     g_min: float = 1e-3
@@ -280,6 +287,20 @@ class SDEConfig(Config):
         _check_in("brownian_stream", self.brownian_stream, BROWNIAN_STREAMS)
         _check_in("noise_type", self.noise_type, NOISE_TYPES)
         _check_in("diffusion_head", self.diffusion_head, DIFFUSION_HEADS)
+        # Mirrors MPINeuralSDE.__init__'s rule rather than trusting it: a rectangular head
+        # whose M silently defaulted to D is CholeskyDiffusion without the triangular
+        # structure -- a worse model chosen by accident -- and a square head handed M != D
+        # would be a config that lies about the channel count.  Rejected here so it is a
+        # config error and not a TypeError out of model construction.
+        if (self.g_noise_dim is None) != (self.diffusion_head != "rectangular"):
+            raise ValueError(
+                f"diffusion_head={self.diffusion_head!r} with g_noise_dim="
+                f"{self.g_noise_dim!r}: M is required by 'rectangular' and rejected by the "
+                "square heads, which are M = D by construction. See "
+                "core/nets.py::RectangularDiffusion."
+            )
+        if self.g_noise_dim is not None and self.g_noise_dim < 1:
+            raise ValueError(f"g_noise_dim (M) must be >= 1, got {self.g_noise_dim}")
         _check_pos("g0", self.g0)
         if self.g_min < 0:
             raise ValueError(f"g_min must be >= 0, got {self.g_min}")

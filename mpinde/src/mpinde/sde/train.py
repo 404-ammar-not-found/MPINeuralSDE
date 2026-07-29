@@ -40,32 +40,63 @@ run.  Three things here make that impossible to forget rather than merely docume
 derived rather than tuned -- see its docstring.
 
 ===============================================================================
-CONVENTION -- ITO, AND WHY THE DATA LOSS IS PATHWISE HERE (§4 F1).
+CONVENTION -- ITO, AND WHICH DATA LOSS IS ADMISSIBLE WHEN (§4 F1).
 ===============================================================================
 
-Everything is Itô (``core.protocols`` Convention 2).  The Wave-0 data loss is
-:class:`~mpinde.sde.losses.data_.PathwiseMSE`, which F1 declares inadmissible **except**
-under common random numbers.  This loop supplies exactly that: one
+Everything is Itô (``core.protocols`` Convention 2), which is also what makes
+``data_loss="em_nll"`` well posed: the Euler-Maruyama transition model *is* the Itô Euler
+step.  Pairing it with a Stratonovich-only solver (``heun``/``midpoint``/``reversible_heun``/
+``log_ode``) would identify a drift differing from the one the solver integrates by
+``1/2 sum_{j,k} g_kj d g_ij/d z_k`` -- zero only for additive noise, and invisible on the OU
+gate, where a constant ``Sigma`` makes the two conventions bit-identical arithmetic.
+
+``data_loss="pathwise_mse"`` is what F1 declares inadmissible **except** under common random
+numbers.  This loop supplies exactly that: one
 :class:`~mpinde.sde.brownian.BrownianSpec` per epoch builds one ``BrownianInterval``, and
 the *same object* drives the ground-truth rollout and the model rollout, so the map
 ``W -> z`` is deterministic on both sides and the comparison is a strong-error criterion
 (Kloeden & Platen 1992, §10.2).  ``cfg.sde.crn = False`` therefore does not silently degrade
 anything -- ``PathwiseMSE`` raises, which is its designed guard and is not weakened here.
+``em_nll`` needs no such declaration: it never compares two realisations.
 
 The validation stream is ``cfg.eval.brownian_stream`` and the training stream is
 ``cfg.sde.brownian_stream``; they are disjoint by construction, so model selection can never
-score a path the model trained on (§9 "CRN leakage").
+score a path the model trained on (§9 "CRN leakage").  Note that ``best_val_mse`` remains a
+**pathwise CRN MSE** whatever the training objective is: it is a model-selection statistic,
+not the objective, and keeping it fixed across arms is what makes checkpoints comparable.
 
 ===============================================================================
 CONVENTION -- WHAT IS *NOT* IMPLEMENTED, STATED RATHER THAN DEFAULTED.
 ===============================================================================
 
-``SDEConfig`` defaults to ``data_loss="em_nll"``, ``continuity_loss="lna"``: the §4 F1/F2
-repairs, which are Wave 1.  Only the Wave-0 anchors exist (``"pathwise_mse"``,
-``"pointwise"``, ``physics_anchor="drift"``), so this module raises
-:class:`NotImplementedError` naming the missing module rather than substituting a loss the
-config did not ask for.  A silent substitution here would make every ledger row a lie about
-which objective produced it.
+Implemented: ``data_loss in {"pathwise_mse", "em_nll"}``, ``continuity_loss in {"pointwise",
+"lna", "lna_boundary"}``, ``physics_anchor in {"drift", "drift_diffusion"}``.  Every other
+level named in ``SDEConfig`` raises :class:`NotImplementedError` naming the module it will
+live in rather than substituting a loss the config did not ask for.  A silent substitution
+here would make every ledger row a lie about which objective produced it -- and *being in the
+implemented tuple is not the same as being wired*: until 2026-07-29 ``"drift_diffusion"`` and
+``"lna_boundary"`` were both listed as implemented while :func:`train` built the ``"drift"``
+and ``"lna"`` objectives for them, so the two arms differed in nothing but their run
+directory.  A level enters ``_IMPLEMENTED`` only with a test that reads what was *built*.
+
+Three hazards that come with the new levels and are **not** solved by wiring them up:
+
+* the coupling residual is a **feasibility** distance, not a recovery metric.  Its CLE
+  instance is exactly zero on a whole cone of models, including one at 21% of the true noise
+  amplitude, so a near-zero ``coupling`` term in ``history.json`` is not evidence of
+  recovered ``sigma`` (``losses/physics.py``, §9 metric gaming).  Its FDT instance is built
+  here from the system's own constant diffusion, i.e. it is handed the true covariance --
+  see :func:`_build_coupling`, which says so rather than hiding it.
+* ``continuity_loss="lna_boundary"`` *inflates* ``g_phi`` by an amount set entirely by the
+  segment length ``L = (t1 - t0)/K``: +201%/+218% (two rigs) at the ``CoreConfig`` default
+  ``K = 4``.  That row is a positive control for the failure mode, not an operating point.
+
+* the ``sigma`` recovered from ``em_nll`` carries an ``O(dt_obs)`` bias that exceeds the
+  Monte-Carlo error bar at this repository's own settings.  It must be quoted against
+  ``Q(dt)/dt`` or declared bias-dominated; the measured ladder is in ``losses/data_.py``.
+* ``continuity_loss="lna"`` is ``+inf`` in the ``sigma -> 0`` limit **by construction**, so
+  §2 Gate 2 must keep ``"pointwise"``.  Nothing here enforces that, because Gate 2 chooses
+  its own config; it is stated in ``losses/continuity.py`` and in the gate's own module.
 """
 
 from __future__ import annotations
@@ -92,9 +123,18 @@ from mpinde.core.weighting import (
 )
 from mpinde.ode.losses import l1_penalty
 from mpinde.sde.brownian import BrownianSpec, noise_id
-from mpinde.sde.losses.continuity import PointwiseContinuity
-from mpinde.sde.losses.data_ import PathwiseMSE
-from mpinde.sde.losses.physics import DriftResidual
+from mpinde.sde.losses.continuity import (
+    LNABoundaryContinuity,
+    LNAContinuity,
+    PointwiseContinuity,
+)
+from mpinde.sde.losses.data_ import EulerMaruyamaNLL, PathwiseMSE
+from mpinde.sde.losses.physics import (
+    CLEConsistency,
+    DriftResidual,
+    FluctuationDissipation,
+    _covariance,
+)
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver, gradient_snr
 
@@ -103,6 +143,7 @@ __all__ = [
     "CollapseVerdict",
     "SDETrainResult",
     "collapse_verdict",
+    "coupling_refusal",
     "train",
 ]
 
@@ -125,6 +166,128 @@ _EPS32 = float(torch.finfo(torch.float32).eps)
 
 #: Collocation points the physics residual draws per set per step (its own default).
 _PHYS_N_SAMPLE = 64
+
+#: The two F11 (ii) instances.  A union rather than a base class: they have *different call
+#: signatures* (FDT takes no drift, because the Einstein relation does not need one) and a
+#: shared ABC would have to invent one, which is how a drift silently stops being read.
+CouplingLoss = FluctuationDissipation | CLEConsistency
+
+#: States drawn to test whether a system's diffusion is state-independent (see
+#: :func:`_build_coupling`).  Two batches, deliberately far apart, so a head that varies only
+#: slowly still shows a difference.
+_FDT_PROBE_STATES = 64
+
+
+def _build_coupling(system: BaseSystem, ctx: SeedContext) -> CouplingLoss:
+    r"""Pick the F11 (ii) instance the *system* admits, or refuse (§3, §9).
+
+    The two instances are not interchangeable and neither is a default for the other
+    (``losses/physics.py`` measures the difference), so the choice is made from the
+    structure of the ground truth rather than from a config string:
+
+    * a reaction network (``stoichiometry`` + ``omega``) gets
+      :class:`~mpinde.sde.losses.physics.CLEConsistency`, built from ``S`` and ``Omega``
+      **only** -- reaction topology and system size, not the rate constants, not the rate
+      laws, not the chemostat concentrations.  That is the §9 circularity answer for §5
+      Tier 3, and it is why this anchor knows strictly less than ``f_phys`` does.
+    * a system whose diffusion is **constant in the state** gets
+      :class:`~mpinde.sde.losses.physics.FluctuationDissipation` with target
+      ``2 k_B T gamma^{-1} = g g^T``, read off that constant.  For §5 Tier 1
+      (``dz = -grad V dt + sigma dW``, i.e. ``gamma = 1``, ``k_B T = sigma^2 / 2``) this is
+      exactly ``sigma^2 I``, and for Tier 0's reversible OU it is ``Sigma Sigma^T``.
+
+    **Stated, not hidden: the auto-built FDT target is oracle-grade knowledge of the noise
+    magnitude.**  Physically it is what knowing ``T`` and ``gamma`` buys you -- the Einstein
+    relation *does* fix ``g`` outright -- but a §9 audit is entitled to notice that the
+    default arm is handed the true covariance, whereas the CLE arm is handed only ``S`` and
+    ``Omega``.  The two ``drift_diffusion`` arms therefore do **not** carry the same amount
+    of physics, and a cross-tier comparison of them is not controlled.  Pass
+    ``train(..., coupling=FluctuationDissipation(temperature=..., friction=...))`` with a
+    deliberately misspecified ``T`` for any claim that turns on the anchor doing real work;
+    ``physics.py`` records that a ``T`` wrong by ``kappa`` gives ``sigma`` recovered
+    ``sqrt(kappa)`` off *at exactly zero residual*.
+
+    Refusing is the third outcome and it is the right one for §5 Tier 2: state-dependent
+    noise with no reaction structure has no constant target and no propensity cone, so an
+    FDT residual there would not be a weak prior but a **false** one.
+    """
+    stoich = getattr(system, "stoichiometry", None)
+    omega = getattr(system, "omega", None)
+    if isinstance(stoich, Tensor) and omega is not None:
+        return CLEConsistency(
+            stoich.detach(), float(omega), n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("coupling")
+        )
+
+    if not system.is_stochastic:  # pragma: no cover - train() rejects these earlier
+        raise ValueError("a deterministic system has no diffusion to couple to")
+
+    # Is g constant in z?  Two disjoint, deliberately well-separated batches; a constant
+    # head agrees to the bit, a state-dependent one does not agree at all.
+    gen = ctx.fork("coupling_probe")
+    d = system.state_dim
+    t0 = torch.zeros(())
+    lo = torch.randn(_FDT_PROBE_STATES, d, generator=gen)
+    hi = lo + 4.0 + torch.randn(_FDT_PROBE_STATES, d, generator=gen).abs()
+    with torch.no_grad():
+        g_lo, g_hi = system.diffusion(t0, lo), system.diffusion(t0, hi)
+    if g_lo is None or g_hi is None:  # pragma: no cover - is_stochastic already excluded it
+        raise ValueError("a deterministic system has no diffusion to couple to")
+    if not torch.equal(g_lo[:1].expand_as(g_lo), g_lo) or not torch.equal(g_lo, g_hi):
+        raise NotImplementedError(
+            f"physics_anchor='drift_diffusion' on {type(system).__name__}: its diffusion is "
+            "state-dependent and it is not a reaction network, so neither F11 (ii) instance "
+            "applies -- FluctuationDissipation's target is a *constant* and would be a false "
+            "constraint here (§5 Tier 2), not a weak one, and CLEConsistency needs a "
+            "stoichiometry. Pass an explicit coupling= built from the physics you actually "
+            "have, or use physics_anchor='drift'."
+        )
+
+    # from_covariance, not friction=inv(g g^T): routing the target through two inversions
+    # would leave O(eps) in a residual whose whole contract is being *exactly* zero at the
+    # truth, and D_LD's value at a perturbed target is not a rounding, it is a bias.
+    return FluctuationDissipation.from_covariance(
+        _covariance(g_lo)[0], n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("coupling")
+    )
+
+
+def coupling_refusal(system: BaseSystem) -> str:
+    r"""``""`` if ``physics_anchor="drift_diffusion"`` can be built for ``system``, else why not.
+
+    Asks :func:`_build_coupling` itself, exactly as ``experiments/grid.py::_trainer_accepts``
+    asks :func:`_check_implemented`: a second list of "which tiers admit a coupling" is a
+    second source of truth, and its failure mode is §9 baseline sandbagging -- **a cell
+    reported as runnable that raises on the first epoch**.
+
+    That was the state before this existed.  Measured 2026-07-29 across the four §5 testbeds
+    at ``physics_anchor="drift_diffusion"``, every one of which ``Cell.impl()`` called
+    IMPLEMENTED:
+
+    ===================================  ===================================================
+    testbed                              ``train()``
+    ===================================  ===================================================
+    Tier 1 ``double_well_2d``            runs
+    Tier 2 ``double_well_multiplicative``  ``NotImplementedError`` -- **correct and deliberate**
+    Tier 3 ``brusselator_cle``           runs (``D = 2, R = 4``; was ``schlogl_cle`` until
+                                         ``DECISIONS.md`` D16, and blocked before that on
+                                         the channel count)
+    Tier 4 ``stochastic_van_der_pol``    ``ValueError`` -- FDT target ``diag(0, 0.09)``
+    ===================================  ===================================================
+
+    Tier 4 is the one worth stating: ``StochasticVanDerPol`` defaults ``sigma_q = 0.0``, so
+    its *constant* ``g g^T`` is rank 1, ``log det`` of it is ``-inf`` and the log-determinant
+    divergence is undefined.  ``_build_coupling``'s constant-``g`` probe passes and the
+    refusal comes one layer down out of ``FluctuationDissipation``.  Both refusals are right;
+    what was wrong was that neither was visible until an epoch had been paid for.
+
+    The probe is seed-independent -- it asks whether ``g`` varies with ``z``, not what it is
+    -- so this constructs its own :class:`~mpinde.core.seeding.SeedContext` rather than
+    touching the global RNG, and is safe to call from an enumeration.
+    """
+    try:
+        _build_coupling(system, SeedContext(seed=0, generator=torch.Generator()))
+    except (NotImplementedError, ValueError) as exc:
+        return f"physics_anchor='drift_diffusion' on {type(system).__name__}: {exc}"
+    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +481,10 @@ class SDETrainResult:
         best_val_mse: that MSE.
         g_norm_trajectory: ``E||g_phi||`` entering each epoch, one entry per attempted
             epoch, measured on a **fixed** state set (see :func:`train`).
-        g_norm_floor: ``sqrt(D) * g_min`` -- the value a fully collapsed head reports.
+        g_norm_floor: ``sqrt(min(D, M)) * g_min`` -- what a fully collapsed head reports.
+            Read from :attr:`~mpinde.core.nets.DiffusionHead.collapse_floor`, never
+            recomputed: the inline ``sqrt(D) * g_min`` form is wrong for ``M < D`` and
+            would make the collapse test compare against an unreachable value.
         history: per-epoch loss terms, effective lambdas (§4 F7), validation MSE, lr.
         n_nonfinite_skipped: epochs rolled back for a non-finite loss or gradient.
         qv_baseline: the ``g_phi`` baseline installed from realised quadratic variation
@@ -357,17 +523,14 @@ class SDETrainResult:
 #: ledger row describe an objective that was never run.
 _NOT_IMPLEMENTED = {
     "data_loss": {
-        "em_nll": "the Euler-Maruyama transition pseudo-likelihood (§4 F1) -- sde/losses/data_.py",
         "sig_kernel": "the signature-kernel scoring rule (§4 F1) -- sde/losses/data_.py",
         "mmd": "MMD on marginals (§4 F1) -- sde/losses/data_.py",
     },
     "continuity_loss": {
-        "lna": "the LNA transition density (§4 F2) -- sde/losses/continuity.py",
         "w2": "distributional segment-end continuity (§4 F2) -- sde/losses/continuity.py",
         "mmd": "distributional segment-end continuity (§4 F2) -- sde/losses/continuity.py",
     },
     "physics_anchor": {
-        "drift_diffusion": "the FDT/CLE coupling (§3, §4 F11 ii) -- sde/losses/physics.py",
         "fokker_planck": "the generator residual (§4 F11 iii) -- sde/losses/physics.py",
         "martingale": "the martingale residual (§4 F11 iv) -- sde/losses/physics.py",
         "stationary": "stationary-measure matching (§4 F11 v) -- sde/losses/physics.py",
@@ -375,9 +538,9 @@ _NOT_IMPLEMENTED = {
 }
 
 _IMPLEMENTED = {
-    "data_loss": ("pathwise_mse",),
-    "continuity_loss": ("pointwise",),
-    "physics_anchor": ("drift",),
+    "data_loss": ("pathwise_mse", "em_nll"),
+    "continuity_loss": ("pointwise", "lna", "lna_boundary"),
+    "physics_anchor": ("drift", "drift_diffusion"),
 }
 
 
@@ -412,9 +575,19 @@ def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
         weights = {
             "data": 1.0,
             "phys": cfg.sde.lambda_phys,
+            "coupling": cfg.sde.lambda_diff_coupling,
             "cont": cfg.sde.lambda_cont,
             "reg": cfg.sde.lambda_reg,
         }
+        if "coupling" in names and weights["coupling"] == 0.0:
+            raise ValueError(
+                "physics_anchor='drift_diffusion' with weighting='fixed' and "
+                "lambda_diff_coupling=0.0 (the SDEConfig default): the coupling residual "
+                "would be built, evaluated and multiplied by zero, so the arm would differ "
+                "from physics_anchor='drift' in nothing but its run directory. Set "
+                "lambda_diff_coupling > 0, or use an adaptive weighting -- §3's whole claim "
+                "is that this term does something, and an inert knob cannot show it."
+            )
         return FixedWeights({k: weights[k] for k in names})
     if name == "gradnorm":
         return GradNormBalancer(names, ref="data")
@@ -519,29 +692,104 @@ def _terms(
     *,
     use_mic: bool,
     n_segments: int,
-    data_loss: PathwiseMSE,
-    cont_loss: PointwiseContinuity | None,
+    data_loss: PathwiseMSE | EulerMaruyamaNLL,
+    cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
+    coupling_loss: FluctuationDissipation | CLEConsistency | None = None,
 ) -> dict[str, Tensor]:
-    """One forward pass: ground truth, model rollout, and every active loss term.
+    """One forward pass: ground truth, model rollout *if anything needs it*, and every term.
 
     Shared by the optimiser step and the §4 F6 SNR probe so the two cannot drift apart --
     an SNR measured on a different objective than the one being descended would be a
     number about nothing.
+
+    ===========================================================================
+    THE MODEL ROLLOUT IS CONDITIONAL, AND WHICH TERMS NEED IT IS THE POINT.
+    ===========================================================================
+
+    ``EulerMaruyamaNLL`` scores **observed transitions** and ``LNAContinuity`` propagates
+    moments **deterministically**: neither takes the model's own trajectory.  Passing ``pred``
+    into the pseudo-likelihood would make it self-referential (the model's drift explaining
+    its own increments, minimised trivially), which is why the two data losses have different
+    signatures rather than being distinguished by positional luck.
+
+    So the rollout is done only for the terms that consume it -- ``PathwiseMSE`` (which needs
+    it by definition), ``PointwiseContinuity`` (whose whole content is the rollout's segment
+    end), ``DriftResidual`` and the F11 (ii) coupling residual (whose ``pred`` collocation set
+    is half of each symmetric residual, §2).  With ``em_nll`` + ``lna`` + no physics anchor,
+    **no model rollout happens at all** and the epoch cost drops by the measured factor
+    recorded in the ledger.  The ground-truth rollout is unconditional; the Brownian path is
+    built by the caller either way, so skipping the model rollout cannot perturb any other
+    stream.
+
+    ===========================================================================
+    THE CONTINUITY TERM IS CALLED ON THE **WHOLE** OBSERVATION GRID.
+    ===========================================================================
+
+    Both LNA levels take ``gt`` entire and ``lag = dt_obs``; the boundary level subsamples
+    *inside itself* (:class:`~mpinde.sde.losses.continuity.LNABoundaryContinuity`, which is
+    handed ``n_segments`` at construction).  That is deliberate: it makes the two levels
+    interchangeable at this call site, so neither can be wired up with different coverage by
+    accident.  The coverage is the term's entire data content and nothing else here pins it --
+    ``cont_loss(..., gt[:2], lag)`` scores one observation interval out of ``n_obs - 1``, is a
+    completely different objective -- measured 2026-07-29 at the first call of the smoke config
+    of ``tests/test_sde_losses.py``, ``-0.961454`` nats over the whole grid against ``-0.524542``
+    over the first interval -- and survived the whole 394-test suite until
+    ``tests/test_sde_losses.py::test_lna_continuity_covers_every_observation_interval``.
+
+    Under ``lna`` the continuity term is **interval-wise** (Zimmer & Sahle): ``m`` and ``P``
+    are re-anchored at every observation and the log densities are summed over the ``dt_obs``
+    intervals, the shooting boundary being one more observation.  That is the regime where
+    the LNA is valid (+4% / +1% bias on Tiers 1-2 against +218% / +161% at the ``K = 4``
+    segment length -- see :class:`~mpinde.sde.losses.continuity.LNAContinuity`).  **Stated
+    consequence, not hidden:** the term is then independent of ``mic_num_segments``, so the
+    MIC arms differ from the non-MIC arms only through whichever *other* terms consume the
+    rollout.  ``continuity_loss="lna_boundary"`` is the registered second level that makes the
+    MIC axis live, at the ``L``-dependent inflation bias tabulated in that class.
     """
     with torch.no_grad():
         gt = solver.integrate(system, z0, ts, bm=bm)
+    lag = float(ts[1] - ts[0])
 
-    if use_mic:
+    need_pred = (
+        isinstance(data_loss, PathwiseMSE)
+        or isinstance(cont_loss, PointwiseContinuity)
+        or phys_loss is not None
+        or coupling_loss is not None
+    )
+    pred: Tensor | None = None
+    cont: Tensor | None = None
+    if use_mic and need_pred:
         pred, seg_ends, true_starts = _mic_rollout(net, solver, z0, ts, gt, n_segments, bm)
-        cont = None if cont_loss is None else cont_loss(seg_ends, true_starts)
-    else:
+        if isinstance(cont_loss, PointwiseContinuity):
+            cont = cont_loss(seg_ends, true_starts)
+    elif need_pred:
         pred = solver.integrate(net, z0, ts, bm=bm)
-        cont = None
+    if use_mic and isinstance(cont_loss, LNAContinuity):
+        cont = cont_loss(net.drift, net.diffusion, gt, lag)
 
-    terms: dict[str, Tensor] = {"data": data_loss(pred, gt)}
+    if isinstance(data_loss, PathwiseMSE):
+        if pred is None:  # pragma: no cover - need_pred makes this unreachable
+            raise AssertionError("PathwiseMSE requires a model rollout")
+        terms: dict[str, Tensor] = {"data": data_loss(pred, gt)}
+    else:
+        terms = {"data": data_loss(net.drift, net.diffusion, gt)}
     if phys_loss is not None:
+        if pred is None:  # pragma: no cover - need_pred makes this unreachable
+            raise AssertionError("DriftResidual requires a model rollout")
         terms["phys"] = phys_loss(net.drift, pred, gt)
+    if coupling_loss is not None:
+        if pred is None:  # pragma: no cover - need_pred makes this unreachable
+            raise AssertionError("the coupling residual requires a model rollout")
+        # The two F11 (ii) instances have *different signatures* and that is the mathematics:
+        # the Einstein relation fixes g from (T, gamma) with no drift in it, while the CLE
+        # constrains the pair jointly.  Dispatching on the type keeps the drift from being
+        # silently dropped by a common signature nobody could have satisfied honestly.
+        terms["coupling"] = (
+            coupling_loss(net.diffusion, pred, gt)
+            if isinstance(coupling_loss, FluctuationDissipation)
+            else coupling_loss(net.drift, net.diffusion, pred, gt)
+        )
     if cont is not None:
         terms["cont"] = cont
     terms["reg"] = l1_penalty(net)
@@ -562,6 +810,7 @@ def train(
     f_phys: DynamicalSystem | None = None,
     ic_sampler: ICSampler | None = None,
     model: MPINeuralSDE | None = None,
+    coupling: CouplingLoss | None = None,
     qv_init: bool = True,
     snr_every: int | None = None,
     snr_samples: int = 8,
@@ -601,6 +850,15 @@ def train(
             any other name must arrive as an object, exactly as in the ODE stack, because
             ``core.ic_samplers`` exposes no name -> sampler factory.
         model: pre-built model; default is ``MPINeuralSDE.from_config(cfg)``.
+        coupling: F11 (ii) residual for ``physics_anchor="drift_diffusion"``; default is
+            :func:`_build_coupling`'s automatic choice.  This is the ``f_phys`` of the
+            coupling arm and exists for the same reason: the auto-built FDT target is the
+            system's *true* covariance, so the default arm is handed oracle-grade knowledge
+            of the noise magnitude (§9 -- ``_build_coupling`` states it).  Pass a
+            deliberately misspecified ``FluctuationDissipation(temperature=..., friction=...)``
+            for any claim that turns on the anchor doing real work.  Ignored -- and rejected,
+            rather than silently dropped -- unless the method carries a physics term and the
+            anchor is ``"drift_diffusion"``.
         qv_init: initialise ``g_phi`` from the realised quadratic variation of one batch of
             true paths (§4 F3).  On by default: it removes one of the two directions in
             which the drift/diffusion identifiability trade-off can fail, at the cost of one
@@ -680,14 +938,55 @@ def train(
     ts = torch.linspace(core.t0, core.t1, core.n_obs, device=device, dtype=dtype)
     dt_grid = float(ts[1] - ts[0])  # the realised observation interval, for the QV estimator
 
-    data_loss = PathwiseMSE(crn=sde.crn)  # raises unless CRN is declared; this loop supplies it
-    cont_loss = PointwiseContinuity() if use_mic else None
+    # PathwiseMSE raises unless CRN is declared; this loop supplies it.  em_nll takes the
+    # *observation* interval dt_grid, never core.dt (the solver step): passing the solver step
+    # to data sampled more coarsely biases the recovered diffusion by exactly their ratio.
+    data_loss: PathwiseMSE | EulerMaruyamaNLL = (
+        PathwiseMSE(crn=sde.crn)
+        if sde.data_loss == "pathwise_mse"
+        else EulerMaruyamaNLL(dt=dt_grid)
+    )
+    # Three continuity levels, three branches.  An `else LNAContinuity(...)` fallback would
+    # make continuity_loss="lna_boundary" *train the interval-wise term* while the config
+    # hash, the run directory and the ledger row all said otherwise (§8.1) -- which is what
+    # this branch replaced on 2026-07-29.
+    cont_loss: PointwiseContinuity | LNAContinuity | None = None
+    if use_mic:
+        if sde.continuity_loss == "pointwise":
+            cont_loss = PointwiseContinuity()
+        elif sde.continuity_loss == "lna_boundary":
+            cont_loss = LNABoundaryContinuity(dt=core.dt, n_segments=core.mic_num_segments)
+        else:
+            cont_loss = LNAContinuity(dt=core.dt)
     phys_loss = (
         DriftResidual(phys.drift, n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("phys_colloc"))
         if use_phys
         else None
     )
-    names = ("data", *(("phys",) if use_phys else ()), *(("cont",) if use_mic else ()), "reg")
+    # F11 (ii).  `physics_anchor` selects *which* anchor; the method selects *whether* there
+    # is one, so "drift_diffusion" is the drift residual PLUS the coupling residual -- which is
+    # the reading `_build_weighting`'s zero-lambda guard states ("would differ from
+    # physics_anchor='drift' in nothing but its run directory").
+    use_coupling = use_phys and sde.physics_anchor == "drift_diffusion"
+    if coupling is not None and not use_coupling:
+        raise ValueError(
+            f"coupling= was given but method={method!r} / physics_anchor="
+            f"{sde.physics_anchor!r} carries no coupling term, so it would be built and "
+            "never evaluated. Accepting it silently is how a run that believes it tested "
+            "the §3 novelty lands in the ledger having tested nothing (§8.1)."
+        )
+    coupling_loss = (
+        (coupling if coupling is not None else _build_coupling(system, ctx))
+        if use_coupling
+        else None
+    )
+    names = (
+        "data",
+        *(("phys",) if use_phys else ()),
+        *(("coupling",) if use_coupling else ()),
+        *(("cont",) if use_mic else ()),
+        "reg",
+    )
     weighting = _build_weighting(cfg, names).to(device=device)
 
     # `params` is the *model*'s parameters and is what the gradient-based lambda strategies
@@ -767,7 +1066,7 @@ def train(
     take = min(g_norm_points, flat_states.shape[0])
     pick = torch.randperm(flat_states.shape[0], generator=ctx.fork("g_norm_states"))[:take]
     g_norm_states = flat_states[pick.to(flat_states.device)]
-    g_norm_floor = math.sqrt(net.state_dim) * net.diff_head.g_min
+    g_norm_floor = net.diff_head.collapse_floor
 
     result = SDETrainResult(
         model=net,
@@ -804,6 +1103,7 @@ def train(
                 data_loss=data_loss,
                 cont_loss=cont_loss,
                 phys_loss=phys_loss,
+                coupling_loss=coupling_loss,
             )
             total = weighting(terms, params=params)
 
@@ -879,6 +1179,7 @@ def train(
                         data_loss=data_loss,
                         cont_loss=cont_loss,
                         phys_loss=phys_loss,
+                        coupling_loss=coupling_loss,
                         device=device,
                         dtype=dtype,
                     )
@@ -928,9 +1229,10 @@ def _measure_snr(
     params: list[nn.Parameter],
     use_mic: bool,
     n_segments: int,
-    data_loss: PathwiseMSE,
-    cont_loss: PointwiseContinuity | None,
+    data_loss: PathwiseMSE | EulerMaruyamaNLL,
+    cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
+    coupling_loss: CouplingLoss | None,
     device: torch.device,
     dtype: torch.dtype,
 ) -> dict[str, float]:
@@ -965,6 +1267,7 @@ def _measure_snr(
             data_loss=data_loss,
             cont_loss=cont_loss,
             phys_loss=phys_loss,
+            coupling_loss=coupling_loss,
         )
         return torch.stack([lambdas[k_] * terms[k_] for k_ in terms]).sum()
 

@@ -151,7 +151,11 @@ from mpinde.experiments.evaluation import EVAL_ARTEFACT
 from mpinde.experiments.grid import (
     BASELINES,
     CLOSURE_ANCHORS,
+    DATA_LOSSES,
     HEADLINE_DATA_LOSS,
+    MIC_LEVELS,
+    PHYSICS_ANCHORS,
+    SEEDS,
     TESTBEDS,
     Cell,
     coverage,
@@ -169,6 +173,7 @@ __all__ = [
     "plan",
     "priority",
     "run",
+    "stage_for",
     "train_cell",
 ]
 
@@ -416,6 +421,22 @@ def run_config(cell: Cell, *, device: str = "cpu", smoke_epochs: int | None = No
             notes=f"{cfg.notes}; SMOKE epochs={smoke_epochs} -- NOT a result",
         )
     return cfg
+
+
+def stage_for(smoke_epochs: int | None) -> str:
+    """The ledger stage a sweep's rows carry: ``"smoke"`` iff ``--smoke-epochs`` was given.
+
+    A function rather than an expression at the ``open_run`` call site because the sense of
+    this condition is the whole claim: inverted, the graded 1,380-run grid is stamped
+    ``smoke`` (and a 2-epoch smoke sweep is stamped ``final``) while every other artefact of
+    both looks right, and a source-level "some stage= is passed" check cannot see it.  Here
+    it is two assertions in ``tests/test_stage1_pipeline.py``.
+
+    ``smoke_epochs`` is the one knob that already decides "is this a result": it truncates
+    training to a couple of epochs and stamps ``NOT a result`` into ``cfg.notes``
+    (:func:`run_config`), so the stage cannot disagree with the budget by forgetting a flag.
+    """
+    return "smoke" if smoke_epochs is not None else "final"
 
 
 def priority(cell: Cell) -> tuple[int, int, int, str]:
@@ -685,7 +706,10 @@ def train_cell(
 
     resume_from = _unevaluated_checkpoint(Path(runs_root), cfg.config_hash())
     started = time.monotonic()
-    with open_run(cfg, root=runs_root, ledger=ledger) as run:
+    # Derived from `smoke_epochs`, not passed in: the graded grid's rows are what the paper
+    # tables read, and left at the `"unstaged"` default they were indistinguishable from a
+    # row nobody declared.  See `stage_for` for why the derivation is a named function.
+    with open_run(cfg, stage=stage_for(smoke_epochs), root=runs_root, ledger=ledger) as run:
         if resume_from is not None:
             result = _reload_training(resume_from, cfg, run)
         else:
@@ -1149,11 +1173,64 @@ def _selfcheck() -> None:
         hashes = [c.config().config_hash() for c in empty.pending]
         assert len(hashes) == len(set(hashes)) == 1320, (len(hashes), len(set(hashes)))
         assert len(empty.duplicates) == 80, len(empty.duplicates)
-        assert len(empty.blocked) == 1320, len(empty.blocked)
 
-        # 4. Nothing runnable is queued by default while nothing is implemented -- the
-        #    runner must report a smaller experiment, not run one.
-        assert plan(runs_root=Path(tmp)).pending == []
+        # 4. `blocked` and the default work list partition the grid on ONE predicate --
+        #    `Cell.impl()`, i.e. `sde.train._check_implemented` -- so the default plan queues
+        #    exactly the implemented cells and reports the rest: a smaller experiment, never
+        #    a cell run under a substituted objective (§9 baseline sandbagging).
+        #
+        #    Derived, not counted.  This asserted `len(blocked) == 1320` and `pending == []`
+        #    while nothing was implemented; when `em_nll` and `lna` landed (2026-07-28) the
+        #    literal broke on a *correct* change and a literal that has to be re-typed every
+        #    time a loss lands is a number nobody re-derives.  Both sides move with the
+        #    registry.
+        #
+        #    BUT: the three asserts below are arithmetic identities in `Cell.impl()` -- they
+        #    partition one predicate against itself, so they move with the registry and
+        #    therefore cannot see the registry move WRONGLY.  That was the exact criticism of
+        #    the first version of this block.  The fourth assert is the independent side: the
+        #    grid half of the work list is reproduced from `sde.train._IMPLEMENTED`, the data
+        #    one level below the `_check_implemented` that `Cell.impl()` consults, so the two
+        #    sides share no code path.  Measured 2026-07-29 in a PYTHONPATH-shadowed src/: an
+        #    `impl()` hardcoded to `Impl(True, ())` satisfies all three identities and fails
+        #    the fourth.
+        runnable = [c for c in empty.pending if c.impl().implemented]
+        assert len(empty.blocked) == len(empty.pending) - len(runnable), (
+            len(empty.blocked), len(empty.pending), len(runnable))
+        default = plan(runs_root=Path(tmp))
+        assert [c.label for c in default.pending] == [c.label for c in runnable], (
+            "the default plan queued a cell whose objective is not implemented")
+        assert len(default.blocked) == len(empty.blocked)
+
+        #    The product is taken PER TESTBED.  A level being implemented is not the same as
+        #    every system admitting it: the F11 (ii) coupling is chosen from the structure of
+        #    the ground truth, so `physics_anchor="drift_diffusion"` is a property of the
+        #    (level, testbed) pair.  A single global product asserts that the anchor axis is
+        #    separable from the testbed axis, which is false and is what let 20 refusing cells
+        #    queue.  `coupling_refusal` is `sde.train`'s own predicate -- the same side of the
+        #    wall as `_IMPLEMENTED` -- so this stays independent of `experiments/grid.py`.
+        from mpinde.experiments.grid import build_system
+        from mpinde.sde.train import _IMPLEMENTED, coupling_refusal
+
+        ok_loss = [d for d in DATA_LOSSES if d in _IMPLEMENTED["data_loss"]]
+        ok_phys = [p for p in PHYSICS_ANCHORS
+                   if p == "none" or p in _IMPLEMENTED["physics_anchor"]]
+        ok_mic = MIC_LEVELS if "lna" in _IMPLEMENTED["continuity_loss"] else (False,)
+        couples = [tb for tb in TESTBEDS if not coupling_refusal(build_system(tb))]
+        want = len(ok_loss) * len(ok_mic) * len(SEEDS) * sum(
+            p != "drift_diffusion" or tb in couples for tb in TESTBEDS for p in ok_phys
+        )
+        n_grid_queued = sum(c.kind == "grid" for c in default.pending)
+        # Non-vacuity: neither branch of the flag may be empty, or `want` is satisfiable by
+        # a plan that queues everything or nothing.  Likewise for the admissibility branch:
+        # if every testbed coupled, or none did, the per-testbed sum proves nothing.
+        assert 0 < want < 1200, want
+        assert 0 < len(couples) < len(TESTBEDS), [tb.name for tb in couples]
+        assert n_grid_queued == want, (
+            f"the default plan queues {n_grid_queued} grid cells; sde.train._IMPLEMENTED "
+            f"supports {ok_loss} x {ok_phys} x mic {list(ok_mic)} over {len(SEEDS)} seeds "
+            f"and {len(TESTBEDS)} testbeds, with drift_diffusion admissible only on "
+            f"{[tb.name for tb in couples]} = {want}")
 
         # 5. Resume: a terminal meta.json removes exactly its config from the work list.
         #    "Terminal" means status ok AND the evaluation artefact, so the fixture writes
@@ -1326,12 +1403,25 @@ def _check_evaluation() -> None:
             assert "baseline sandbagging" in str(exc), exc
         else:  # pragma: no cover
             raise AssertionError("run() launched a sweep with no runnable baselines")
-        # ...and the acknowledgement is the only way past it.  `work.pending` is empty here,
-        # so this launches nothing; it is the gate that is being exercised, not the pool.
+        # ...and the acknowledgement is the only way past it.  Launched against a plan whose
+        # work list is emptied ON PURPOSE, so what runs is the gate and never the pool.
+        #
+        # This used to pass `work` itself, on the reasoning that "`work.pending` is empty
+        # here".  That was true only while no objective was implemented: when `em_nll` and
+        # `lna` landed (2026-07-28) 80 cells became runnable and this line launched a real
+        # 3,000-epoch, 80-cell sweep from a *self-check* -- measured as `python -m
+        # mpinde.experiments.exp3_full` hung at 0% CPU in the parent with a live process
+        # pool, i.e. a registered gate silently spending the compute budget.  A property of
+        # the argument, not of the wave, is what makes that unreachable.
+        gate_only = replace(work, pending=[])
         summary = run(
-            work, cost=CostModel(workers=1), budget_hours=1.0, allow_missing_baselines=True
+            gate_only, cost=CostModel(workers=1), budget_hours=1.0, allow_missing_baselines=True
         )
-        assert summary["missing_baselines"] == absent, "the gap left no trace in the summary"
+        assert summary["n_attempted"] == 0, (
+            f"the acknowledged gate check launched {summary['n_attempted']} runs")
+        assert summary["missing_baselines"] == missing_baselines(gate_only) != {}, (
+            "the gap left no trace in the summary"
+        )
 
         # 6. Cost honesty: an exp-1 measurement taken at a different evaluation budget may
         #    not price this grid.  Axis 1 scales as paths x (t1 / dt_eval), so the exp-1

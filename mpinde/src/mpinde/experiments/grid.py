@@ -63,9 +63,12 @@ So every cell is classified, and the classification is **derived from the traine
 registry**, never from a second hand-written list here:
 
 * data loss / physics anchor / continuity form -> :func:`_trainer_accepts` calls
-  ``sde.train``'s own ``_check_implemented``.  When another agent implements ``em_nll``, 60
-  cells per testbed flip to ``IMPLEMENTED`` with no edit to this file, and this file can never
-  disagree with the trainer about what exists.
+  ``sde.train``'s own ``_check_implemented``.  When another agent lands a level, the cells
+  carrying it flip to ``IMPLEMENTED`` with no edit to this file, and this file can never
+  disagree with the trainer about what exists.  How many cells that is, is a product of
+  three axes with a mic factor conditional on the continuity form, so it is **derived** in
+  :func:`_selfcheck` (pin (b)) and never written down -- the number that used to stand here
+  was wrong.
 * baselines -> :func:`importlib.util.find_spec` on the module each baseline is registered to
   live in.  The module path is therefore a contract with whoever implements it.
 
@@ -85,8 +88,12 @@ SDE-GAN"), transcribed rather than chosen, so that transcribing it is not a smug
 Two consequences a reader must not have to discover for themselves:
 
 1. ``pathwise_mse`` is **absent** from the grid: §4 F1 rules it inadmissible except under
-   declared CRN.  It is the only data loss implemented today, so today's implemented fraction
-   of the grid is exactly zero, and :func:`coverage` says so.
+   declared CRN.  It was for a while the only implemented data loss, and the implemented
+   fraction of the grid was then exactly zero; ``em_nll`` landed on 2026-07-28 and it is no
+   longer.  **No count of implemented cells is written down anywhere in this module**, in this
+   docstring or in :func:`_selfcheck`: it moves whenever another agent lands a loss or an
+   anchor, and a transcribed number goes stale the same day.  Run
+   ``python -m mpinde.experiments.grid`` to print the measured one from :func:`coverage`.
 2. ``elbo`` and ``gan`` name *architectures* (latent SDE, SDE-GAN) as much as objectives, and
    they also appear as baselines B6 and B7.  A grid cell trains the MPINeuralSDE architecture
    under that objective; the baseline trains the published architecture.  They are different
@@ -199,8 +206,21 @@ class Testbed:
         state_dim: ``D``.  Schlögl is 1-D; the other three are 2-D.
         noise_type / diffusion_head: the *model's* diffusion parameterisation, matched to
             the truth's noise structure.  ``general`` truth (Tier 2's non-diagonal
-            ``sigma(x)``, Tier 3's ``g gᵀ = S diag(h) Sᵀ``) needs the Cholesky head; a diagonal
+            ``sigma(x)``, Tier 3's ``g gᵀ = S diag(h) Sᵀ``) needs a matrix head; a diagonal
             head there is §4 F8's "diagonal parameterisations quietly fail".
+        noise_dim: ``M``, the driving Brownian channel count, for the ``"rectangular"`` head
+            only; ``None`` on the three square heads, which are ``M = D``.  **Tier 3 is the
+            reason this field exists.**  The CLE is driven by one Brownian motion per
+            *reaction*, and Schlögl is ``D = 1, R = 4``, so a square head cannot even be
+            paired with it: ``sde.train`` rejects ``net.noise_dim != system.noise_dim``
+            outright, because model and reference share one Brownian path under CRN (§4 F6)
+            and a mismatched channel count is a different process, not a reshape.  Measured
+            2026-07-29, before this landed: **all 30 Tier-3 grid cells raised ``1 != 4`` at
+            every physics anchor** while :meth:`Cell.impl` called them IMPLEMENTED.
+            Transcribed here rather than read from the system at config time so that the
+            config hash describes the head that was trained (§8.1) -- and pinned against
+            ``build_system(tb).noise_dim`` in :func:`_selfcheck`, so the transcription cannot
+            drift from the system it transcribes.
         ic_low / ic_high: the IC box.  Chosen from the system's own fixed points -- Tier 1
             wells at ``(±¼, ±¼)``, Tier 2 wells at ``x₁ = ±1``, Tier 4 limit-cycle amplitude
             ≈ 2, Tier 3 macroscopic roots ``0.214 / 1.039 / 3.747`` (computed from
@@ -245,6 +265,7 @@ class Testbed:
     ic_high: tuple[float, ...]
     signed_log_ics: bool
     priority: int
+    noise_dim: int | None = None
 
 
 TESTBEDS: tuple[Testbed, ...] = (
@@ -260,15 +281,34 @@ TESTBEDS: tuple[Testbed, ...] = (
         signed_log_ics=True,
         priority=0,
     ),
+    # Tier 3's Chemical-Langevin preset is the **Brusselator**, not Schlögl.  The brief §5
+    # registers the tier as "Schlögl (bistable) or Brusselator (noise-induced oscillation)"
+    # and leaves the choice open; it is taken here, and the measurement that takes it is in
+    # PREREGISTRATION.md (2026-07-29, "Tier 3's Chemical-Langevin preset").
+    #
+    # Why: the §3 coupling anchor is the reason this tier exists, and at Schlögl's `D = 1` the
+    # covariance is a *scalar*, so the propensity cone has no shape to constrain and the whole
+    # residual degenerates to one slack inequality.  Measured with this repo's own
+    # `cle_residual` in float64 over a 225-point lattice of each box, true drift held fixed,
+    # as the relative residual `sqrt(rho^2) / ||Omega C||_F`: perturbing C to isotropic at
+    # equal trace fires on 100% of Brusselator points (median 0.443) and **cannot even be
+    # posed** on Schlögl; halving C fires on 59% of Brusselator points against 0% of Schlögl's.
+    # Schlögl is kept as the registered `D = 1` negative control (tests/test_physics_anchors.py)
+    # -- it is reported, not deleted.
     Testbed(
         tier=3,
-        name="schlogl_cle",
-        target="mpinde.systems.sde.chemical_langevin:Schlogl",
-        state_dim=1,
+        name="brusselator_cle",
+        target="mpinde.systems.sde.chemical_langevin:Brusselator",
+        state_dim=2,
         noise_type="general",
-        diffusion_head="cholesky",
-        ic_low=(0.05,),
-        ic_high=(5.0,),
+        diffusion_head="rectangular",
+        noise_dim=4,  # R, the Brusselator's four reaction channels; pinned in _selfcheck
+        # §4 F12, measured under the trainer's own settings (euler, dt=0.01, t∈[0,10], 11x11
+        # IC lattice x 5 Brownian realisations of the *true* system): 5/5 finite, negative
+        # path mass exactly 0.00e+00, 0% of ICs going negative, min 0.0912, max 7.446.  The
+        # box Schlögl had registered fails the same protocol -- 15-21% of its ICs go negative.
+        ic_low=(0.1, 0.1),
+        ic_high=(4.0, 4.0),
         signed_log_ics=False,
         priority=1,
     ),
@@ -546,6 +586,7 @@ class Cell:
         sde = SDEConfig(
             noise_type=tb.noise_type,
             diffusion_head=tb.diffusion_head,
+            g_noise_dim=tb.noise_dim,
             data_loss=self.data_loss,
             continuity_loss="lna",  # §4 F2: pointwise segment-end matching biases g_φ → 0
             physics_anchor="drift" if self.physics == "none" else self.physics,
@@ -585,6 +626,18 @@ class Cell:
             if not active:
                 continue
             why = _trainer_accepts(field_name, value)
+            if why:
+                reasons.append(why)
+        # A level being implemented is not the same as this *system* admitting it.  The F11
+        # (ii) coupling is chosen from the structure of the ground truth (a reaction network
+        # gets the CLE cone, a constant-`g` system gets FDT, anything else is refused), so
+        # `physics_anchor="drift_diffusion"` is a property of the (level, testbed) pair and
+        # the three checks above cannot see it.  See `sde.train.coupling_refusal` for the
+        # measured table: two of the four tiers refuse, and both refusals are correct.
+        if self.physics == "drift_diffusion":
+            from mpinde.sde.train import coupling_refusal
+
+            why = coupling_refusal(build_system(testbed(self.testbed)))
             if why:
                 reasons.append(why)
         return Impl(not reasons, tuple(reasons))
@@ -683,24 +736,186 @@ def _selfcheck() -> None:
     assert cov["n_cells"] == 1400, cov
     assert cov["n_duplicated"] == 80, cov
     assert cov["n_distinct"] == 1200 + 6 * len(SEEDS) * len(TESTBEDS) == 1320, cov
+    # `n_implemented` is the number this module PRINTS and `exp3_full.dry_run_report` renders
+    # as "implemented today", and it was the one number below reached by a separate
+    # accumulator inside `coverage`.  Measured 2026-07-29 in a shadowed copy: two one-line
+    # mutations of that accumulator (`n_impl += status.implemented or cell.kind ==
+    # 'baseline'`) report 320 with every pin below still green, because each of them is
+    # anchored on `Cell.impl()` and none of them reads `cov`.  Tying the report to the flag
+    # costs one line and is what makes pins (b)/(c2)/(e) constrain the printed number too.
+    assert cov["n_implemented"] == sum(c.impl().implemented for c in cells), cov
+    assert cov["n_not_implemented"] == len(cells) - cov["n_implemented"], cov
     # Asserted, not commented, so a silent change to any axis cannot leave the budget
     # arithmetic in the module docstring unchallenged.
 
-    # The status flag must be *derived*: every cell whose data loss is unimplemented must be
-    # blocked, and a cell using the one implemented loss must not be blocked for that reason.
-    assert all(not c.impl().implemented for c in grid), "grid cannot be runnable today"
+    # The status flag must be *derived*.  This replaces `assert all(not implemented)`, which
+    # was a statement about the *world* ("nothing is runnable") and which two CORRECT changes
+    # falsified: `em_nll` + `lna` landing on 2026-07-28 and `drift_diffusion` on 2026-07-29.
+    # It is deliberately NOT replaced by a count of implemented cells re-derived from
+    # `Cell.impl()` -- that is an identity, it moves with the registry and therefore cannot
+    # see the registry move wrongly.  Each pin below is anchored on something `impl()` does
+    # not read.
+
+    # (a) The enumerated level sets are still the transcribed PREREGISTRATION §5 ones.
+    #     Deleting an unimplemented level raises the implemented *fraction* without a line of
+    #     trainer code being written -- §9 baseline sandbagging arrived at by subtraction, and
+    #     invisible to any check phrased as a ratio or a count.
+    assert DATA_LOSSES == ("em_nll", "sig_kernel", "mmd", "sinkhorn", "elbo", "gan"), DATA_LOSSES
+    assert PHYSICS_ANCHORS == (
+        "none", "drift", "drift_diffusion", "fokker_planck", "martingale",
+    ), PHYSICS_ANCHORS
+    assert HEADLINE_DATA_LOSS in DATA_LOSSES, HEADLINE_DATA_LOSS
+
+    # (b) The implemented count of the grid, reproduced from `sde.train._IMPLEMENTED` -- the
+    #     *data* one level below `_check_implemented`, which is the function `_trainer_accepts`
+    #     calls.  So the two sides share no code path: an `impl()` hardcoded to True, a
+    #     `_trainer_accepts` that swallows the NotImplementedError, or a `Cell.config()` that
+    #     stops asking for `lna` moves one side and not the other.  Nothing here is a literal:
+    #     when a level lands both sides move together, which is exactly what the deleted
+    #     literal could not do.
+    #
+    #     The product is taken **per testbed**, not once: `physics_anchor="drift_diffusion"`
+    #     is admissible or not according to the structure of each tier's ground truth (see
+    #     `Cell.impl` and `sde.train.coupling_refusal`), so a single global product would be
+    #     a claim that the anchor axis is separable from the testbed axis -- which is exactly
+    #     the false claim that let 20 refusing cells report IMPLEMENTED.  `coupling_refusal`
+    #     is the trainer's own function, so this side still shares no code path with the
+    #     level registry it is checking.
+    from mpinde.sde.train import _IMPLEMENTED, coupling_refusal
+
+    mic_probe = Cell("grid", TESTBEDS[0].name, 0, "none", True, HEADLINE_DATA_LOSS)
+    assert mic_probe.config().sde.continuity_loss == "lna", mic_probe.config().sde.continuity_loss
+    ok_loss = [d for d in DATA_LOSSES if d in _IMPLEMENTED["data_loss"]]
+    ok_phys = [p for p in PHYSICS_ANCHORS if p == "none" or p in _IMPLEMENTED["physics_anchor"]]
+    ok_mic = MIC_LEVELS if "lna" in _IMPLEMENTED["continuity_loss"] else (False,)
+    couples = [tb for tb in TESTBEDS if not coupling_refusal(build_system(tb))]
+    assert 0 < len(couples) < len(TESTBEDS), [tb.name for tb in couples]  # both branches live
+    per_tb = {
+        tb.name: len(ok_loss) * len(ok_mic) * len(SEEDS) * sum(
+            p == "none" or p != "drift_diffusion" or tb in couples for p in ok_phys
+        )
+        for tb in TESTBEDS
+    }
+    expect = sum(per_tb.values())
+    assert 0 < expect < len(grid), (expect, len(grid))  # both branches of the flag are live
+    assert sum(c.impl().implemented for c in grid) == expect, (
+        f"{sum(c.impl().implemented for c in grid)} grid cells report IMPLEMENTED; "
+        f"sde.train._IMPLEMENTED supports {ok_loss} x {ok_phys} x mic {list(ok_mic)}, and "
+        f"drift_diffusion is admissible only on {[tb.name for tb in couples]} -> {per_tb} "
+        f"= {expect}"
+    )
+
+    # (c) B1-B4 must be classified exactly as the twin whose config they return byte for byte.
+    #     `coverage`'s de-duplication and `exp3_full.plan`'s work list are only sound if the
+    #     two rows agree; a baseline branch that answered on its own would queue a training
+    #     the twin refuses, or refuse one the twin queues.  One-sided on its own -- see (c2)
+    #     for the half it cannot see and (e) for the half neither of them can.
+    for b in BASELINES:
+        if b.grid_equivalent is None:
+            continue
+        physics, mic = b.grid_equivalent
+        twin = Cell("grid", TESTBEDS[0].name, 0, physics, mic, HEADLINE_DATA_LOSS)
+        as_base = Cell("baseline", TESTBEDS[0].name, 0, physics, mic, HEADLINE_DATA_LOSS, b.tag)
+        assert as_base.impl() == twin.impl(), (b.tag, as_base.impl(), twin.impl())
+
+    # (c2) A baseline with no module must be REFUSED, and the refusal must name the module.
+    #      This side is `importlib.util.find_spec` and shares no code path with
+    #      `_check_implemented`, so it holds whatever the trainer's registry says.
+    #      Measured 2026-07-29 in a PYTHONPATH-shadowed copy of src/: a baseline branch
+    #      short-circuited to `Impl(True, ())` -- which (c) alone does NOT catch, because all
+    #      four B1-B4 twins are implemented today, so the wrong branch returns the right
+    #      answer for them -- reports the six unwritten baselines (B5-B10: 6 x 5 seeds x 4
+    #      testbeds = 120 cells) as runnable, and `coverage` went 200 -> 320 implemented with
+    #      `_selfcheck` still exiting 0.  That is §9 baseline sandbagging in the coverage
+    #      report itself.  It fails here.
+    unwritten = [b for b in BASELINES
+                 if b.grid_equivalent is None and not _module_exists(b.module)]
+    assert unwritten, "every registered baseline has a module now; this pin is spent, drop it"
+    for b in unwritten:
+        status = Cell("baseline", TESTBEDS[0].name, 0, "none", False, HEADLINE_DATA_LOSS,
+                      b.tag).impl()
+        assert not status.implemented, f"{b.tag} has no {b.module} but reports IMPLEMENTED"
+        assert any(b.module in r for r in status.reasons), (b.tag, status.reasons)
+
+    # (e) COUNTERFACTUAL -- both branches of the flag, made observable TODAY.  Every pin
+    #     above reads the registry as it stands, so a level `impl()` has stopped asking about
+    #     is invisible for as long as that level happens to be implemented.  Measured
+    #     2026-07-29 in a PYTHONPATH-shadowed copy of src/: deleting the continuity check
+    #     from `impl()` (`("continuity_loss", "lna", self.mic)` -> `..., False)`) left BOTH
+    #     `python -m mpinde.experiments.grid` and `python -m mpinde.experiments.exp3_full`
+    #     green, because `lna` landed on 2026-07-28 -- and it silently queues every MIC cell
+    #     the day a continuity form is renamed or retracted.  So the trainer's registry is
+    #     emptied one field at a time and the flag is required to move with it.  Nothing here
+    #     depends on which levels are implemented, which is what makes it survive the next
+    #     one landing.
+    import mpinde.sde.train as _train
+
+    tb0 = TESTBEDS[0].name
+    real = _train._IMPLEMENTED
+    try:
+        _train._IMPLEMENTED = {**real, "continuity_loss": ()}
+        assert not Cell("grid", tb0, 0, "none", True, HEADLINE_DATA_LOSS).impl().implemented, (
+            "MIC cells stayed IMPLEMENTED with no continuity form registered at all"
+        )
+        # ...and only the MIC half moves: a counterfactual that blocks everything proves
+        # nothing about which axis `impl()` read.
+        assert Cell("grid", tb0, 0, "none", False, HEADLINE_DATA_LOSS).impl().implemented
+        _train._IMPLEMENTED = {**real, "data_loss": ()}
+        for b in BASELINES:
+            if b.grid_equivalent is None:
+                continue
+            physics, mic = b.grid_equivalent
+            assert not Cell("baseline", tb0, 0, physics, mic, HEADLINE_DATA_LOSS,
+                            b.tag).impl().implemented, (
+                f"{b.tag} stayed IMPLEMENTED while its grid twin's data loss was unregistered"
+            )
+    finally:
+        _train._IMPLEMENTED = real
+
+    # (d) The refusal still names what is missing.  (b) fails if `_trainer_accepts` goes
+    #     permissive; this fails if it goes silent -- a blocked cell whose `reasons` do not
+    #     name the field and the value is a coverage report nobody can act on.
+    for field, blocked_cell in (
+        ("data_loss", Cell("grid", TESTBEDS[0].name, 0, "drift", False, "gan")),
+        ("physics_anchor", Cell("grid", TESTBEDS[0].name, 0, "martingale", False, "em_nll")),
+    ):
+        status = blocked_cell.impl()
+        value = blocked_cell.data_loss if field == "data_loss" else blocked_cell.physics
+        assert not status.implemented, (field, value)
+        assert any(field in r and value in r for r in status.reasons), status.reasons
+
     probe = Cell("grid", "double_well_2d", 0, "drift", False, "pathwise_mse")
     assert probe.impl().implemented, probe.impl().reasons
-    assert not Cell("grid", "double_well_2d", 0, "drift", True, "pathwise_mse").impl().implemented
 
     # Every enumerated cell must produce a valid, constructible config.
     for cell in (cells[0], cells[-1], probe):
         cfg = cell.config()
         assert cfg.config_hash() == RunConfig.from_dict(cfg.to_dict()).config_hash()
 
-    # Testbed geometry: every IC box must have one bound per state component.
+    # Testbed geometry: every IC box must have one bound per state component, and every
+    # transcribed shape must equal the shape of the system it transcribes.  `state_dim`,
+    # `noise_dim` and `noise_type` are copies of facts that live in the system class, and a
+    # copy that nothing compares is a copy that is eventually wrong: a stale `noise_dim`
+    # buys `sde.train`'s `net.noise_dim != system.noise_dim` refusal on the first epoch of
+    # every cell of that tier -- which is precisely how Tier 3 spent Wave 0 dark while
+    # `Cell.impl()` reported it runnable.
     for tb in TESTBEDS:
         assert len(tb.ic_low) == len(tb.ic_high) == tb.state_dim, tb
+        system = build_system(tb)
+        assert system.state_dim == tb.state_dim, (tb.name, system.state_dim, tb.state_dim)
+        assert system.noise_dim == (tb.noise_dim or tb.state_dim), (
+            f"{tb.name}: Testbed says M = {tb.noise_dim or tb.state_dim} but "
+            f"{type(system).__name__}.noise_dim = {system.noise_dim}"
+        )
+        # ...and the model the cell builds must actually reach that M.  Asserted through
+        # `MPINeuralSDE.from_config` rather than on the config field, because the field is
+        # only worth anything if `from_config` forwards it -- which it did not until
+        # 2026-07-29, and the symptom of that was identical to the symptom of a stale field.
+        from mpinde.sde.model import MPINeuralSDE
+
+        net = MPINeuralSDE.from_config(Cell("grid", tb.name, 0, "none", False,
+                                            HEADLINE_DATA_LOSS).config())
+        assert net.noise_dim == system.noise_dim, (tb.name, net.noise_dim, system.noise_dim)
 
     print(
         f"grid: {cov['n_cells']} cells, {cov['n_distinct']} distinct configs, "

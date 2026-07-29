@@ -20,6 +20,10 @@ The five methods are two booleans plus one different model class::
 parameterisation is the true functional form with free scalars.  The published
 implementation gave it a bespoke collocation loss; giving every method the identical
 objective is both simpler and what §8.9 ("baselines get equal treatment") asks for.
+The **one** deliberate departure is ``L_reg``: the oracle is exempt from the L1 penalty
+(**D15**, formerly O9), because that term is a sparsity prior sized for a 33k-parameter
+network and on four physical constants it is a shrink-to-zero bias that walks the §9
+ceiling off the truth it starts at.  See the call site for the measured cost.
 
 **Config note -- the learning rate.**  §2's published ODE setting is ``lr = 3e-3``.
 ``CoreConfig.lr`` defaults to ``1e-3`` because that field is shared with the SDE stack,
@@ -249,7 +253,17 @@ def train(
 
         data = trajectory_mse(pred, gt)
         res = physics_residual(net.drift, phys.drift, pred, gt) if use_phys else None
-        total = objective(data, res, cont, l1_penalty(net))
+        # L1 is OFF for the oracle (DECISIONS **D15**, formerly O9).  §2's `lambda_reg` is a
+        # sparsity prior specified for the 33k-parameter network; the oracle's parameters are
+        # four *physical constants*, on which the same term is a pure shrink-to-zero bias.
+        # Measured before this exemption (FitzHugh-Nagumo, 40 epochs, seed 42): the oracle,
+        # initialised at truth with `L_data == 0` and zero gradient, was walked off truth by
+        # L1 alone -- `|a-truth| 0 -> 2.38e-3`, `|b-truth| 0 -> 1.22e-2`, `val_mse
+        # 2.21e-9 -> 5.59e-8` (25x worse), so §9's "ceiling for reference" degraded with the
+        # epoch budget.  Gated on `method` here, at the single site where a model's parameters
+        # are handed to `l1_penalty`, so no caller can forget (or re-enable) it.
+        reg = None if method == "Structured" else l1_penalty(net)
+        total = objective(data, res, cont, reg)
 
         if not torch.isfinite(total):
             # Skip rather than abort: a single blown adaptive-solver step must not destroy

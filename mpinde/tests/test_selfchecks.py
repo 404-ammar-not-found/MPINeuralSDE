@@ -164,9 +164,41 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
         9,
         ["-c", "from mpinde.experiments.exp1_sanity import _selfcheck; _selfcheck()"],
     ),
-    "mpinde.experiments.exp2_pilot": (20, ["-m", "mpinde.experiments.exp2_pilot"]),
-    "mpinde.experiments.exp3_full": (27, ["-m", "mpinde.experiments.exp3_full"]),
-    "mpinde.experiments.grid": (11, ["-m", "mpinde.experiments.grid"]),
+    # 20 -> 24, re-measured 2026-07-29: four asserts added pinning P3's registered
+    # conjunction, which a mutation reverting it to the axis-1-only form SURVIVED the whole
+    # suite before they existed -- and survived a FIRST attempt at pinning it too, because
+    # asserting the conjunction on a live run is vacuous when one input is constant.  The
+    # assert that actually catches it is the truth table over `p3_distinguishable`.
+    "mpinde.experiments.exp2_pilot": (24, ["-m", "mpinde.experiments.exp2_pilot"]),
+    # 27 -> 28, re-measured 2026-07-28 by `_discover()` after the block's "the whole grid is
+    # blocked" literals were replaced by a derivation over `Cell.impl()` (the counts moved
+    # when `em_nll`/`lna` landed, which is exactly the change a literal cannot survive).
+    # 28 -> 30, re-measured 2026-07-29 by `_discover()`: that derivation was an identity in
+    # `Cell.impl()` and could not see the registry move wrongly, so section 4 of the block
+    # gained an independent side reproduced from `sde.train._IMPLEMENTED`.
+    # 30 -> 31 on 2026-07-29: the independent grid-queue count became per-testbed, and the
+    # non-vacuity assert that both branches of `drift_diffusion` admissibility occur is new.
+    "mpinde.experiments.exp3_full": (31, ["-m", "mpinde.experiments.exp3_full"]),
+    # 11 -> 18, re-measured 2026-07-29 by `_discover()`. `_selfcheck` asserted
+    # `all(not c.impl().implemented for c in grid)` -- a statement about the *world*, true
+    # only while nothing was implemented, and falsified by two CORRECT changes (`em_nll` +
+    # `lna` on 07-28, `drift_diffusion` on 07-29). It was the sole red test in the suite.
+    # Replaced by four pins that each survive the deletion of the literal they replace; see
+    # the block's own comment for which mutation each was measured against.
+    # 18 -> 24, re-measured 2026-07-29 by `_discover()`. Those four pins all read the
+    # trainer's registry AS IT STANDS, so two mutations survived them (measured in a
+    # PYTHONPATH-shadowed copy of src/): `impl()` dropping the continuity check entirely
+    # (invisible while `lna` is implemented) and the baseline branch short-circuited to
+    # `Impl(True, ())` (which marks the six unwritten baselines runnable -- coverage 200 ->
+    # 320 -- while every B1-B4 twin still agrees). Pins (c2) and (e) close both: (c2) answers
+    # from `find_spec`, (e) empties the registry one field at a time and requires the flag to
+    # move. Both branches of the flag are therefore observable today rather than "when a twin
+    # is blocked".
+    # 24 -> 30 on 2026-07-29: pin (b) became per-testbed (drift_diffusion is admissible or
+    # not according to each tier's ground truth, not globally), `n_implemented` is asserted
+    # against `Cell.impl()`, and the testbed-geometry block now pins `state_dim`/`noise_dim`
+    # and the model `from_config` builds against the instantiated system.
+    "mpinde.experiments.grid": (30, ["-m", "mpinde.experiments.grid"]),
     # 12 -> 25, re-measured 2026-07-27 13:41. The block was thickened at 13:37 by the agent
     # that owns experiments/; caught within minutes by
     # test_no_assert_count_floor_has_drifted_below_its_block, which is the third instance
@@ -201,6 +233,16 @@ _MIN_SELFCHECK_MODULES = 12
 #: ``experiments.exp2_pilot`` 12.9 s, ``metrics.deterministic`` 7.0 s; everything else in
 #: :data:`_RUNNABLE` is under 5 s.  The threshold is the rule, the membership is measured
 #: from it -- do not add a module here to make a run faster.
+#:
+#: RE-MEASURED 2026-07-29: ``experiments.exp2_pilot`` **12.9 s -> 140 s**.  The membership is
+#: unchanged but the number is worth carrying, because of what moved it.  That 12.9 s was the
+#: cost of the *blocked* branch: the pilot cannot run until the grid's registered objective
+#: exists, so its self-check trained nothing.  The objective landed, the branch flipped, and
+#: the self-check became a real 8-run pilot -- which is what the module intends, and which no
+#: test asked for or bounded.  It surfaced here as this file **timing out at 600 s**, because
+#: the same spec left ``coupling_epochs`` at its default 200 while reducing ``epochs`` to 12
+#: (fixed in ``exp2_pilot._selftest``).  A self-check whose cost is set by a branch on what is
+#: implemented will do this again the next time a level lands.
 _SLOW = frozenset(
     {
         "mpinde.experiments.exp2_pilot",
@@ -567,7 +609,34 @@ def test_selfcheck_exits_zero(module: str) -> None:
 #: equality below blind, and 287 still cleared a floor of 258.  At 345 that same mutation
 #: fails here.  Still a floor and not an equality, so adding tests never breaks the gate --
 #: only removing them does.  Raise it, in the same commit, whenever the suite grows.
-_SUITE_FLOOR = 345
+#:
+#: RATCHETED 345 -> 359 on 2026-07-28, in the same change that added
+#: ``tests/test_stage1_pipeline.py`` (12) and the ``git_provenance`` dirty/clean pair in
+#: ``tests/test_core.py`` (2).  Measured: ``pytest --collect-only -q`` summed per file = 359.
+#:
+#: RATCHETED 359 -> 392 at the close of round 1 (2026-07-28), after the round's two writers
+#: had landed: the ``em_nll``/``lna`` objectives with their loss tests, and the sigma /
+#: stage / table pins in ``tests/test_stage1_pipeline.py``.  Measured with the same command
+#: on the same tree the floor ships in: ``pytest --collect-only`` = 392 tests collected, and
+#: ``pytest --collect-only -m 'slow or not slow'`` = 392, which is the equality below.
+#:
+#: RATCHETED 392 -> 430 at the close of round 3 (2026-07-29).  **Rounds 2 and 3 each grew the
+#: suite and neither ratcheted this**, so it shipped 32 below the tree it guards -- which is
+#: the same defect it exists to catch, in the guard itself: a floor 32 low cannot see a
+#: uniform deselection of up to 32 items, and the docstring above calls this constant "the
+#: *only* thing standing behind" the equality below.  Measured on the tree it ships in:
+#: ``pytest --collect-only`` = 430 and ``-m 'slow or not slow'`` = 430.  Ratchet it in the
+#: same change that grows the suite; that is the step both prior rounds skipped.
+#:
+#: RATCHETED 430 -> 432 (2026-07-29, the Tier-3 Brusselator swap), in the same change that
+#: added the two tests: ``test_the_cle_cone_has_no_shape_channel_at_d1`` (the training-free
+#: instrument that replaces the retired coupling share) and
+#: ``test_the_pilot_scores_each_tier_on_its_own_ic_box`` (the regression for the pilot's
+#: silent IC-box misdispatch), then 432 -> 433 for
+#: ``test_the_pilot_axis5_residual_is_zero_at_truth_and_positive_off_it``, the
+#: calibration for P3's newly-implemented axis-5 arm.  Measured on the tree it ships
+#: in: ``pytest tests`` = 433.
+_SUITE_FLOOR = 433
 
 
 def _collect(extra: list[str]) -> set[str]:

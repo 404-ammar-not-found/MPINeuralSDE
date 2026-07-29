@@ -137,7 +137,13 @@ def run_one(cfg: RunConfig, *, root: str | Path = "runs",
     system = DoubleWell2D(sigma=_SIGMA_OF[cfg.system], circulation=0.0)
     timings: dict[str, float] = {}
 
-    with open_run(cfg, root=root, ledger=LEDGER_PATH if ledger is None else ledger) as run:
+    # `stage="smoke"`, not the `"unstaged"` default: exp 1 is a wiring and cost probe at 2
+    # seeds (§8.4 needs 5), so its rows are a pipeline check and never a result. Left
+    # unstaged they were indistinguishable from a row whose author simply never declared
+    # what it was, which is the exact failure the column exists to prevent.
+    with open_run(
+        cfg, stage="smoke", root=root, ledger=LEDGER_PATH if ledger is None else ledger
+    ) as run:
         run.log(split="val", crn="yes", budget=f"{cfg.core.epochs} epochs, no tuning")
         with timed(timings, "train_s", device):
             result = train(cfg.method, system, cfg, run=run)

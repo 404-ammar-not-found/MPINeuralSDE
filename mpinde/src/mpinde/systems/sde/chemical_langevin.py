@@ -586,10 +586,21 @@ def cle_residual(
         ``(B,)`` non-negative squared residual, on ``drift``'s device and dtype.
 
     Note:
-        Only the **lower triangle** of ``cov`` is read.  ``g g^T`` is symmetric by
-        construction; a caller passing a non-symmetric matrix gets its symmetric part
-        silently, which is the mathematically correct reading and is stated here rather
-        than checked, since the check would cost a comparison on every training step.
+        Only the **lower triangle** of ``cov`` is read -- the upper triangle is *discarded*,
+        not averaged in.  A caller passing a non-symmetric matrix therefore does **not** get
+        its symmetric part: it gets ``tril(cov) + tril(cov)^T - diag(cov)``, which is a
+        different matrix.  Measured (Brusselator ``z = (1, 1.7)``, ``Omega = 200``, skew
+        perturbation ``+/- 0.02`` whose symmetric part is exactly the truth)::
+
+            rho^2(C_true)         = 9.232137781414654e-30
+            rho^2(sym(C_asym))    = 9.232137781414654e-30
+            rho^2(C_asym)         = 11.000000000000005
+
+        Harmless today, because every caller reaches this through
+        :func:`~mpinde.sde.losses.physics._covariance`, which returns ``g g^T`` -- symmetric
+        by construction.  It is stated rather than checked because the check would cost a
+        comparison on every training step; an earlier version of this note claimed the
+        symmetric part was taken, and that claim was false.
     """
     # ponytail: per-sample scipy NNLS in a python loop. Measured 2026-07-27, 1 torch thread:
     # 3.9 us/sample (Schlogl) / 4.1 us/sample (Brusselator), i.e. 0.50 / 0.52 ms for the 128

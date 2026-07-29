@@ -98,6 +98,7 @@ __all__ = [
     "EVAL_ARTEFACT",
     "KL_NEIGHBOURS",
     "MMD_MAX_SAMPLES",
+    "NO_SCALAR_SIGMA",
     "N_BOOTSTRAP_MC",
     "N_CALIB_MEMBERS",
     "N_CALIB_OBS",
@@ -110,6 +111,7 @@ __all__ = [
     "evaluate_run",
     "missing_capabilities",
     "peak_memory_bytes",
+    "scalar_sigma",
     "six_axis_report",
     "timed",
 ]
@@ -225,6 +227,14 @@ KL_NEIGHBOURS = 8
 #: Metrics whose ``mc_stderr = 0.0`` is legitimate because the value is an exact count rather
 #: than a Monte-Carlo estimate (``RESULTS_LEDGER.md`` Table 2 ``closed_form = yes``).
 CLOSED_FORM_METRICS = frozenset({"n_params", "nfe"})
+
+#: What ``evaluate_run`` records as a run's ``system_sigma`` when the ground-truth system has
+#: no single noise amplitude (Tier 3's noise comes from ``Omega`` and the propensities, not a
+#: scalar; :class:`~mpinde.systems.sde.ou.OrnsteinUhlenbeck`'s is a ``(D, M)`` matrix).  A
+#: sentence, not a ``None`` or a ``0.0``: Table 1's ``sigma`` column must say "this system has
+#: no such number" rather than report one, and a ``0.0`` there would read as "measured, and
+#: the noise was off".
+NO_SCALAR_SIGMA = "n/a (no scalar noise amplitude)"
 
 #: The artefact whose presence means "this run was evaluated, not merely trained".
 #: ``experiments.exp3_full`` keys its resume filter on it, so a run interrupted between
@@ -370,6 +380,31 @@ def missing_capabilities(system: object) -> tuple[str, ...]:
         for name, why in REQUIRED_CAPABILITIES.items()
         if not hasattr(system, name)
     )
+
+
+def scalar_sigma(system: object) -> float | str:
+    """``system.sigma`` as a single number, or :data:`NO_SCALAR_SIGMA` when it is not one.
+
+    Table 1's ``sigma`` column is "the true noise amplitude of the data-generating system",
+    and ``float(system.sigma)`` is not a safe way to fill it in twice over:
+
+    * **It is not always scalar.** :class:`~mpinde.systems.sde.ou.OrnsteinUhlenbeck` stores a
+      ``(D, M)`` diffusion factor, and ``float()`` on that raises ``ValueError: only one
+      element tensors can be converted to Python scalars`` -- from inside ``evaluate_run``,
+      where the diagnostic the caller is owed is :class:`AdmissibilityError` naming the
+      capabilities the system lacks.  A shape that is not a single number is reported as the
+      sentence, not raised over.
+    * **The name is not always a noise amplitude.**  ``Lorenz63.sigma`` is the Prandtl number,
+      a *drift* parameter (its own docstring warns about this collision).  That is why the
+      caller reads this **after** :func:`missing_capabilities`: only a system that can be
+      graded on the six axes has a ``sigma`` this column may quote.
+    """
+    sigma = getattr(system, "sigma", None)
+    if isinstance(sigma, Tensor):
+        return float(sigma) if sigma.numel() == 1 else NO_SCALAR_SIGMA
+    if isinstance(sigma, (int, float)) and not isinstance(sigma, bool):
+        return float(sigma)
+    return NO_SCALAR_SIGMA
 
 
 # ---------------------------------------------------------------------------
@@ -888,6 +923,17 @@ def evaluate_run(
             "work and leaving the rest blank would put an incomparable row in the same "
             "table as a complete one (§9 baseline sandbagging), so this refuses instead."
         )
+
+    # Table 1 (RESULTS_LEDGER.md) has a `sigma` column -- "true noise amplitude of the
+    # data-generating system" -- and no run artefact carried it: the constant lives on the
+    # system class and never reached `config.json`. Recorded here rather than in each runner
+    # because this is the one function both Experiment 1 and the Experiment 3 grid evaluate
+    # through, and recorded *after* the capability check because `sigma` only means "noise
+    # amplitude" on a system that passed it: `Lorenz63.sigma` is the Prandtl number, and
+    # logging first put that 10.0 into the column for a system the very next line refuses.
+    # A run refused here therefore records no amplitude at all, which Table 1 prints as
+    # `[NOT RECORDED]` -- never a number nobody measured.
+    run.log(system_sigma=scalar_sigma(system))
 
     try:
         report = six_axis_report(

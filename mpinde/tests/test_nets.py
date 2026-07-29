@@ -42,14 +42,29 @@ from mpinde.core.nets import (
     CholeskyDiffusion,
     DiagonalDiffusion,
     DiffusionHead,
+    RectangularDiffusion,
     ScalarDiffusion,
     quadratic_variation_init,
 )
-from mpinde.core.protocols import DiffusionHeadName
+from mpinde.core.protocols import DIFFUSION_HEADS, DiffusionHeadName
 from mpinde.core.seeding import seed_everything
 from mpinde.sde.model import MPINeuralSDE
 
 HEADS: list[DiffusionHeadName] = list(DIFFUSION_HEAD_CLASSES)
+
+
+def _head_kwargs(head: DiffusionHeadName, d: int) -> dict[str, int]:
+    """Extra constructor arguments a head needs, keyed by name; ``{}`` for the square three.
+
+    ``"rectangular"`` requires ``noise_dim`` and the other three reject it, so a
+    ``@parametrize("head", HEADS)`` test cannot construct all four from one call without
+    this.  ``M = D + 1`` rather than ``M = D``: a rectangular head at ``M = D`` is
+    :class:`CholeskyDiffusion` without the triangular structure -- what the class docstring
+    calls "a worse model chosen by accident" -- so parametrising it that way would report
+    coverage of the rectangular shape while exercising the square one.  ``M > D`` is also
+    the regime §5 Tier 3 uses and the one where ``set_baseline_`` accepts a ``D``-vector.
+    """
+    return {"noise_dim": d + 1} if head == "rectangular" else {}
 
 # float32 is the repo default dtype; the unit roundoff is what every tolerance in this file
 # that is not an MC standard error is expressed in.
@@ -82,10 +97,17 @@ def _diag_of(g: torch.Tensor) -> torch.Tensor:
 def test_every_head_holds_its_g_min_floor(head: DiffusionHeadName) -> None:
     """``g_ii >= g_min`` for every head, driven into the regime where the floor is all there is.
 
-    Parametrised over all three heads on purpose: the audit found the floor removable from
+    Parametrised over the whole registry on purpose: the audit found the floor removable from
     ``ScalarDiffusion`` and ``CholeskyDiffusion`` with the suite green, and covered only on
     ``DiagonalDiffusion``.  A per-class test is what stops the next head from shipping
-    uncovered.
+    uncovered -- and ``"rectangular"`` is exactly that next head, reached here for the first
+    time on 2026-07-29 because it was registered rather than because this file was edited.
+
+    The ``sqrt(D) * g_min`` comparison below stays correct for it only because
+    ``_head_kwargs`` picks ``M = D + 1``, so ``sqrt(min(D, M)) = sqrt(D)``.  At ``M < D`` the
+    rectangular floor is genuinely smaller and the equality would be wrong -- that regime is
+    covered by ``test_rectangular_head_holds_its_g_min_floor_on_the_min_d_m_diagonal``, which
+    computes ``min(D, M)`` rather than assuming it.
 
     The probe sets the head bias to ``-50`` on the diagonal slots.  The head weight is
     zero-initialised, so the raw output is exactly that bias for every ``z``, and
@@ -95,7 +117,9 @@ def test_every_head_holds_its_g_min_floor(head: DiffusionHeadName) -> None:
     """
     d, g_min = 3, 1e-3
     torch.manual_seed(0)
-    net: DiffusionHead = DIFFUSION_HEAD_CLASSES[head](d, 8, 3, g_min=g_min, g0=0.1)
+    net: DiffusionHead = DIFFUSION_HEAD_CLASSES[head](
+        d, 8, 3, g_min=g_min, g0=0.1, **_head_kwargs(head, d)
+    )
     with torch.no_grad():
         net.head.bias.zero_()
         net.head.bias[net.diag_slots] = _DEEP_NEGATIVE
@@ -121,6 +145,99 @@ def test_every_head_holds_its_g_min_floor(head: DiffusionHeadName) -> None:
     assert collapsed > 0.0  # non-vacuity: the floor is a positive number to compare against
 
 
+# ``(D, M)`` pairs from §5 Tier 3 itself, not chosen for convenience: Schlogl is one species
+# driven by four reaction channels, the Brusselator two by four, and ``(3, 2)`` is the
+# ``M < D`` regime :class:`RectangularDiffusion` documents as necessarily rank-deficient --
+# the one where the floor's guarantee is weakest and therefore most worth pinning.
+_RECTANGULAR_SHAPES = [(1, 4), (2, 4), (3, 2)]
+
+
+@pytest.mark.parametrize(
+    ("d", "m"), _RECTANGULAR_SHAPES, ids=[f"D{d}xM{m}" for d, m in _RECTANGULAR_SHAPES]
+)
+def test_rectangular_head_holds_its_g_min_floor_on_the_min_d_m_diagonal(d: int, m: int) -> None:
+    """The **third** survived ``g_min`` mutation, and the head no test file mentioned at all.
+
+    ``RectangularDiffusion`` **was** deliberately absent from ``DIFFUSION_HEAD_CLASSES``
+    when this test was written, so ``HEADS`` -- and therefore every parametrised test above
+    -- covered ``scalar``/``diagonal``/``cholesky`` and never reached it.  It was registered
+    on 2026-07-29 (that is what made §5 Tier 3 config-selectable), so those tests do reach
+    it now, at the single shape ``M = D + 1``.  **This test is not thereby redundant:** the
+    three shapes below include ``(1, 4)`` and ``(2, 4)`` -- Schlögl and the Brusselator as
+    they actually are -- and ``(3, 2)``, the ``M < D`` regime the parametrised path cannot
+    reach at all.  Measured 2026-07-28 at SHA 65e26df, in a shadow tree under ``PYTHONPATH``
+    (``mpinde.__file__`` verified inside the copy first, because the editable install
+    otherwise makes the mutation a silent no-op):
+
+        ``core/nets.py:560``  ``vals = torch.where(mask, self.g_min + F.softplus(raw), raw)``
+        -> ``vals = torch.where(mask, F.softplus(raw), raw)``  ->  ``359 passed in 98.81s``.
+
+    The whole suite is green with the floor deleted.  That is the same removal the two
+    sibling mutations above make -- and this is the head it matters most on: ``M != D`` is
+    the *only* parameterisation that can meet ``train``'s ``net.noise_dim ==
+    system.noise_dim`` check on a Chemical Langevin system, so §5 Tier 3 cannot run on any
+    other head.  A silent removal makes the §4 F2 collapse diagnostic bottom out at exactly
+    ``0.0`` instead of ``sqrt(min(D, M)) * g_min``, i.e. a fully collapsed Tier-3 model
+    reads the same as a quiet one.
+
+    Probe and tolerances are the same construction as the three-head test above: the head
+    weight is zero-initialised, so driving the diagonal-slot biases to ``-50`` makes the raw
+    output exactly that bias for every ``z`` and ``softplus(-50) = 1.93e-22``, which is 19
+    orders of magnitude below ``g_min = 1e-3``.  Nothing here is fitted -- the expected
+    values are ``g_min`` and ``sqrt(min(D, M)) * g_min``, both read off the head's own
+    stated contract, and the tolerances are one float32 roundoff on each.
+
+    The off-diagonal assertion is a contract statement in the other direction: those slots
+    carry the signs of the CLE's stoichiometry matrix and must **not** be floored, so a
+    "fix" that floored the whole output would be wrong physics and is caught here.
+    """
+    g_min = 1e-3
+    torch.manual_seed(0)
+    net = RectangularDiffusion(d, 8, 3, noise_dim=m, g_min=g_min, g0=0.1)
+    with torch.no_grad():
+        net.head.bias.zero_()
+        net.head.bias[net.diag_slots] = _DEEP_NEGATIVE
+
+    z = torch.randn(16, d, generator=seed_everything(0).fork("rect-floor-probe")) * 3.0
+    g = net(torch.tensor(0.0), z).detach()
+
+    assert g.shape == (16, d, m), (
+        f"general noise must be (B, D, M) = (16, {d}, {m}); got {tuple(g.shape)}. "
+        "torchsde's check_contract reads M from this axis (core/protocols.py Convention 1)"
+    )
+
+    diag = _diag_of(g)
+    k = min(d, m)
+    assert diag.shape == (16, k)
+    assert (diag >= g_min).all(), float(diag.min())
+    assert float((diag - g_min).abs().max()) <= _SOFTPLUS_DEEP + _EPS32 * g_min, (
+        f"D={d}, M={m}: the min(D, M) diagonal entries are {float(diag.max())}, not g_min = "
+        f"{g_min}. The floor is gone, so g is unbounded below and the F1 pseudo-likelihood "
+        "has no non-degenerate density to divide by"
+    )
+
+    # Non-vacuity: the floor is the *entire* value here, not a correction on a live softplus.
+    assert g_min > 1e6 * _SOFTPLUS_DEEP
+
+    # The off-diagonal slots are unconstrained in sign and untouched by the floor: with a
+    # zeroed bias and a zero-initialised head weight they are exactly 0.0, not g_min.
+    flat = g.reshape(g.shape[0], -1)
+    off = torch.ones(d * m, dtype=torch.bool)
+    off[net.diag_slots] = False
+    assert bool(off.any())  # non-vacuity: every shape here has off-diagonal slots
+    assert float(flat[:, off].abs().max()) == 0.0, (
+        "off-diagonal slots were floored; they carry the signs of the CLE stoichiometry "
+        "matrix and a positivity constraint there is wrong physics (core/nets.py:453)"
+    )
+
+    # §4 F2: this head's collapse floor is sqrt(min(D, M)) * g_min -- NOT sqrt(D) * g_min,
+    # which is what DiffusionHead.magnitude's own docstring says and is wrong whenever
+    # M < D.  Delete the floor and this number is exactly 0.0.
+    collapsed = math.sqrt(k) * g_min
+    assert abs(float(net.magnitude(z).mean().detach()) - collapsed) <= 4 * _EPS32 * collapsed
+    assert collapsed > 0.0  # non-vacuity
+
+
 @pytest.mark.parametrize("head", HEADS)
 def test_set_baseline_makes_g_phi_exactly_the_requested_constant(
     head: DiffusionHeadName,
@@ -141,7 +258,9 @@ def test_set_baseline_makes_g_phi_exactly_the_requested_constant(
     """
     d, g_min, g0 = 3, 1e-3, 0.1
     torch.manual_seed(0)
-    net: DiffusionHead = DIFFUSION_HEAD_CLASSES[head](d, 8, 3, g_min=g_min, g0=g0)
+    net: DiffusionHead = DIFFUSION_HEAD_CLASSES[head](
+        d, 8, 3, g_min=g_min, g0=g0, **_head_kwargs(head, d)
+    )
 
     x = abs(math.log(math.expm1(g0 - g_min)))
     tol = 4 * _EPS32 * (x + g0)
@@ -511,7 +630,10 @@ def test_diffusion_certificate_bounds_hold_at_weights_no_optimiser_would_reach(
     non-explosion argument rests on: a uniform entry bound and a Lipschitz secant bound.
     """
     d = 3
-    model = MPINeuralSDE(d, hidden=4, layers=2, diffusion_head=head, g_hidden=6, g_layers=3)
+    model = MPINeuralSDE(
+        d, hidden=4, layers=2, diffusion_head=head, g_hidden=6, g_layers=3,
+        **_head_kwargs(head, d),
+    )
     gen = seed_everything(5).fork(f"cert-{head}")
     with torch.no_grad():
         for p in model.diff_head.parameters():
@@ -571,8 +693,14 @@ def test_diagonal_head_shape_and_head_registry_agree() -> None:
         "scalar": ScalarDiffusion,
         "diagonal": DiagonalDiffusion,
         "cholesky": CholeskyDiffusion,
+        "rectangular": RectangularDiffusion,
     }
     assert expected == DIFFUSION_HEAD_CLASSES
+    # The registry is the config vocabulary too, and a name in one and not the other is a
+    # config field that either cannot be built or cannot be validated.  `"rectangular"`
+    # landed in both on 2026-07-29; before that it was in neither and §5 Tier 3 was
+    # unreachable from a config.
+    assert set(DIFFUSION_HEAD_CLASSES) == set(DIFFUSION_HEADS)
     assert set(HEADS) == set(DIFFUSION_HEAD_CLASSES)
     torch.manual_seed(0)
     z = torch.randn(5, 3, generator=seed_everything(7).fork("registry"))

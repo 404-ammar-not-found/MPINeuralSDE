@@ -737,7 +737,9 @@ G1–G5 are **CLOSED**; they are kept, not deleted, with what closed them and wh
 
 **Gate sufficiency (E4), before any `core/` change is trusted:**
 
-- **G17-holes — NARROWED, not closed.** Four measured holes in the gates, listed with their
+- **G17-holes — NARROWED, not closed.** (**G17-holes is unrelated to G17**; the shared prefix is an
+  accident of numbering, and G17's closure on 2026-07-28 says nothing whatever about this gap.)
+  Four measured holes in the gates, listed with their
   one-line status checks in E4: all four **OPEN at 18:16 UTC**, all four with a closing assertion
   landed by **18:22 UTC**, gates 21→22 and 13→15 tests, suite 209→233 collected.
   **What remains unknown** is whether each new assertion actually *fails under the mutation it
@@ -759,34 +761,191 @@ G1–G5 are **CLOSED**; they are kept, not deleted, with what closed them and wh
   nothing about the ninth. Unknown: whether the gates catch a *subtle* version of M1 — the audit's
   own caveat is that M1's 21 hits partly reflect numerical blow-up rather than geometric detection,
   so a sign flip small enough not to destabilise the system may be invisible.
+- **G19 — CLOSED 2026-07-29 (closure 1 of the three below taken; §5 Tier 3 is now the
+  Brusselator). The text below is the gap as it was opened, kept verbatim; the closure follows
+  it.** Read the closure first if you are resuming: **the share-of-objective numbers in the
+  table below are withdrawn as an instrument** and must not be quoted, cited or carried into a
+  paper table. The verdict they supported is unchanged and is now carried by a training-free
+  measurement instead.
+
+- **G19 — OPENED 2026-07-29, measured. §3's headline anchor has exactly one testbed on which it
+  demonstrably does work.** `physics_anchor="drift_diffusion"` is now wired, reachable and
+  *runnable*, which is what round 3 was asked for. What that made visible is a separate fact, and
+  it is a claim-level one rather than a bug: the anchor is **admissible on 2 of the 4 registered
+  §5 tiers, and informative on 1**. Measured over the grid's own `Cell.config()` (so
+  `weighting="gradnorm"`, not `"fixed"`), 8 epochs, seed 0, `t1 = 1.0`, as the coupling term's
+  share of the weighted objective at the last epoch. **These are diagnostics from a dirty tree,
+  not ledger rows** — they are quoted here to state a structural fact (`D = 1` leaves the cone no
+  shape) that does not turn on their third digit, and `RESULTS_LEDGER.md` §8.1 admits none of them
+  as a paper number:
+
+  | tier | testbed | instance | `train()` | coupling share of `Σ λᵢ\|Lᵢ\|` |
+  |---|---|---|---|---|
+  | 1 | `double_well_2d` | FDT | runs | **9.673e−02** |
+  | 2 | `double_well_multiplicative` | — | refuses | — |
+  | 3 | `schlogl_cle` | CLE | runs | **6.384e−08** |
+  | 4 | `stochastic_van_der_pol` | FDT | refuses | — |
+
+  Both refusals are **correct**, and neither is a defect: Tier 2 has state-dependent noise and no
+  reaction structure, so a constant FDT target would be a *false* constraint rather than a weak one
+  (`sde/train.py::_build_coupling` says so and raises); Tier 4 defaults `sigma_q = 0.0`, so its
+  constant `g gᵀ` is `diag(0, σ_p²)`, rank 1, and the log-determinant divergence is undefined.
+  Both are now visible **before** a run is paid for rather than on its first epoch — `Cell.impl()`
+  asks `sde.train.coupling_refusal`, and the enumeration went 200 → 180 implemented as a result.
+
+  The Tier-3 number is the one that matters and it is not a weighting artefact: `D = 1` leaves the
+  covariance a scalar, so the cone has no *shape* to constrain and the whole residual is the single
+  inequality `Ω C ≥ |f|` — which the derivation measures at **43×–121× slack** over the IC box, and
+  which QV initialisation starts well inside. `rho²` is machine zero with machine-zero gradient
+  there. (A round-3 claim recorded this ratio as `2.475e-12` under `weighting="fixed"`; the grid
+  uses `"gradnorm"`, and the number above is the grid's. Both say inert.)
+
+  **What is unknown, and what closes it.** Whether §3's claim can be supported at all beyond Tier 1.
+  Three candidate closures, none of them taken here because each is a registered decision and not a
+  measurement:
+
+  1. **Brusselator** — the only Tier-3 preset with `D = 2`, hence the only one whose cone has a
+     shape. It ships (`systems/sde/chemical_langevin.py`) and is not a registered testbed.
+  2. **Tier 4 at `sigma_q > 0`** — the refusal is a *parameter* choice, not a structural fact. The
+     system module offers `sigma_q > 0` explicitly and calls it "a *modelling* change, not a
+     numerical trick — say which one was used". PREREGISTRATION §6's noise-amplitude sweep already
+     varies σ deliberately, so the machinery exists; registering the value does not.
+  3. **Accept one testbed** and say so in §3, which is honest and much weaker than the brief plans.
+
+  **CLOSURE, 2026-07-29 — closure 1 taken, closures 2 and 3 rejected on measurement.** Registered
+  in `PREREGISTRATION.md` ("Tier 3's Chemical-Langevin preset is Schlögl → Brusselator"), which
+  carries the full tables; the summary and the reasons for rejecting the other two are here.
+
+  **(a) The instrument is retired, and this is the part that must not be lost.** The
+  share-of-weighted-objective figures above (`9.673e-02`, `6.384e-08`) *do* reproduce exactly on
+  this tree at the rig that produced them — and that is why they are withdrawn rather than
+  corrected. Same tree, same seed 0, same 8 epochs, `double_well_2d`: `mic_batch=4` gives
+  `9.673404e-02`, the grid's own default `mic_batch=64` gives `1.144224e-02`, and adding
+  `snr_every=0` gives `2.566303e-02` — **8.5x from the IC batch size, a further 2.2x from a
+  diagnostic-logging flag**, both by perturbing GradNorm's `lambda` state. `lambda_coupling`
+  itself ranges over `4.3e-01`–`3.1e+07` across the tiers. A share of a balancer-adjusted
+  objective is not an effect size. Nothing derived from it may enter a paper table (§8.1).
+
+  **(b) The verdict is unchanged and now rests on a training-free measurement.** Perturbing the
+  *true* covariance and asking whether this repository's own `cle_residual` notices, float64,
+  225-point lattice, relative residual `sqrt(rho^2)/||Omega C||_F`, true drift held fixed:
+  the **shape** channel (isotropic `C` at equal trace) fires on **100%** of Brusselator points,
+  median **0.4430** — and **cannot be posed at all** on Schlögl, where the covariance is a scalar
+  and the perturbation is the identity. Halving `C` fires on **59%** of Brusselator points against
+  **0.4%** (one of 225) of Schlögl's. Seed-free, box-robust (0.4430 wide vs 0.4484 tight), two
+  seconds to compute, pinned in
+  `tests/test_physics_anchors.py::test_the_cle_cone_has_no_shape_channel_at_d1`.
+
+  **(c) Closure 2 (Tier 4 at `sigma_q > 0`) is rejected, and rejected on physics rather than on
+  cost.** Van der Pol is a noise-driven limit cycle: its stationary state is not in detailed
+  balance, so there is no fluctuation–dissipation relation to anchor to and no Einstein relation
+  to invoke. Worse, `_build_coupling` would install the FDT target by reading `diag(sigma_q^2,
+  sigma_p^2)` straight off the ground truth — handing the anchor the answer to §6 axis 5 and
+  making the arm circular (§9). Forcing a physically invalid constraint to *build* is not
+  coverage. **The refusal is correct and is now reported as a property of the method, not as a
+  gap.** Same for Tier 2: its `sigma(x)sigma(x)^T` varies 9.2x across the registered box with the
+  correlation changing sign, so a constant FDT target there is a *false* constraint, not a weak
+  one.
+
+  **(d) Closure 3 (accept one testbed) is rejected because the instance it would keep is the
+  weaker one.** The Tier-1 FDT target is auto-built by reading the testbed's true `g g^T`, which
+  `sde/train.py` itself labels oracle-grade; the CLE instance is built from `S` and `Omega` only —
+  reaction topology and system size, not rate constants, not rate laws. Keeping only FDT would
+  retain the arm that knows the most and discard the one that answers §9's circularity attack.
+
+  **(e) What did NOT survive, and it is §3's own sentence.** "The diffusion is *determined by* the
+  drift — a hard structural coupling, not a soft prior" is **false on both CLE presets**. `S` is
+  rank-deficient for both (`1 x 4`, `2 x 4`); the residual is blind to inflating `C` by `1e6`
+  (relative residual `1.9e-10`) on both; and at the true covariance it is blind to a wrong drift.
+  The defensible statement, which `sde/losses/physics.py::CLEConsistency` has carried since
+  2026-07-27 and which is now registered: **`(f, C)` is constrained to the image of the propensity
+  cone — the noise geometry is pinned hard, the magnitude is bounded from below only and not at
+  all from above.** A near-zero residual is a feasibility statement, never recovered noise.
+
+  **(f) Two defects found while closing this, both now fixed** (see the amendment): the pilot
+  chose its scoring IC box by `reference.state_dim == 2`, which a `D = 2` Tier 3 would have sent
+  to Tier 1's *signed* box — negative concentrations — **silently**; and P3, registered on axis 5
+  **and** axis 1, was comparing only axis 1. Adding axis 5 makes P3 harder, not easier.
+
+  **Still open, and it is now the largest §9 exposure**: `f_phys` parity between the two P3 arms.
+  Both arms default `f_phys` to the exact generating drift, so P3 is a clean incremental ablation
+  — but any claim that turns on the anchor doing real work needs `f_phys` degraded in **both**
+  arms together, or the ablation is destroyed. Not attempted here; orthogonal to the swap.
+
+  Related, same root cause, and **worse because it fails silently**: at `sigma_q = 0` the Tier-4
+  one-step EM transition covariance is `diag(0, σ_p²)Δt`, rank 1 — so the §4 F1 pseudo-likelihood,
+  which is `HEADLINE_DATA_LOSS` for *every* Tier-4 cell, is `−∞` for any observed `Δq ≠ p Δt`. It
+  does not crash, because the *model's* `g` carries the `g_min` floor and the likelihood is
+  evaluated under the model's covariance; `g_q` is simply driven to that floor against a truth that
+  has no `q`-noise. The FDT refusal is the same degeneracy failing **loudly**, one layer up. The
+  system's own module docstring derives this (Hörmander holds, so a smooth density exists — but the
+  *Euler* one is singular) and `tests/test_systems_symbolic.py` checks the bracket; what is new is
+  only that it applies to 100 registered grid cells. **Unmeasured:** whether `g_q` does collapse to
+  `g_min` on a Tier-4 run, and what `sigma_rel` reports when it does.
 
 **Project-level:**
 
-- **G17 — HARD BLOCKER ON WAVE 1: `mpinde/` is entirely untracked.** Measured 2026-07-26:
-  `git status --short` → `?? mpinde/`; `git ls-files mpinde` → empty; `git rev-parse --short HEAD`
-  → `3e5d737`, a 2026-07-07 commit of the *predecessor* package containing none of this code.
+- **G17 — CLOSED 2026-07-28.** The gap's text is kept verbatim below, because the caveat it
+  describes is attached to every run recorded before that date and does not stop being true of
+  them. Closure evidence, measured at the commit:
 
-  Brief §8.1 requires every reported number to trace to a **committed** run directory with its
-  config, git SHA, seed and raw output. Today that is unsatisfiable: every ledger row would carry a
-  `git_sha` describing **none** of the code that ran, and `-dirty` does not repair it — a dirty
-  marker says "this tree differs from the commit", whereas here there *is* no commit of the tree at
-  all. The failure is silent and total: the row looks well-formed, the SHA resolves, and it points
-  at the wrong repository. No amount of care in later waves recovers provenance that was never
-  recorded, and re-running is not a fix, because the tree that produced the number will have moved
-  on.
+  ```
+  $ git -C /Users/ammarnagri/Documents/GitHub/MPINeuralODE rev-parse --short HEAD
+    65e26df
+  $ git -C /Users/ammarnagri/Documents/GitHub/MPINeuralODE ls-files mpinde | wc -l
+    396
+  $ git -C /Users/ammarnagri/Documents/GitHub/MPINeuralODE status --short | wc -l
+    0
+  ```
 
-  This is **not** a tidiness item and must not be triaged as one. It blocks *every* Table 1–3 row,
-  which is to say it blocks the paper. **`mpinde/` is committed before the first training run, or
-  Wave 1 produces nothing admissible.** The three Table-4 gate rows recorded on 2026-07-26 are
-  written *with* this caveat stated in their `notes`, not in spite of it; they are admissible as
-  gate status, not as paper numbers.
+  The registered closure condition — *`git ls-files mpinde | head -1` returning a path, nothing
+  less* — is met. **What is closed is provenance for runs launched from `65e26df` onward.** The
+  25 Table-5 rows and the Table-4 gate rows dated 2026-07-26/27 were launched before it and stay
+  inadmissible as paper numbers; the gap's own text says re-running is the repair, and editing
+  those rows is forbidden by `RESULTS_LEDGER.md`'s first rule. **G17-holes is a different gap,
+  still open** — the shared prefix is an accident of numbering.
 
-  *Closed by:* `git ls-files mpinde | head -1` returning a path. Nothing less.
+  *The gap as it stood, 2026-07-26 to 2026-07-28:*
 
-- **G15.** The compute budget is **unknown** and no per-run wall-clock has ever been measured here.
-  Whether the registered ≥5-seed × full-ablation-grid plan fits any real budget is therefore
-  unknown. Recorded as an open, dated entry in `PREREGISTRATION.md` so that any later reduction is
-  a visible amendment rather than a silent one.
-- **G16.** Whether `sigkernel` installs and runs on this machine is unknown; it is declared as an
-  optional extra and deliberately not installed in Wave 0 (`DECISIONS.md` D2). Axis 1's
-  strictly-proper path-space scoring rule depends on it.
+  > **HARD BLOCKER ON WAVE 1: `mpinde/` is entirely untracked.** Measured 2026-07-26:
+  > `git status --short` → `?? mpinde/`; `git ls-files mpinde` → empty; `git rev-parse --short HEAD`
+  > → `3e5d737`, a 2026-07-07 commit of the *predecessor* package containing none of this code.
+  >
+  > Brief §8.1 requires every reported number to trace to a **committed** run directory with its
+  > config, git SHA, seed and raw output. Today that is unsatisfiable: every ledger row would carry a
+  > `git_sha` describing **none** of the code that ran, and `-dirty` does not repair it — a dirty
+  > marker says "this tree differs from the commit", whereas here there *is* no commit of the tree at
+  > all. The failure is silent and total: the row looks well-formed, the SHA resolves, and it points
+  > at the wrong repository. No amount of care in later waves recovers provenance that was never
+  > recorded, and re-running is not a fix, because the tree that produced the number will have moved
+  > on.
+  >
+  > This is **not** a tidiness item and must not be triaged as one. It blocks *every* Table 1–3 row,
+  > which is to say it blocks the paper. **`mpinde/` is committed before the first training run, or
+  > Wave 1 produces nothing admissible.** The three Table-4 gate rows recorded on 2026-07-26 are
+  > written *with* this caveat stated in their `notes`, not in spite of it; they are admissible as
+  > gate status, not as paper numbers.
+  >
+  > *Closed by:* `git ls-files mpinde | head -1` returning a path. Nothing less.
+
+- **G15 — NARROWED 2026-07-27, the half that was a decision.** The budget is no longer unknown:
+  **GBP 50 of cloud GPU**, registered in `PREREGISTRATION.md` (2026-07-27 §1) as the user's
+  decision. **The half that was always a measurement is still open:** per-run wall-clock on the
+  target device, runs that fit concurrently on one GPU, and GBP/run are each **[NOT MEASURED]**,
+  and whether the registered 1,380-run scope fits GBP 50 is therefore still unknown in exactly the
+  way it was. Stage 1 produces the first of the three; the concurrency probe produces the second.
+  The original entry read *"The compute budget is **unknown** and no per-run wall-clock has ever
+  been measured here"* — the first clause is now false and the second is still true.
+- **G16 — MEASURED 2026-07-28, and the answer is worse than "deferred".** `sigkernel` **is not in
+  the PyPI registry at all**: `uv pip install --dry-run sigkernel` → *"sigkernel was not found in
+  the package registry"*, and `uv pip install --dry-run -e ".[sig]"` fails identically, so
+  `pyproject.toml`'s `sig` extra **cannot resolve as declared**. The resolver had network (control:
+  `requests` resolved in 75 ms), so this is an absent package, not an offline machine. The entry
+  previously read *"whether `sigkernel` installs and runs on this machine is unknown … deliberately
+  not installed in Wave 0"*, which framed it as a deferral; it is an unresolvable dependency.
+  Axis 1's strictly-proper path-space scoring rule depends on it, and so does data-loss level 6
+  (`PREREGISTRATION.md`, 2026-07-28 enumeration), which is why that amendment registers a
+  pre-declared substitution to **A2** rather than leaving the level to be filled in later.
+  **Still unknown:** whether an upstream-source install builds against this torch, which is the
+  measurement that decides the substitution. Note `DECISIONS.md` **D2** already blocked `signatory`
+  for the neighbouring reason (unmaintained, will not build against modern torch).

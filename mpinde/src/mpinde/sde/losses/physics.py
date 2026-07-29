@@ -27,7 +27,9 @@ overdamped Langevin dynamics at temperature ``T`` with friction ``gamma``,
     ``dz = -gamma^{-1} grad U(z) dt + g dW`` ,      ``g g^T = 2 k_B T gamma^{-1}`` ,
 
 so knowing ``T`` (and the mobility) fixes ``g`` outright.  The target is a *constant*
-matrix; the residual is a one-line Frobenius distance.  Applies to §5 Tier 1 (the primary
+positive-definite matrix, so the residual is the log-determinant (Stein) divergence from it
+-- **not** a Frobenius distance, which saturates at ``||target||_F^2`` and therefore prices
+total collapse rather than forbidding it (measured in the class).  Applies to §5 Tier 1 (the primary
 testbed *is* a gradient system, ``dz = -grad V dt + sigma dW``, i.e. this relation with
 ``gamma = 1`` and ``k_B T = sigma^2 / 2``) and to Tier 0's reversible OU.
 
@@ -60,10 +62,13 @@ stating precisely:
   constraint, it is a fudge, and the §9 audit ("is the SDE secretly an ODE?") is entitled to
   ask which one won.
 * The coupling residual instead **removes the degree of freedom that collapses**.  Under
-  FDT, ``g g^T`` is pinned to ``2 k_B T gamma^{-1}``, a constant the physics supplies:
-  ``g_phi -> 0`` is not a low-loss solution to be out-competed, it is at squared distance
-  ``||2 k_B T gamma^{-1}||_F^2`` from feasible, and there is no weight whose value decides
-  the outcome because there is no contest.
+  FDT, ``g g^T`` is pinned to ``2 k_B T gamma^{-1}``, a constant the physics supplies, and
+  the log-determinant divergence from it diverges like ``1/C`` as ``C -> 0``: ``g_phi -> 0``
+  is not a low-loss solution to be out-competed, it is an infinite-barrier violation, and no
+  weight decides the outcome because there is no contest.  (With a *Frobenius* residual there
+  would be: it saturates at ``||2 k_B T gamma^{-1}||_F^2``, a finite price -- 0.125 on Tier 1
+  -- that a heavy enough data or continuity term simply pays.  That is why this instance is
+  scored in nats and not in squared matrix entries.)
 
 **How much of that survives contact with the CLE -- measured, because the two instances are
 not equally strong and the difference matters to §6.**  The CLE constrains ``g g^T`` to the
@@ -248,7 +253,7 @@ class DriftResidual:
 
 
 class FluctuationDissipation:
-    r"""``L = <|| g_phi g_phi^T - 2 k_B T gamma^{-1} ||_F^2>`` -- F11 (ii), the FDT instance.
+    r"""``L = <D_LD(2 k_B T gamma^{-1} || g_phi g_phi^T)>`` -- F11 (ii), the FDT instance.
 
     **Which instance this is: fluctuation-dissipation / Einstein.**  For overdamped Langevin
     dynamics in a potential ``U`` at temperature ``T`` with friction tensor ``gamma``,
@@ -267,30 +272,90 @@ class FluctuationDissipation:
     constraint and not a preference: it is the condition for detailed balance at the stated
     temperature (§6 axis 3b).
 
-    Knowing ``T`` and ``gamma`` therefore **fixes ``g`` outright**, and the residual is the
-    squared Frobenius distance of the learned covariance rate from that constant.  The
-    collocation states are still needed and still symmetric (see :class:`DriftResidual`)
-    because ``g_phi`` is state-*dependent* by construction even when its target is not: the
-    constraint is "constant everywhere", so it must be evaluated everywhere the model goes.
+    Knowing ``T`` and ``gamma`` therefore **fixes ``g`` outright**.  The residual is the
+    log-determinant (Stein / Burg) divergence of the learned covariance rate from that
+    constant,
 
-    **§4 F2 -- this is the strong instance, and the measurement says so.**  ``g_phi -> 0`` is
-    not merely penalised: it sits at squared distance ``||D_ein||_F^2`` from feasible, a
-    number the physics supplies, with no weight to tune and no floor to invent.  Unlike
-    :class:`CLEConsistency` the penalty is quadratic in the shrinkage from the *first
-    percent*, so there is no slack region in which the noise can quietly shrink.  Measured
-    2026-07-27 on §5 Tier 1 (``D = 2``, ``sigma = 0.5``, so ``k_B T = 0.125``,
-    ``D_ein = 0.25 I``, ``||D_ein||_F^2 = 0.125``), with a diagonal head driven to a constant
-    ``g``::
+    .. math::
 
-        g = sigma        residual 0.0        (exactly, in float64)
-        g = 0.9 sigma    residual 4.5125e-3
-        g = 0.5 sigma    residual 7.0313e-2
-        g = 0.1 sigma    residual 1.2251e-1
-        g = g_min        residual 1.2500e-1  == ||D_ein||_F^2, the maximum
+        D_{\mathrm{LD}}(C^* \Vert C_\theta) =
+            \operatorname{tr}(C_\theta^{-1} C^*) - \log\det(C_\theta^{-1} C^*) - D ,
+        \qquad C^* = D_{\mathrm{ein}},\ C_\theta = g_\phi g_\phi^\top ,
+
+    **not** the squared Frobenius distance.  The collocation states are still needed and
+    still symmetric (see :class:`DriftResidual`) because ``g_phi`` is state-*dependent* by
+    construction even when its target is not: the constraint is "constant everywhere", so it
+    must be evaluated everywhere the model goes.
+
+    ===========================================================================
+    WHY LOG-DET AND NOT FROBENIUS.  THE FROBENIUS RESIDUAL IS BOUNDED, AND §4 F2
+    IS EXACTLY THE PLACE A BOUNDED PENALTY FAILS.
+    ===========================================================================
+
+    Measured 2026-07-29 on §5 Tier 1 (``D = 2``, ``sigma = 0.5``, so ``k_B T = 0.125``,
+    ``D_ein = 0.25 I``, ``||D_ein||_F^2 = 0.125``), a constant isotropic ``g``, float64:
+
+    ==========  ========================  =================
+    ``g/sigma``  ``||C - C*||_F^2``        ``D_LD(C*||C)``
+    ==========  ========================  =================
+    1.0         0.000000e+00              0.000000e+00
+    0.9         4.512500e-03              4.769374e-02
+    0.5         7.031250e-02              3.227411e+00
+    0.1         1.225125e-01              1.887897e+02
+    0.01        1.249750e-01              1.997958e+04
+    0.001       1.249998e-01              1.999970e+06
+    ==========  ========================  =================
+
+    **The Frobenius column saturates at ``||C*||_F^2 = 0.125``.**  Total variance collapse
+    costs a *bounded* 0.125, which any competing term with enough weight outbids -- and §4 F2
+    is precisely the claim that ``L_data`` and ``L_cont`` supply exactly such a term.  An
+    earlier version of this docstring argued the opposite ("``g_phi -> 0`` sits at squared
+    distance ``||D_ein||_F^2`` from feasible ... there is no contest"); a bounded penalty
+    **is** a contest, and the argument was backwards.  ``D_LD`` diverges like ``1/C`` as
+    ``C -> 0``, so collapse is an infinite-barrier violation rather than a priced one.
+
+    Three further properties, each of which the Frobenius form lacks and each of which was
+    checked rather than assumed:
+
+    * **Exactly zero at the truth**, and only there: ``D_LD`` is strictly convex in
+      ``C_theta^{-1}`` with its unique minimum at ``C_theta = C*``.
+    * **Affine-invariant.** ``D_LD(A C* A^T || A C_theta A^T) = D_LD(C* || C_theta)`` for
+      every invertible ``A`` (SymPy-exact for general ``2 x 2``).  A squared Frobenius
+      residual scales by ``k^4`` under ``z -> k z`` while a *drift* residual scales by
+      ``k^2``, so a fixed ``lambda_phys`` on the Frobenius form encodes a **unit choice**:
+      the same testbed in mM rather than M reweights this term against the drift residual by
+      ``10^6``.  Relative Frobenius fixes only the isotropic case -- under
+      ``A = diag(1, 10)``, ``C* = I``, ``C_theta = diag(1/2, 1)`` it shifts by ``-9999/80008``
+      -- so it is unit-free only if every state component carries the same unit, which is
+      false for two chemical species and for a position/velocity pair.
+    * **In nats, hence commensurable with the headline data loss.**  At a drift-correct
+      model the excess Euler-Maruyama pseudo-NLL over its own optimum is exactly
+      ``1/2 D_LD(C*||C_theta)``.  Measured against the shipped
+      :func:`~mpinde.sde.losses.data_.gaussian_nll`, ``N = 2e6`` draws, random SPD ``C*``::
+
+          D=2  C_theta=0.5 C*  excess 0.305731 +/- 0.000707  1/2 D_LD 0.306853  z=-1.59
+          D=2  C_theta=2.0 C*  excess 0.193708 +/- 0.000353  1/2 D_LD 0.193147  z=+1.59
+          D=3  C_theta=0.5 C*  excess 0.460382 +/- 0.000866  1/2 D_LD 0.460279  z=+0.12
+          D=3  C_theta=0.1 C*  excess 10.047048 +/- 0.007796 1/2 D_LD 10.046122 z=+0.12
+
+      (One common standardised deviation per ``D``: the per-sample excess is a fixed scalar
+      multiple of the same quadratic form, so the four estimates are not independent.)
 
     Compare the CLE numbers in :class:`CLEConsistency`: there, shrinking to 0.5 of the truth
-    is at machine zero.  If the ablation grid (§6) finds the coupling head carrying the
-    result, it matters *which* coupling -- these two are not interchangeable evidence.
+    is at machine zero, and no reformulation fixes that because the CLE target is a *cone*
+    with an empty interior, not a single positive-definite matrix -- there is no ``log det``
+    to take.  The choice is per-instance, not a style.  If the ablation grid (§6) finds the
+    coupling head carrying the result, it matters *which* coupling -- these two are not
+    interchangeable evidence.
+
+    **The degeneracy this instance has instead: misspecification.**  ``D_LD = 0`` iff
+    ``C_phi == 2 k_B T gamma^{-1}`` pointwise, so unlike :class:`CLEConsistency` there is no
+    slack family of collapsed models at zero residual.  The price is that a wrong ``T`` is a
+    wrong answer *with a maximally confident zero residual*: with ``T`` off by ``kappa``, the
+    residual is exactly ``0.000e+00`` at ``g = 0.25`` (``kappa = 1/4``) and at ``g = 1.00``
+    (``kappa = 4``) against a truth of ``sigma = 0.5`` -- i.e. ``sigma`` recovered 2x low or
+    2x high, with nothing in the residual to notice.  The sharper the constraint, the worse a
+    misspecified version; §7 Limitations, with these two numbers.
 
     **Scope, stated so nobody over-claims it.**  The target is a *constant*, so this anchor
     is exact for additive-noise Langevin systems (§5 Tier 0's reversible OU, Tier 1's
@@ -353,13 +418,76 @@ class FluctuationDissipation:
                 raise ValueError("state_dim is required when friction is a scalar")
             mobility = torch.eye(state_dim, dtype=torch.get_default_dtype()) / gamma
 
-        #: ``2 k_B T gamma^{-1}``, the exact target for ``g_phi g_phi^T``.  A buffer-free
-        #: plain tensor: this object is not an ``nn.Module`` (it holds no parameters), so it
-        #: is moved to the states' device lazily on first use instead.
-        self.target = 2.0 * k_b * temperature * mobility
         self.n_sample = n_sample
         self.generator = generator
         self._terms: dict[str, Tensor] = {}
+        self._set_target(2.0 * k_b * temperature * mobility)
+
+    def _set_target(self, target: Tensor) -> None:
+        """Install ``C* = 2 k_B T gamma^{-1}`` and cache its ``log det``.
+
+        Separated from ``__init__`` so :meth:`from_covariance` can install the target it was
+        *given* instead of routing it through ``inv`` twice -- see that method.
+        """
+        #: The exact target for ``g_phi g_phi^T``.  A buffer-free plain tensor: this object is
+        #: not an ``nn.Module`` (it holds no parameters), so it is moved to the states' device
+        #: lazily on first use instead.
+        self.target = target
+        # D_LD needs a positive-definite target; checked once, here, rather than as a
+        # RuntimeError out of torch.linalg.cholesky on the first training step.
+        try:
+            chol = torch.linalg.cholesky(target)
+        except RuntimeError as exc:
+            raise ValueError(
+                f"the FDT target 2 k_B T gamma^-1 = {target!r} is not positive "
+                "definite, so the log-determinant divergence is undefined; check `friction`"
+            ) from exc
+        #: ``log det`` of the target, constant, so the residual costs one Cholesky of the
+        #: *model's* covariance and nothing more.
+        self._log_det_target = float(2.0 * torch.log(torch.diagonal(chol)).sum())
+
+    @classmethod
+    def from_covariance(
+        cls,
+        cov: Tensor,
+        *,
+        n_sample: int | None = _DEFAULT_N_SAMPLE,
+        generator: torch.Generator | None = None,
+    ) -> FluctuationDissipation:
+        """Build from the target ``2 k_B T gamma^{-1}`` directly, as a ``(D, D)`` matrix.
+
+        The constructor takes ``(T, gamma)`` because those are the numbers a physicist has;
+        this takes their product because that is what a *system* has.  Going the long way
+        round -- ``friction=inv(cov)``, which the constructor then inverts again -- puts
+        ``O(eps)`` into a target whose entire contract is that ``D_LD`` is **exactly** zero
+        at the truth, and a perturbed target is not a rounding error in ``D_LD``, it is a
+        bias with a sign.
+
+        ``cov`` must be symmetric positive definite; :meth:`_set_target`'s Cholesky says so if
+        it is not.
+
+        **This was dead on arrival until 2026-07-29 and nothing noticed**: it passed a
+        ``_mobility_is_friction=True`` keyword the constructor has never accepted, so every
+        call raised ``TypeError``, and underneath that it handed ``cov`` in as ``friction``,
+        which the constructor would have *inverted* -- target ``cov^{-1}`` rather than ``cov``.
+        Two independent defects on the only path ``sde/train.py::_build_coupling`` takes for
+        §5 Tiers 0-1, with no test on it at all.  Hence
+        ``tests/test_physics_anchors.py::test_from_covariance_installs_the_covariance_itself``,
+        which asserts the *value* of the installed target and not merely that the call returns.
+        """
+        d = cov.shape[-1]
+        # A placeholder (T, gamma) whose only job is to get through __init__'s validation;
+        # the real target is installed straight after, un-inverted.
+        obj = cls(0.5, 2.0, state_dim=d, k_b=1.0, n_sample=n_sample, generator=generator)
+        # No `.to(torch.get_default_dtype())`: the whole point of this classmethod is that the
+        # target is installed unperturbed, and under `core.dtype="float64"` that cast is a
+        # far larger perturbation than the double inversion it exists to avoid.  Measured
+        # 2026-07-29: with the cast, D_LD at the exact truth is 1.28e-07 under the float32
+        # default -- three orders above the O(eps) the method's own docstring promises.
+        # `_build_coupling` reads the target off a system already moved to `core.dtype`, so
+        # the caller's dtype is the correct one by construction.
+        obj._set_target(cov)
+        return obj
 
     def _residual(self, diffusion: Callable[[Tensor, Tensor], Tensor], states: Tensor) -> Tensor:
         flat = _subsample(states, self.n_sample, self.generator)
@@ -371,10 +499,21 @@ class FluctuationDissipation:
                 f"{tuple(self.target.shape)}"
             )
         target = self.target.to(device=cov.device, dtype=cov.dtype)
-        # mean over the batch of the *summed* squared entries: a Frobenius norm per state,
-        # averaged over collocation points.  Not F.mse_loss, which would additionally divide
-        # by D^2 and make the residual's scale depend on the state dimension.
-        return (cov - target).pow(2).flatten(start_dim=1).sum(dim=-1).mean()
+        # D_LD(target || cov) = tr(cov^-1 target) - log det(cov^-1 target) - D, per state,
+        # averaged over collocation points.  Computed through one Cholesky of cov rather
+        # than an explicit inverse: cholesky_solve is backward-stable and the log-determinant
+        # comes free off the diagonal, exactly as gaussian_nll does it.  log det target is a
+        # constant, cached in __init__.
+        #
+        # cholesky() raises on a singular cov -- which is the intended behaviour and is the
+        # R4 barrier itself: a collapsed or rank-deficient g_phi has *infinite* residual, and
+        # a loud failure beats a silent inf forty epochs in (same contract as gaussian_nll).
+        chol = torch.linalg.cholesky(cov)
+        sol = torch.cholesky_solve(target.expand_as(cov), chol)
+        trace = torch.diagonal(sol, dim1=-2, dim2=-1).sum(-1)
+        log_det_cov = 2.0 * torch.log(torch.diagonal(chol, dim1=-2, dim2=-1)).sum(-1)
+        d = cov.shape[-1]
+        return (trace + log_det_cov - self._log_det_target - d).mean()
 
     def __call__(
         self,
@@ -487,9 +626,104 @@ class CLEConsistency:
     from zero (Schlogl ``x = 3.7473``: ``rho^2 = 0.2384``; ``x = 0.2141``: ``4.10e-4``;
     Brusselator ``z = (1, 1.7)``: ``9.03e-5``).  No weight decides that.  But the *approach*
     to collapse is unpenalised over the factors quoted above -- for a hard anti-shrinkage
-    constraint use :class:`FluctuationDissipation`, whose residual is quadratic in the
-    shrinkage from the first percent (measured: ``g = 0.9 sigma`` -> 4.51e-3 against
-    ``||target||_F^2 = 0.125``).
+    constraint use :class:`FluctuationDissipation`, whose residual is an infinite barrier at
+    ``C -> 0`` (``D_LD`` = 4.77e-2 / 3.23 / 1.89e2 / 2.00e6 at ``g/sigma`` = 0.9 / 0.5 / 0.1 /
+    0.001).  **Do not attempt the same repair here.**  The CLE target is a *cone* whose
+    extreme rays ``s_j s_j^T`` are rank-1 and whose interior is empty when ``rank S < D``
+    (at Brusselator ``(0, 0)``, ``C = diag(1/Omega, 0)`` -- ``cholesky`` raises and float32
+    ``eigh`` returns ``lambda_min = -2.19e-5``), so there is no ``log det`` to take.  Nor
+    should ``rho^2`` be normalised by ``||f_theta||^2 + ||Omega C_phi||_F^2`` to make it
+    scale-free: that denominator is a function of the model's own output, ``rho^2`` grows
+    quadratically in the covariance scale for an infeasible shape, and the ratio therefore
+    tends to a *constant* under inflation instead of to zero -- a second escape route bought
+    for nothing.  ``rho^2`` is already in drift-residual units (both blocks are
+    concentration/time; ``_cle_design`` documents why), so it is left unnormalised.
+
+    ===========================================================================
+    THE EXACT DEGENERATE MODEL.  ``rho^2 ~= 0`` IS NOT A NOISE-RECOVERY CLAIM.
+    ===========================================================================
+
+    The slack above is not anecdotal, it is a named closed-form family: **the propensity-cone
+    slack family**, generated by ``h -> h + c (1, 1, 0, 0)`` for Schlogl (drift-invariant,
+    covariance-changing, for every ``c >= 0``).  Its lower edge is a fully specified model
+    the *model's own drift* defines, needing no knowledge of the truth: for ``D = 1``,
+    ``C_deg(x) := |f_theta(x)| / Omega``.  Measured 2026-07-29 over the registered Tier-3 IC
+    box ``[0.05, 5.0]``, 65 states, float64::
+
+        rho^2 of the degenerate model over the box   = 2.68e-29     (machine zero)
+        C_deg / C_true : min 1.99e-03  median 5.77e-02  max 5.44e-01
+        E||g_deg||_F / E||g_true||_F                 = 0.2091
+        diffusion_from_drift(cov=None) / C_true, median = 5.77e-02   (the same object)
+        rho^2 at 1e6 x C_true                        = 3.21e-15     (machine zero)
+
+    **A model at 21% of the true noise amplitude -- pointwise down to 1/500 of the true
+    variance rate -- sits at exactly zero residual with exactly zero gradient**, and
+    inflation is unconstrained in the other direction.  So a near-zero coupling residual is a
+    *feasibility* statement and must never be reported as recovered noise (§9, metric
+    gaming); §6 axis 5 is scored on evidence this anchor never sees.
+
+    ===========================================================================
+    SCORED ON ``g g^T``, NEVER ON ``g``; AND SYMMETRIC FOR A STRONGER REASON THAN
+    THE DRIFT RESIDUAL'S.
+    ===========================================================================
+
+    ``rho^2`` reads only :func:`_covariance`'s output, so it is invariant under ``g -> g Q``
+    for every orthogonal ``Q`` -- measured ``max|rho^2(g) - rho^2(gQ)| = 2.42e-27`` (float64,
+    Schlogl, random ``Q in O(4)``) while the *entrywise* ``||g - gQ||_F^2`` over the same five
+    states is ``[0.15, 0.33, 5.14, 0.11, 12.06]``.  That gap is the size of the error a
+    factor-scoring residual would invent.  For the Tier-3 rectangular head (``D = 1``,
+    ``M = 4``) the gauge group ``O(4)`` is 6-dimensional against 4 head outputs realising a
+    1-dimensional identifiable object: **three of the four outputs at every state are pure
+    gauge**, constrained by nothing.  ``E||g_phi||_F`` (the mandatory F2 diagnostic) survives
+    that only because ``||g||_F^2 = tr(g g^T) = tr C`` is itself gauge-invariant.
+
+    Symmetric evaluation over predicted *and* true collocation states is inherited from
+    :class:`DriftResidual`, but here it closes a sharper hole.  At ``f = 0`` the feasibility
+    condition is ``0 <= sum_j h_j``: **every** noise scale is feasible.  Measured isotropic
+    shrink thresholds -- the factor at which ``rho^2`` leaves zero -- on the Brusselator:
+    0.3684 median over a 7x7 IC box, but 4.8e-15 (i.e. no constraint at all, to machine
+    precision) at the deterministic fixed point.  A *pred-only* coupling residual therefore
+    has a global minimiser that is not a fit: steer the rollout onto the fixed point and the
+    anchor stops constraining the noise entirely -- a gradient direction an optimiser will
+    find.  The true collocation states come from the reference and the model cannot move
+    them, which is what shuts that route.
+
+    ===========================================================================
+    WHAT THIS ANCHOR KNOWS (§9 CIRCULARITY), AND WHAT MISSPECIFYING IT COSTS.
+    ===========================================================================
+
+    The constructor takes exactly ``S`` and ``Omega`` -- reaction **topology** and system
+    size.  It does **not** take ``h``: not the rate constants ``k_1..k_4``, not the rate laws
+    (mass-action vs Hill), not the chemostat concentrations.  Contrast the drift residual as
+    actually wired: ``sde/train.py`` uses ``f_phys = system`` when none is passed, i.e. the
+    **exact generating law**.  On Tier 3 the drift-only arm is circular by construction and
+    this one is not, which is the strongest available argument for §3 -- and it is currently a
+    *confound rather than a claim*, because pilot rule P3 compares the two.  A meaningful P3
+    needs the drift arm on an approximate ``f_phys``, at parity with what this knows.
+
+    Misspecification is **asymmetric**, measured at the truth: adding a spurious ``(+2)``
+    column to Schlogl's ``S`` leaves ``rho^2 in [6.2e-32, 1.3e-29]`` (still zero -- the cone
+    enlarges, the anchor loses power and never lies), whereas *dropping* a true Brusselator
+    column makes the truth infeasible (``rho^2`` up to 1.200 / 15.09 / 19.61 / 2.700 by
+    column) and the anchor then pushes *away* from it.  Same for ``Omega``: over-stating it
+    by 2x or 10x keeps ``rho^2`` at machine zero (the feasible set is a cone, so only the
+    magnitude lower bound moves, by ``1/kappa``), under-stating it by 10x breaks feasibility
+    at 2 of 3 states.  **Over-specify freely; never under-specify.**
+
+    **What still has to be learned**, so §3 is not over-read: ``h(x)`` implicitly, through
+    ``f_theta = S h`` and ``C_phi = Omega^-1 S diag(h) S^T`` *jointly*; the noise magnitude
+    anywhere above the cone's lower edge (43x-121x of freedom on Schlogl, 1.8x-399x on the
+    Brusselator by state, unbounded above); and everything at a deterministic fixed point.
+
+    **SPINODE differentiation (family-B watch item).**  The distinction that survives a
+    reviewer is not "we also have a diffusion term".  It is that (a) a drift residual is
+    ``f``-only and silent on ``g`` by construction -- :class:`DriftResidual`'s own docstring
+    records that a ``g_phi = 0`` model scores identically on it; (b) this is a *feasibility
+    constraint jointly on* ``(f_theta, C_phi)`` whose zero set is a cone, with ``S`` --
+    topology, not rate law -- as its only physics input; (c) it knows strictly less than
+    ``f_phys`` does.  And the honest limit, which belongs in the paper before a reviewer finds
+    it: the constraint is a set of *inequalities*, the truth is in their interior, and the
+    interior is 1.8x-399x wide.
 
     **Cost, measured 2026-07-27 (1 torch thread, this machine).**  The inner NNLS is a
     per-sample SciPy call: 3.9 us/sample on Schlogl and 4.1 us/sample on the Brusselator, so

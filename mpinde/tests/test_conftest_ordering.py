@@ -33,7 +33,27 @@ from itertools import groupby
 #: the non-vacuity floor for every comparison below: it is what stops an empty or broken
 #: collection -- two empty lists are equal, and two identical empty lists are also "the same
 #: set" -- from being read as a passing ordering check.
-_MIN_COLLECTED = 238
+#:
+#: RATCHETED 238 -> 392 on 2026-07-28.  Left at 238 it tolerated the loss of 154 of the 392
+#: tests it is the non-vacuity guard for, and the mechanism it guards -- a hook that drops
+#: items uniformly from every selection -- is invisible to the equality checks below by
+#: construction, so this number is the *only* thing standing behind them.  Measured, not
+#: counted: ``pytest tests --collect-only -m 'slow or not slow'`` = 392 tests collected, the
+#: same 392 as the bare ``pytest`` and ``pytest tests`` selections.  A floor and not an
+#: equality, so adding tests never breaks it; raise it whenever the suite grows.
+#:
+#: RATCHETED 392 -> 430 on 2026-07-29 (round 3), together with
+#: ``tests/test_selfchecks.py::_SUITE_FLOOR``.  Both had been left at 392 across two rounds
+#: that grew the suite, i.e. 32 tests of dead headroom in the two guards whose own docstrings
+#: say they are the only thing standing behind the equalities below.  Measured on the tree it
+#: ships in: ``pytest tests --collect-only -m 'slow or not slow'`` = 430, the same 430 as the
+#: bare ``pytest`` and ``pytest tests`` selections.
+#:
+#: RATCHETED 430 -> 432 on 2026-07-29 (the Tier-3 Brusselator swap), again together with
+#: ``_SUITE_FLOOR``, in the same change that added the two tests.  Keep the two constants
+#: equal and ratchet both, or the pair stops being a cross-check on each other.
+#: Ratcheted again 432 -> 433 in the same change, for the axis-5 calibration test.
+_MIN_COLLECTED = 433
 
 
 def _collect(seed: int) -> list[str]:

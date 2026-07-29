@@ -36,9 +36,11 @@ from mpinde.core.config import CoreConfig, EvalConfig, ODEConfig, RunConfig, SDE
 from mpinde.core.ledger import open_run
 from mpinde.core.protocols import Solver
 from mpinde.core.seeding import seed_everything
+from mpinde.ode.losses import l1_penalty
 from mpinde.ode.model import MPINeuralODE, structured_oracle
 from mpinde.ode.solvers import ODESolver
 from mpinde.ode.train import METHODS, _mic_rollout, train
+from mpinde.sde.brownian import BrownianSpec
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.ode.fitzhugh_nagumo import FitzHughNagumo
@@ -281,6 +283,119 @@ def test_mic_rollout_targets_the_true_state_at_the_next_segment_boundary() -> No
     assert float((true_starts - launch).abs().max()) > 1e-2  # measured 1.5557
 
 
+class _LaunchRecorder:
+    """Duck-typed solver wrapper recording the state each MIC segment is launched from.
+
+    ``_mic_rollout`` touches its solver only through ``integrate``, on both stacks, so this
+    needs no base class and no mock: it is the seam itself.  ``**kwargs`` carries the SDE
+    stack's ``bm=`` through untouched -- dropping it would silently give every segment a
+    fresh Brownian path and break the CRN the pathwise loss rests on (§4 F6).
+    """
+
+    def __init__(self, inner: object) -> None:
+        self.inner = inner
+        self.launches: list[torch.Tensor] = []
+
+    def integrate(self, model, z0, ts, **kwargs):
+        self.launches.append(z0.detach().clone())
+        return self.inner.integrate(model, z0, ts, **kwargs)  # type: ignore[attr-defined]
+
+
+def test_the_two_stacks_launch_mic_segments_from_different_states_by_design() -> None:
+    """The ODE and SDE MIC arms are **not the same estimator**, and nothing said so.
+
+    ``ode/train.py:112`` launches segment ``k`` from ``seg[-1].detach()`` -- the model's own
+    previous endpoint, i.e. genuine multiple shooting.  ``sde/train.py:500`` launches it from
+    ``gt[lo].detach()`` -- the *true* boundary state, i.e. teacher forcing.  Both choices are
+    argued in their own docstrings (under noise the model's endpoint is one draw from a
+    distribution, so launching from it compounds sampling error), so this test does not
+    dispute either.  It pins the divergence, because nothing did:
+
+    * ``tests/test_integration.py::test_mic_rollout_targets_the_true_state_at_the_next_
+      segment_boundary`` and its SDE twin both check the ``L_cont`` *target*, which the two
+      stacks agree on; neither reads a launch state.
+    * Gate 2's ``test_mic_continuity_terms_of_the_two_stacks_coincide`` re-derives boundaries
+      in the test body and compares two loss *functions* on tensors the test built, so it
+      never calls either rollout.
+
+    Consequence, and why this is not bookkeeping: a §6 ablation row that reads "MIC on" on
+    one stack and "MIC on" on the other is comparing multiple shooting against teacher
+    forcing.  §8.9 equal treatment is a claim about what the rows mean, and the two MIC arms
+    mean different things.  Whichever way that is resolved, it must be resolved deliberately
+    -- this assertion is what makes a silent change of either rule fail rather than quietly
+    re-converge the two.
+
+    No tolerance is used anywhere: both rules are asserted **bitwise**, and the non-vacuity
+    legs assert only that the two candidate launch states are not the same tensor.  Measured
+    2026-07-28 for scale, max-norm over the batch at each interface -- ODE, distance from the
+    launch it uses to the true boundary it does not: ``0.9182 / 1.6503 / 2.5957``; SDE,
+    distance from the true boundary it uses to its own previous endpoint: ``0.3572 / 0.3673 /
+    0.0991``.  Neither stack is anywhere near the other's rule.
+    """
+    # -- ODE arm: the rig of the boundary test above, so the two cannot drift apart.
+    system = Pendulum()
+    solver = ODESolver("rk4", step_size=0.05)
+    ts = torch.linspace(0.0, 4.0, 41)
+    n_segments = 4
+    seg_len = (ts.numel() - 1) // n_segments
+    torch.manual_seed(0)
+    model = MPINeuralODE(2, hidden=8, layers=2)
+    z0 = torch.tensor([[1.0, 0.0], [0.5, -0.3], [-1.2, 0.4], [2.0, 0.1]])
+    gt = solver.integrate(system, z0, ts)
+
+    rec = _LaunchRecorder(solver)
+    _, seg_ends, _ = _mic_rollout(model, rec, z0, ts, gt, n_segments)
+
+    assert len(rec.launches) == n_segments
+    assert torch.equal(rec.launches[0], z0)
+    for k in range(1, n_segments):
+        assert torch.equal(rec.launches[k], seg_ends[k - 1].detach()), (
+            f"ODE segment {k} no longer launches from the model's own previous endpoint; "
+            "ode/train.py:112 is what makes this multiple shooting rather than teacher "
+            "forcing, and L_cont is the only thing tying the segments together"
+        )
+        assert not torch.equal(rec.launches[k], gt[k * seg_len]), (
+            f"ODE segment {k} launches from the TRUE boundary state -- the ODE stack has "
+            "silently become the SDE stack's rule; the two arms are now the same estimator "
+            "and nothing else in the suite would notice"
+        )
+        assert not rec.launches[k].requires_grad  # the detach is the point of the method
+
+    # -- SDE arm: the rig of tests/test_sde_train.py::_rollout_rig, same reason.
+    ctx = seed_everything(0, device="cpu")
+    sde_system = DoubleWell2D(0.2)
+    sde_solver = SDESolver(method="euler", dt=0.02)
+    sde_ts = torch.linspace(0.0, 0.8, 9)
+    sde_seg_len = (sde_ts.numel() - 1) // n_segments
+    net = MPINeuralSDE(2, hidden=16, layers=2, g_hidden=16, g_layers=2)
+    sde_z0 = torch.tensor([[0.3, 0.2], [-0.4, 0.1], [0.5, -0.5], [-0.2, -0.3]])
+    bm = BrownianSpec(
+        size=(sde_z0.shape[0], sde_system.noise_dim), t0=0.0, t1=0.8, dt=0.02
+    ).build(ctx)
+    with torch.no_grad():
+        sde_gt = sde_solver.integrate(sde_system, sde_z0, sde_ts, bm=bm)
+
+    sde_rec = _LaunchRecorder(sde_solver)
+    _, sde_seg_ends, _ = sde_train._mic_rollout(
+        net, sde_rec, sde_z0, sde_ts, sde_gt, n_segments, bm
+    )
+
+    assert len(sde_rec.launches) == n_segments
+    assert torch.equal(sde_rec.launches[0], sde_z0)
+    for k in range(1, n_segments):
+        assert torch.equal(sde_rec.launches[k], sde_gt[k * sde_seg_len]), (
+            f"SDE segment {k} no longer launches from the true boundary state "
+            "(sde/train.py:500). If this is now `seg[-1].detach()`, the two stacks have "
+            "converged on the ODE rule and the SDE arm's stated reason for differing -- the "
+            "model's endpoint is one draw, so launching from it compounds sampling error -- "
+            "has been discarded without a decision"
+        )
+        assert not torch.equal(sde_rec.launches[k], sde_seg_ends[k - 1].detach()), (
+            f"SDE segment {k} launches from the model's own previous endpoint"
+        )
+        assert not sde_rec.launches[k].requires_grad
+
+
 @pytest.mark.parametrize("method", METHODS)
 def test_ode_train_runs_end_to_end_for_every_method(method: str) -> None:
     """``ode/train.py`` is the only module that touches every other ODE module at once.
@@ -349,35 +464,40 @@ def test_physics_and_continuity_terms_switch_on_exactly_with_the_method() -> Non
         assert terms[m]["cont"] > 0.0, m
 
 
-def test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1() -> None:
-    """KNOWN DEFECT, pinned rather than fixed -- see ``DECISIONS.md`` **O9**.
+def test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted() -> None:
+    """FIXED DEFECT, inverted rather than deleted -- ``DECISIONS.md`` **D15** (was **O9**).
 
-    This is the blind cell the Wave-0.7 loss-term class guard cannot see, and it is worth a
-    test of its own precisely *because* the guard is blind there.  ``structured_oracle``
-    initialises its free scalars **at the system's own buffer values**, so at epoch 0 the
-    oracle *is* the true system: ``pred == gt`` bit-exactly, ``L_data`` is exactly ``0.0``
-    with a gradient of exactly ``0.0``.  That is indistinguishable from a detached target,
-    which is why the class guard asserts rather than skips there and why this test exists
-    beside it.
+    Was ``test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1``;
+    same fixture, same 40-epoch budget, opposite assertion.
 
-    The consequence is worse than the "flattering no-op" ``structured_oracle``'s own
-    docstring already warns about.  With ``L_data`` flat, the **only** force on the oracle is
-    ``lambda_reg * d||theta||_1``, and L1 pulls a physical constant toward **zero** -- away
-    from the truth it started on.  So §9's "ceiling for reference" degrades monotonically the
-    longer it trains, and the reported ceiling becomes a function of the epoch budget.
+    THE DEFECT, AND THE NUMBERS IT WAS FIXED AGAINST.  This is the blind cell the Wave-0.7
+    loss-term class guard cannot see, and it is worth a test of its own precisely *because*
+    the guard is blind there.  ``structured_oracle`` initialises its free scalars **at the
+    system's own buffer values**, so at epoch 0 the oracle *is* the true system: ``pred ==
+    gt`` bit-exactly, ``L_data`` is exactly ``0.0`` with a gradient of exactly ``0.0``.  With
+    ``L_data`` flat, the **only** force on the oracle was ``lambda_reg * d||theta||_1``, and
+    L1 pulls a physical constant toward **zero** -- away from the truth it started on, so
+    §9's "ceiling for reference" degraded monotonically with the epoch budget.  Measured
+    2026-07-27 and re-measured 2026-07-28 before the fix (FitzHughNagumo, ``a = 0.7``,
+    ``b = 0.8``, 40 epochs, seed 42): ``|a - truth| 0 -> 2.384e-3``, ``|b - truth| 0 ->
+    1.220e-2``, ``val_mse 2.212e-9 -> 5.593e-8`` (25.3x worse), ``L_reg 1.5 -> 1.4854`` --
+    the run was minimising the penalty and nothing else.
 
-    Measured 2026-07-27 (FitzHughNagumo, ``a = 0.7``, ``b = 0.8``, 40 epochs, seed 42):
-    ``|a - truth| 0 -> 2.38e-3``, ``|b - truth| 0 -> 1.22e-2``, ``val_mse 2.21e-9 ->
-    5.59e-8`` -- 25x worse.  ``L_reg`` falls ``1.5 -> 1.485``: the run is minimising the
-    penalty and nothing else.
+    THE FIX (D15, option (a)).  ``ode/train.py`` passes ``reg=None`` for ``"Structured"``:
+    L1 is a sparsity prior sized for the 33k-parameter network, and on four physical
+    constants it is a shrink-to-zero bias.  Measured after, same fixture: both distances to
+    truth are **identically 0.0** and ``val_mse`` is identically ``0.0`` at every one of the
+    40 epochs.
 
-    NO TOLERANCE IS FITTED HERE.  The two anchors are exact: the starting distance to truth
-    is *identically* zero (so any movement at all is movement away, no epsilon needed), and
-    ``||dL_reg/dtheta||_2 = sqrt(2)`` is the analytic value for two parameters whose
-    ``d|x|/dx = +-1`` -- measured ``1.41421354``, which is ``sqrt(2)`` to float32.
+    NO TOLERANCE IS FITTED HERE.  Every anchor is exact rather than approximate: the
+    distance to truth is compared with ``torch.equal`` against the system's own buffers, and
+    ``val_mse`` is compared with ``== 0.0``.  A single ULP of drift in any parameter fails
+    this test; nothing is rounded away.
 
-    WHEN O9 IS RESOLVED, INVERT THIS TEST -- do not delete it.  It is the detector for the
-    fix, whichever way O9 goes (exempt the oracle from L1, or perturb its initialisation).
+    THIS TEST IS THE RE-INTRODUCTION DETECTOR.  Deleting the ``method == "Structured"`` guard
+    in ``ode/train.py`` fails legs 2, 3 and 4 below.  Its mirror -- that L1 is still ON for
+    the four neural methods, at value ``12.2503`` and ``||grad|| = 5.65685`` -- is pinned by
+    ``test_every_active_loss_term_is_nonzero_and_carries_gradient``.
     """
     system = FitzHughNagumo()
     truth = {n: b.clone() for n, b in system.named_buffers(recurse=False) if n in ("a", "b")}
@@ -389,41 +509,41 @@ def test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1
     assert set(params) == {"a", "b"}, params           # non-vacuity: there is something to move
     for n, p in params.items():
         assert torch.equal(p.detach(), truth[n]), n    # the premise: initialised AT the truth
+    # Non-vacuity for the whole test: there IS a penalty to have exempted.  If ||theta||_1
+    # were 0 the oracle would sit at an L1 minimum and stay put for the wrong reason.
+    assert float(l1_penalty(oracle).detach()) == pytest.approx(1.5), l1_penalty(oracle)
 
     # The epoch-0 forces, read at the real objective boundary.
-    captured: dict[str, float] = {}
+    captured: dict[str, object] = {}
 
     class _Spy(ode_train.MPINeuralODELoss):
         def __call__(self, data, phys=None, cont=None, reg=None):
             if not captured:
-                live = [p for p in oracle.parameters() if p.requires_grad]
-                grads = torch.autograd.grad(reg, live, retain_graph=True, allow_unused=True)
                 captured["data"] = float(data.detach())
-                captured["data_grad"] = float(data.grad_fn is not None)
-                captured["reg_grad"] = float(
-                    torch.sqrt(torch.stack([(g**2).sum() for g in grads if g is not None]).sum())
-                )
+                captured["reg"] = reg
+                # Non-vacuity: the weight is still on, so it is the TERM that is exempted
+                # and not a lambda someone zeroed -- those two have different blast radii.
                 assert self.lambda_reg > 0.0, "lambda_reg is off; this test would be vacuous"
             return super().__call__(data, phys, cont, reg)
 
     with mock.patch.object(ode_train, "MPINeuralODELoss", _Spy):
         result = ode_train.train("Structured", system, cfg, model=oracle)
 
-    # 1. L_data is dead at truth-init: no value and, therefore, no force.
+    # 1. L_data is still dead at truth-init: no value and, therefore, no force.  Unchanged
+    #    by the fix, and the premise that makes L1 the *only* force if it is present.
     assert captured["data"] == 0.0, captured
-    # 2. L1 is the only live force, at its analytic magnitude sqrt(2) (two params, |.|' = +-1).
-    assert captured["reg_grad"] == pytest.approx(2**0.5, rel=1e-6), captured
+    # 2. L1 never reaches the objective for this method -- ABSENT, not present-and-zero.
+    assert captured["reg"] is None, captured
 
-    # 3. ...and it moves both scalars strictly away from a starting distance of exactly zero.
-    moved = {n: float((p.detach() - truth[n]).abs()) for n, p in result.model.named_parameters()}
-    for n, dist in moved.items():
-        assert dist > 0.0, (n, moved)
+    # 3. So the oracle does not move: bit-exact equality with the system's own buffers.
+    for n, p in result.model.named_parameters():
+        assert torch.equal(p.detach(), truth[n]), (n, float(p.detach()), float(truth[n]))
 
-    # 4. The ceiling really does get worse -- the point of the whole test.
-    first, last = result.history[0], result.history[-1]
-    assert last["val_mse"] > first["val_mse"], (first["val_mse"], last["val_mse"])
-    assert last["reg"] < first["reg"], (first["reg"], last["reg"])  # the penalty is what fell
-    # Non-vacuity for 4: the run must have actually run.
+    # 4. ...and the §9 ceiling no longer decays with the epoch budget: exactly zero
+    #    validation error at every epoch, not merely a non-increasing one.
+    assert {h["val_mse"] for h in result.history} == {0.0}, result.history[-1]
+    assert all("reg" not in h for h in result.history), result.history[0]
+    # Non-vacuity for 3 and 4: the run must have actually run.
     assert len(result.history) == cfg.core.epochs == 40
 
 
@@ -559,7 +679,11 @@ _ACTIVE = {
         "PINN": {"data", "phys", "reg"},
         "MIC": {"data", "cont", "reg"},
         "MPINODE": {"data", "phys", "cont", "reg"},
-        "Structured": {"data", "reg"},
+        # `reg` is OFF for the oracle by DECISIONS **D15** (was O9): L1 on four physical
+        # constants is a shrink-to-zero bias, so §2's penalty is not applied to it.  This
+        # row is the second, independent detector of an accidental re-introduction -- the
+        # first is test_..._structured_oracle_stays_at_truth_with_l1_exempted.
+        "Structured": {"data"},
     },
     "sde": {
         "NeuralSDE": {"data", "reg"},
@@ -756,7 +880,7 @@ def test_every_active_loss_term_is_nonzero_and_carries_gradient(stack, method, t
       ODE   PINN        1.38831/4.657     1.32645/1.44343          --           12.2503/5.65685
       ODE   MIC         1.38831/1.43922        --           1.29359/1.67702     12.2503/5.65685
       ODE   MPINODE     1.38831/1.43922   1.32645/1.71792   1.29359/1.67702     12.2503/5.65685
-      ODE   Structured      0.0/0.0            --                  --               1.5/1.41421
+      ODE   Structured      0.0/0.0            --                  --                  --
       SDE   NeuralSDE      0.0805401/0.11435       --              --           28.3884/9.8995
       SDE   NeuralSDE+phys 0.0805401/0.11435  11.6625/2.72897      --           28.3884/9.8995
       SDE   NeuralSDE+MIC  0.0229324/0.0110676     --      0.033624/0.0184362   28.3884/9.8995
@@ -776,6 +900,12 @@ def test_every_active_loss_term_is_nonzero_and_carries_gradient(stack, method, t
     at its own optimum, not a broken target -- but it does mean the §2 oracle is the one
     method whose data term is indistinguishable from a detached one, so it is pinned here
     and a future oracle initialised away from truth must flip this test, not surprise a run.
+
+    ``Structured`` / ``reg`` reads ``--`` (ABSENT) since **D15** (was O9); it read
+    ``1.5/1.41421`` before.  L1 on the oracle's four physical constants is a shrink-to-zero
+    bias rather than a sparsity prior, so ``ode/train.py`` does not form the term for this
+    method -- and because "off" here means *absent*, this cell now fails if L1 is ever
+    re-introduced, whether live or silently zero.
     """
     report, _ = _probe(stack, method)
     cell = report[term]

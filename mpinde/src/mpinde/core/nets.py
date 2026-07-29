@@ -18,6 +18,7 @@ gets lost.
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 
 import torch
@@ -318,6 +319,22 @@ class DiffusionHead(nn.Module, ABC):
         """
         return self.state_dim
 
+    @property
+    def collapse_floor(self) -> float:
+        """``sqrt(min(D, M)) * g_min`` -- the infimum of :meth:`magnitude` (§4 F2).
+
+        The one place this number is computed.  Every caller must read it from here rather
+        than writing ``sqrt(D) * g_min`` inline: only the ``diag_slots`` entries carry the
+        ``g_min + softplus(.)`` guard and there are ``min(D, M)`` of them, so the inline form
+        over-states the floor whenever ``M < D`` -- which makes a collapse detector compare
+        against a value the head cannot reach and therefore never fire.  ``sde/train.py``
+        computed it inline until 2026-07-29; :meth:`magnitude` has the measured table.
+
+        An **infimum**, not a minimum: see :meth:`magnitude` for why an ``== floor`` check
+        never fires and a ``>= floor`` one can miss by one ULP.
+        """
+        return math.sqrt(min(self.state_dim, self.noise_dim)) * self.g_min
+
     def forward(self, t: Tensor, z: Tensor) -> Tensor:
         """``g_phi(t, z)``.  ``t`` ignored (autonomous testbeds; see :class:`MLPField`)."""
         del t
@@ -346,10 +363,41 @@ class DiffusionHead(nn.Module, ABC):
             bias[slots] = raw.expand(slots.numel())
 
     def magnitude(self, z: Tensor) -> Tensor:
-        """``||g_phi(z)||_F`` per sample -- the §4 F2 variance-collapse diagnostic.
+        r"""``||g_phi(z)||_F`` per sample -- the §4 F2 variance-collapse diagnostic.
 
-        Log ``magnitude(z).mean()`` every epoch.  Monotone decay toward
-        ``sqrt(D) * g_min`` (the floor, not zero) is variance collapse.
+        Log ``magnitude(z).mean()`` every epoch.  Monotone decay toward the floor (not
+        toward zero) is variance collapse.
+
+        **The floor is ``sqrt(min(D, M)) * g_min``, not ``sqrt(D) * g_min``.**  Only the
+        ``diag_slots`` entries carry the ``g_min + softplus(.)`` guard, and there are
+        ``min(D, M)`` of them -- ``D`` for the three square heads, but
+        :class:`RectangularDiffusion` at ``M < D`` has fewer.  Measured, every off-diagonal
+        raw slot driven to exactly ``0`` and every diagonal slot to ``-60`` (float64)::
+
+            (D, M) = (1, 4)  1.000000e-03   = sqrt(1)*g_min   (both formulas agree)
+            (D, M) = (2, 4)  1.414214e-03   = sqrt(2)*g_min   (both formulas agree)
+            (D, M) = (4, 2)  1.414214e-03   NOT sqrt(4)*g_min = 2.000e-03
+            (D, M) = (3, 1)  1.000000e-03   NOT sqrt(3)*g_min = 1.732e-03
+            (D, M) = (2, 1)  1.000000e-03   NOT sqrt(2)*g_min = 1.414e-03
+            DiagonalDiffusion / CholeskyDiffusion, D = 3:  1.732051e-03 = sqrt(3)*g_min
+
+        Every shape the registered grid uses has ``M >= D``, where the two formulas coincide,
+        which is why the wrong one survived; ``M < D`` is where it bites.
+
+        **It is an infimum in exact arithmetic and *not* a lower bound in floating point.**
+        ``g_min + softplus(raw) > g_min`` strictly for every finite ``raw``, so the floor is
+        approached and never attained -- but the excess underflows first.  Measured at
+        ``(D, M) = (4, 2)``, ``g_min = 1e-3``, float64::
+
+            raw = -60   ||g||_F = 0.001414213562373095   < sqrt(2)*g_min = 0.0014142135623730952
+            raw = -40   ||g||_F = 0.0014142135623731011  >
+            raw = -20   ||g||_F = 0.0014142164772844993  >
+
+        At ``raw = -60`` the computed norm is **one ULP below** the computed floor, because
+        ``sqrt(2e-6)`` and ``math.sqrt(2) * 1e-3`` are different roundings of the same real
+        number.  A collapse check written ``magnitude >= sqrt(min(D, M)) * g_min`` therefore
+        fails by one ULP on a fully collapsed head, and one written ``== floor`` never fires
+        at all.  Compare with a relative tolerance.
         """
         t = torch.zeros((), dtype=z.dtype, device=z.device)
         g = self.forward(t, z)
@@ -565,25 +613,30 @@ DIFFUSION_HEAD_CLASSES: dict[DiffusionHeadName, type[DiffusionHead]] = {
     "scalar": ScalarDiffusion,
     "diagonal": DiagonalDiffusion,
     "cholesky": CholeskyDiffusion,
+    "rectangular": RectangularDiffusion,
 }
-# RectangularDiffusion is deliberately NOT registered here, and this is a contract statement
-# rather than an oversight.  The registry's keys are validated against
-# ``core.protocols.DIFFUSION_HEADS`` (a closed ``Literal``) by ``CoreConfig``/``SDEConfig``,
-# and its values are constructed by ``sde.model.MPINeuralSDE.__init__`` with a fixed
-# ``(state_dim, hidden, layers, g_min=, g0=)`` signature that has nowhere to put ``M``.
-# Registering a class the factory cannot construct would turn a config typo into a
-# TypeError deep inside model construction.  Selecting it from a config needs, in order:
-#   1. ``core/protocols.py``: add ``"rectangular"`` to ``DiffusionHeadName`` and
-#      ``DIFFUSION_HEADS``;
-#   2. ``core/config.py``: an ``SDEConfig.g_noise_dim: int | None = None`` field (``None``
-#      meaning "take M from the system");
-#   3. ``sde/model.py``: forward it into the head, and override ``MPINeuralSDE.noise_dim``
-#      to return ``self.diff_head.noise_dim`` -- today it inherits ``BaseSystem``'s
-#      ``= state_dim``, so ``sde.train``'s noise_dim check compares D against the system's M
-#      and a rectangular head would be rejected by the very check that needs it;
+# ``"rectangular"`` became config-selectable on 2026-07-29.  It is the one entry whose class
+# takes an argument -- ``noise_dim`` -- that the other three neither take nor tolerate, so
+# ``MPINeuralSDE.__init__`` branches on the *name* before it ever indexes this dict and this
+# dict is what ``from_config`` reads ``noise_type`` off.  The four steps, all now closed:
+#   1. ``core/protocols.py``: ``"rectangular"`` in ``DiffusionHeadName``/``DIFFUSION_HEADS``;
+#   2. ``core/config.py``: ``SDEConfig.g_noise_dim: int | None``, required by this head and
+#      rejected by the other three, validated in ``__post_init__``;
+#   3. ``sde/model.py``: forwarded into the head, and ``MPINeuralSDE.noise_dim`` overridden
+#      to return ``self.diff_head.noise_dim``;
 #   4. this dict.
-# Until then, construct it directly: ``MPINeuralSDE(..., )`` cannot, but
-# ``model.diff_head = RectangularDiffusion(D, g_hidden, g_layers, noise_dim=R)`` can.
+# Step 3 is the one a "just swap the head" fix omits, and omitting it reproduces the *same*
+# error message as the unfixed bug: measured before it existed, a hot-swapped noise_dim=4
+# head on a D=1 model gave model.noise_dim=1 / head.noise_dim=4 / g shape (B, 1, 4), and
+# ``sde.train``'s check still raised on ``1 != 4``.  Until step 2 landed, §5 Tier 3 (then
+# ``schlogl_cle``, ``D = 1``, ``R = 4``) was unrunnable from a config at **every** physics
+# anchor, not merely at ``drift_diffusion`` -- measured 2026-07-29, all 30 of its grid cells
+# raising that 1 != 4 while ``Cell.impl()`` called them IMPLEMENTED.  Tier 3 is the
+# Brusselator (``D = 2``, ``R = 4``) since ``DECISIONS.md`` D16; ``M != D`` is what the CLE
+# needs either way, since it is one Brownian channel per *reaction*.
+# ``M`` is carried by the config rather than derived from the system inside ``from_config``
+# on purpose: the config hash is the ledger row (§8.1), and a head derived at build time is
+# a head the recorded config does not describe.
 
 
 # ---------------------------------------------------------------------------

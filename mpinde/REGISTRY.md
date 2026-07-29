@@ -18,7 +18,9 @@ rediscovering the same route under different names.
 - Every row's evidence lands in `RESULTS_LEDGER.md`. **Elegance is not evidence** — a route that
   reduces to "estimate the transition density well" has solved nothing without a working estimator.
 
-**Wave 0 status: every row below is OPEN and unassigned.** Wave 0 trains nothing.
+**Wave 0 status: every row below is OPEN and unassigned.** Wave 0 trains nothing *as a benchmark* —
+25 exploratory and sanity runs exist in `RESULTS_LEDGER.md` Table 5, none of them a result. Wording
+corrected 2026-07-28, when the unqualified version was found to contradict that table.
 
 **Wave 0.5 update (2026-07-26).** Two cross-cutting passes have now run and their results are
 recorded, so a later agent does not repeat them blind:
@@ -44,8 +46,10 @@ recorded, so a later agent does not repeat them blind:
   one the same sentence specifies), **D6** (§4 F9's "tanh-based, non-saturating" is
   self-contradictory), **D7** (§2's Gate-2 "to solver tolerance" is unreachable with
   Euler–Maruyama — with the resolution, which is stronger than what was asked for).
-- **Blocking everything downstream:** `mpinde/` is untracked, so no §8.1 provenance exists for any
-  number. `FINDINGS.md` **G17**.
+- **No longer blocking (2026-07-28):** `mpinde/` is committed at `65e26df` — `git ls-files mpinde
+  | wc -l` → 396, `git status --short | wc -l` → 0 — so §8.1 provenance exists for runs launched
+  from that commit onward. `FINDINGS.md` **G17**, closed. Runs recorded before it stay
+  inadmissible; that is repaired by re-running, not by editing their rows.
 
 ---
 
@@ -84,7 +88,7 @@ different methods with different blind spots and must be compared before being c
 | id | Form | Residual | Agent | Status | Blocking statement |
 |---|---|---|---|---|---|
 | B-i | Drift residual | `‖f_θ − f_phys‖²`, symmetric over predicted ∪ true collocation sets — the direct MPINeuralODE carry-over | — unassigned — | OPEN | — |
-| B-ii | **Drift–diffusion structural coupling (FDT / CLE)** | `g gᵀ = 2k_BTγ⁻¹` (Einstein relation), or `g gᵀ = S diag{h(X,c)} Sᵀ` (chemical Langevin). **The §3 novelty; no deterministic analogue; the most likely headline.** Gets its own agent from Wave 1. | — unassigned — | OPEN | — |
+| B-ii | **Drift–diffusion structural coupling (FDT / CLE)** | `g gᵀ = 2k_BTγ⁻¹` (Einstein relation), or `g gᵀ = S diag{h(X,c)} Sᵀ` (chemical Langevin). **The §3 novelty; no deterministic analogue; the most likely headline.** Gets its own agent from Wave 1. | — unassigned — | **BUILT 2026-07-29; SCOPE REGISTERED, WORDING CORRECTED** | Wired and runnable (`physics_anchor="drift_diffusion"`), which closes the 2026-07-28 P3 defect report. **Admissible on 2 of the 4 registered testbeds, and both refusals are physically correct rather than gaps** — Tier 2's `σσᵀ` varies 9.2× across its box with the correlation changing sign, so a constant FDT target there would be a *false* constraint; Tier 4 is a noise-driven limit cycle with no detailed balance, so there is no Einstein relation to invoke and forcing one would read `diag(σ_q², σ_p²)` off the ground truth (§9 circularity). `sde.train.coupling_refusal` states both, and `Cell.impl()` asks it before a run is paid for. **Tier 3 is the Brusselator since 2026-07-29** (`DECISIONS.md` **D16**): at Schlögl's `D = 1` the propensity cone has no shape, so the anchor was inert there — measured training-free, the shape channel fires on 100% of the Brusselator's IC lattice and *cannot be posed* at `D = 1`. **§3's "the diffusion is determined by the drift" is withdrawn as false on both presets** (`S` rank-deficient; residual blind to inflating `C` by 1e6): what is pinned is the noise *geometry*, with the magnitude bounded from below only. `FINDINGS.md` **G19** is CLOSED and carries the closure. |
 | B-iii | Fokker–Planck / generator residual | `∂_t p = −∇·(fp) + ½ Σ ∂²ᵢⱼ((g gᵀ)ᵢⱼ p)` | — unassigned — | OPEN | — |
 | B-iv | Martingale residual | `M_t = φ(z_t) − ∫₀ᵗ 𝓛φ(z_s) ds` is a martingale for suitable `φ`; penalise the sample-mean deviation. **Needs no density estimate.** | — unassigned — | OPEN | — |
 | B-v | Stationary-measure matching | Match the model's empirical invariant density to the known `ρ_∞ ∝ exp(−2V/σ²)` | — unassigned — | OPEN | — |
@@ -161,7 +165,7 @@ physics and MIC effects.**
 | E1 | Isotropic scalar `g = s(z)·I` (`ScalarDiffusion`) | — unassigned — | OPEN | — |
 | E2 | Diagonal `g = diag(g₁..g_D)` (`DiagonalDiffusion`, current default) | — unassigned — | OPEN | **Structurally cannot represent the Tier-2 correlated non-diagonal noise.** Reporting a Tier-2 noise-recovery number from a diagonal head is a parameterisation artefact, not a method result. |
 | E3 | Full Cholesky `g = L`, `L_ii > 0` (`CholeskyDiffusion`) | — unassigned — | OPEN | Only `g gᵀ` is identifiable (`L` and `LQ`, `Q` orthogonal, give the same law), so any recovery metric must compare **covariances, never factors entrywise**. |
-| E4 | Low-rank / structured `g` | — unassigned — | OPEN | — |
+| E4 | Low-rank / structured `g` — `RectangularDiffusion`, `(D, M)` with `M` free of `D` | — unassigned — | **PARTIALLY CLOSED 2026-07-29** | `M > D` is built and config-selectable (`diffusion_head="rectangular"` + `SDEConfig.g_noise_dim`), which is what §5 Tier 3 needs: the CLE has one Brownian channel per *reaction*, and Tier 3 is `D = 2, R = 4` (the Brusselator, since `DECISIONS.md` **D16**; it was Schlögl at `D = 1, R = 4`, which needed the same head for the same reason). Before this, **every** Tier-3 cell raised `noise_dim 1 != 4` at **every** physics anchor while `Cell.impl()` reported it runnable. **Still open:** `M < D` (genuinely low-rank). That regime makes `g gᵀ` singular by construction, so it must not be paired with `em_nll`, which inverts it — the head's own docstring states this and `transition_covariance` rejects it. |
 | E5 | Additive (`g` independent of `z`) | — unassigned — | OPEN | The one case where Itô ≡ Stratonovich and "drift is identified exactly" is an honest claim. |
 | E6 | Multiplicative / general state-dependent `g` | — unassigned — | OPEN | — |
 | E7 | Quadratic-variation initialisation of `g_φ` (§4 F3) | — unassigned — | OPEN | The QV estimator is biased **upward** by relative `f²Δt/(g gᵀ)ᵢᵢ = O(Δt)`. It is an *initialiser*, not an estimator of the truth; reporting it as a recovered `σ` is a discretisation artefact. |

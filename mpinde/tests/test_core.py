@@ -363,6 +363,49 @@ def test_git_provenance_is_pessimistic_and_populated() -> None:
     assert prov.short.startswith(prov.sha[:7])
 
 
+@pytest.mark.parametrize(
+    ("porcelain", "want_dirty", "want_files"),
+    [
+        ("", False, ()),
+        (" M mpinde/src/mpinde/core/ledger.py\n?? scratch/\n", True,
+         (" M mpinde/src/mpinde/core/ledger.py", "?? scratch/")),
+    ],
+    ids=["clean", "dirty"],
+)
+def test_git_provenance_dirty_tracks_the_porcelain_output(
+    monkeypatch: pytest.MonkeyPatch, porcelain: str, want_dirty: bool, want_files: tuple[str, ...]
+) -> None:
+    """``dirty`` must follow ``git status --porcelain``, in **both** directions.
+
+    WHY.  ``ledger.py``'s ``dirty=bool(dirty_files)`` was reachable by no test: the only
+    assertions naming ``dirty`` were ``isinstance(prov.dirty, bool)`` and one guarded by
+    ``if prov.sha == "unavailable"``, a branch this repository never takes.  Replacing that
+    line with the constant ``dirty=False`` left the whole suite green -- and a §8.1 ledger
+    row stamped clean on a dirty worktree is a run whose SHA does not name the code that
+    produced it, which is exactly the provenance failure G17 was closed to prevent.
+
+    Both arms are needed and neither alone suffices: the dirty arm alone passes under a
+    constant ``True``, the clean arm alone passes under a constant ``False``.
+
+    ``_git`` is monkeypatched rather than a temporary repository being built, because
+    ``git_provenance`` deliberately runs git in *this module's* directory (so the SHA is the
+    SHA of the code that ran, not of the caller's cwd) and no fixture can move that.  The
+    real-git path stays covered by the test above.
+    """
+    from mpinde.core import ledger as ledger_module
+
+    responses = {("rev-parse", "HEAD"): "a" * 40,
+                 ("status", "--porcelain"): porcelain,
+                 ("rev-parse", "--show-toplevel"): "/somewhere"}
+    monkeypatch.setattr(ledger_module, "_git", lambda *args: responses[args])
+
+    prov = git_provenance()
+    assert prov.dirty is want_dirty
+    assert prov.dirty_files == want_files
+    # The ledger's git column, which is what a reader of RESULTS_LEDGER.md actually sees.
+    assert prov.short == "aaaaaaa" + ("*" if want_dirty else "")
+
+
 # ---------------------------------------------------------------------------
 # §4 F10 -- IC samplers
 # ---------------------------------------------------------------------------

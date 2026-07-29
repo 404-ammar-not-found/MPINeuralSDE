@@ -665,3 +665,260 @@ No metric, no baseline, no ablation cell, no testbed, and no reported number. Th
 the six axes, the 1,380-run planning figure and the GBP 50 budget are untouched. The pilot has not
 been run under the new rule at the time of this entry; the rule is fixed first, which is the whole
 point of writing it here.
+
+---
+
+### 2026-07-28 — ENUMERATION: the six §4-F1 data-loss levels, fixed by name
+
+**Nature: an enumeration owed since registration, not a scope change.** §5 above registers the
+data-loss axis as "F1 candidates" and requires the exact level set to be fixed by a dated amendment
+*before the first comparison run in that family*; the 2026-07-27 entry repeats that the "6" in
+`5 × 2 × 6 = 60` is a **count** and explicitly declines to register any enumeration. This entry
+registers it. The count is unchanged at 6, so the 60-cell / 345-run / 1,380-run arithmetic above
+stands unaltered. Approved by the user on 2026-07-28.
+
+**The six levels, by `REGISTRY.md` family-A id, with the config string each will use and a measured
+feasibility note.**
+
+| # | Route | `cfg.sde.data_loss` | Feasibility, measured 2026-07-28 |
+|---|---|---|---|
+| 1 | **A1** Euler–Maruyama transition-density pseudo-likelihood | `em_nll` | A working implementation exists in the predecessor package at `mpineuralode/sde/losses.py::em_nll_loss`, so this is a port with a reference to differential-test against, not research — but that reference is **diagonal-only** (`var = g**2 * dt`) and `mpinde` must handle general matrix `g` (§5 Tier 2's noise is non-diagonal). No new dependency. Lowest-risk of the unbuilt levels and the natural default for `DECISIONS.md` O1. |
+| 2 | **A9** Pathwise MSE under **declared** CRN | `pathwise_mse` | The only level implemented before 2026-07-28 (`_IMPLEMENTED["data_loss"] = ("pathwise_mse",)`). Registered as the **control arm, not a contender**: family A exists because pathwise MSE drives `g_φ → 0`, and its presence in the grid is what makes that visible. Admissible only under the three `REGISTRY.md` A9 conditions (synthetic data, one shared Brownian path, explicit CRN declaration in the run record); without all three it is disqualified by §9 CRN-leakage. |
+| 3 | **A4** MMD on marginal / path ensembles | `mmd` | Not implemented; declared as planned. Needs no dependency beyond torch — a kernel and a double sum. Cheapest of the unbuilt levels. |
+| 4 | **A5** Sinkhorn / entropic OT on marginals, **as a differentiable loss** | `sinkhorn` | Not implemented. POT **is** installed and importable (`ot 0.9.7`). **`DECISIONS.md` D14 must not be cited as evidence against this row** — D14 deleted `_w2_sinkhorn`, a `.numpy()`/POT/bootstrap **metric**, and its own Scope section says so in as many words. Watch item carried from `REGISTRY.md` family A: A5m (exact W2) already ships as an axis-1 metric, so if A5 ever wins, its headline number **must** come from outside family A. |
+| 5 | **A6** Latent-SDE ELBO | `latent_elbo` | Not implemented. `torchsde 0.2.6` supplies the stochastic adjoint, so no new dependency. Shares its implementation with baseline **B6** (Li et al. 2020) — one build serves both, which is the argument for including it over a cheaper route. Note `src/mpinde/baselines/` is empty, so this level and B6 are the same piece of unwritten work. |
+| 6 | **A3** Signature-kernel scoring rule | `sig_kernel` | Not implemented, **and its dependency does not resolve.** Measured: `uv pip install --dry-run sigkernel` → *"sigkernel was not found in the package registry"*; `-e ".[sig]"` fails identically; control `requests` resolved in 75 ms, so the resolver had network. `pyproject.toml`'s `sig` extra is **unresolvable as declared**. Registered *with the substitution rule below* rather than omitted, because it is the only strictly-proper path-space scoring rule in the set and `DECISIONS.md` D2 calls it likely both the best training objective **and** the best axis-1 metric. |
+
+**Pre-declared substitution for level 6, fixed now so it cannot be chosen after seeing results.**
+If `sigkernel` cannot be installed from its upstream source and made to run on CPU on the Tier-0
+rig by the time the family-A comparison launches, level 6 becomes **A2 — higher-order transition
+expansion (Ozaki / Aït-Sahalia)**, and the substitution is recorded as a further dated line here
+quoting the install failure. The substitution is deliberately **not** to MMD: MMD is already
+level 3, and substituting it would silently collapse the axis from six levels to five while the
+grid table still said six. D2's MMD fallback governs **axis 1's metric**, a different question,
+unaffected by this.
+
+**Excluded from this axis, with reasons, so the exclusions are visible.**
+
+- **A7 (SDE-GAN)** — stays as baseline **B7** only. It is an adversarial training *procedure* with
+  its own discriminator, not a drop-in `L_data` for the shared MPINeuralSDE net; running it as a
+  grid cell would put a differently-architected method in a row that §8.9 equal treatment reads as
+  an ablation of ours.
+- **A2** — held in reserve as the level-6 substitution above.
+- **A8 (hybrid Lie–Trotter)** — a *combination* of levels 1 and 2 rather than an independent level;
+  admitting it would double-count A1.
+
+**What this amendment costs in evidential strength, stated plainly.** Four of the six levels have
+no implementation as of this entry (`mmd`, `sinkhorn`, `latent_elbo`, `sig_kernel`), and
+`_check_implemented` **raises** on every unimplemented value rather than substituting — so no
+ledger row can silently describe an objective that did not run. Fixing the enumeration therefore
+fixes a **build plan**, not a menu of things that work. If a level is still unbuilt when the full
+run launches, it is reported as **not run**, never as "not applicable" and never omitted from the
+grid table.
+
+**Ordering, for the record.** This enumeration is registered before any family-A comparison run
+exists; the only data loss ever executed in this repository is `pathwise_mse`, in the Table-5
+sanity runs.
+
+---
+
+### 2026-07-28 — B10's ceiling is measured with the L1 penalty removed (resolves `DECISIONS.md` O9)
+
+**Nature: it fixes what an already-registered row means. No cell, metric, testbed, seed count or
+run count changes.** §4 registers **B10** (structured SDE oracle) as a *ceiling for reference*.
+Measured, and recorded in `DECISIONS.md` O9 and D15: because the oracle initialises its four free
+scalars at the system's true values, `L_data` is exactly `0.0` with exactly `0.0` gradient at
+epoch 0, so `λ_reg·d‖θ‖₁` is the only force acting and it pulls physical constants toward zero.
+The ceiling therefore got monotonically **worse with epoch budget** — 40 epochs on FitzHugh–Nagumo
+at seed 42 multiplied its validation MSE by 25.3× — which makes two B10 rows trained at different
+budgets incomparable, and makes the "ceiling" a function of a knob rather than of the system.
+
+**Registered:** B10 is trained and reported **with no L1 term**. `λ_reg` is unchanged for every
+other method and both stacks. The user chose this (option (a)) on 2026-07-28 over perturbing the
+initialisation (option (b)) and over reporting epoch 0 only (option (c)); the full reasoning,
+rejected alternatives, measured before/after numbers and reversal condition are in `DECISIONS.md`
+**D15**.
+
+**Evidential cost, stated:** `Structured` is now the only method whose objective differs from the
+others', which a reviewer may read against §8.9 (equal treatment). The reading registered here is
+§9's — the oracle is a **ceiling**, not a baseline, and a ceiling degraded by its own regulariser
+is not one. A reviewer who reads §8.9 as covering the oracle would have chosen option (b). That
+fork is recorded rather than hidden.
+
+**Not measured:** the effect at the §2 budget (`lr = 3e-3`, 3000 epochs). Only the 40-epoch fixture
+was run. **[NOT MEASURED]**
+
+---
+
+### 2026-07-28 — MEASURED: pilot rule P3 is unrunnable as registered, and is being repaired rather than restated
+
+**Nature: a defect report against an already-registered rule, filed before the pilot runs.** P3
+compares `physics = drift+diffusion-coupling` against `physics = drift` on Tier 3, and is the test
+that keeps the §3 coupling head as the headline claim (and the test on which `DECISIONS.md` O7
+resolves). Measured 2026-07-28: **both arms error out**, so P3 returns `unavailable` — a value the
+2026-07-27 correction registers as *never a pass*. Two independent causes:
+
+1. `physics_anchor="drift_diffusion"` is unimplemented — `sde/train.py`'s `_check_implemented`
+   raises, by design, rather than substituting a different anchor.
+2. The Schlögl arm has a channel mismatch: model `noise_dim = 1` against system `noise_dim = 4`.
+
+**What is registered here is that the repair is a build, not a restatement.** The rule's text is
+unchanged; no threshold is loosened and no arm is dropped. Both defects are being closed in code,
+and the pilot does not launch until P3 can return a real verdict. Recording it this way is
+deliberate: the alternative — quietly amending P3 to compare something runnable — would be a
+scope reduction disguised as a fix, which §8.2 exists to prevent.
+
+**Consequence if the repair fails:** P3 stays `unavailable`, the pilot cannot reach `GO`, and the
+§3 headline claim is untested rather than refuted. That is a blocked state, not a null result, and
+must not be reported as either.
+
+### 2026-07-29 — FOLLOW-UP: the P3 repair is complete. Both causes closed; P3 can now return a real verdict, and the verdict is likely to be negative on Tier 3
+
+**Nature: discharge of the 2026-07-28 defect report above, plus the measurement that discharge
+made visible.** No threshold is loosened, no arm is dropped and the rule's text is still unchanged.
+
+**Cause 1 — `physics_anchor="drift_diffusion"` unimplemented — CLOSED.** It is wired end to end:
+`_build_coupling` has a caller, `"coupling"` enters the weighting's term names, `_terms` evaluates
+it symmetrically over pred ∪ true, and `FluctuationDissipation.from_covariance` (which raised
+`TypeError` on **every** call) installs the covariance un-inverted and no longer downcasts it.
+
+**Cause 2 — the Schlögl channel mismatch — CLOSED.** `diffusion_head="rectangular"` is now
+selectable from a config: `"rectangular"` is in `core.protocols.DIFFUSION_HEADS`, `SDEConfig` has
+`g_noise_dim` (required by that head, rejected by the three square ones), `from_config` forwards it,
+and `core.nets.DIFFUSION_HEAD_CLASSES` registers the class. Tier 3's `Testbed` carries
+`noise_dim = 4`, pinned in `grid._selfcheck` against `build_system(tb).noise_dim` so the
+transcription cannot drift. Measured 2026-07-29: Tier 3 now trains at **every** physics anchor.
+Before this it trained at **none** — the `1 != 4` refusal was not specific to `drift_diffusion`, so
+all 30 of its grid cells were dark while `Cell.impl()` reported them runnable.
+
+**What the repair made visible, and what is registered about it.** P3's Tier-3 arm now runs, and
+the coupling residual carries **6.384e−08** of the weighted objective there (grid config,
+`weighting="gradnorm"`, 8 epochs, seed 0), against **9.673e−02** on Tier 1. `FINDINGS.md` **G19**
+carries the table and the derivation: Schlögl is `D = 1`, so its propensity cone has no *shape* to
+constrain and the entire residual is one inequality with 43×–121× slack.
+
+**This is registered now, before the pilot, precisely so that a negative P3 is read as a result
+rather than as a repair that did not work.** The two are distinguishable and the distinction is
+already in the 2026-07-28 rule: `unavailable` (arm errors) is never a pass, whereas *runs and shows
+no effect* is a real verdict on the §3 claim. P3 is now in the second state on Tier 3. No
+substitute testbed is registered here and none is smuggled in: `FINDINGS.md` G19 lists the three
+candidate closures (Brusselator, Tier 4 at `sigma_q > 0`, or accepting one testbed and saying so in
+§3), and choosing among them is a decision that has not been taken.
+
+**`DECISIONS.md` O7 still resolves on the pilot's P3 verdict and only then.** It is not resolved by
+this entry.
+
+---
+
+### 2026-07-29 — REGISTERED: Tier 3's Chemical-Langevin preset is Schlögl → Brusselator, and the coupling-share diagnostic is retired
+
+**Nature: a choice inside an already-registered tier, taken after the registered preset
+returned a null and before the pilot runs. Stated plainly so the ordering is on the record.**
+No threshold moves, no arm is dropped, no rule text changes, no run count changes.
+`RESEARCH_BRIEF.md` §5 registers Tier 3 as "Schlögl (bistable) **or** Brusselator
+(noise-induced oscillation)" and §5/§6 of this document transcribe it as "Chemical Langevin
+(Schlögl / Brusselator)". Choosing between them is a decision this plan left open. It is taken
+here, and the measurement that takes it is training-free.
+
+**Why. The §3 coupling anchor is the reason Tier 3 exists, and at Schlögl's `D = 1` the
+covariance is a scalar, so the propensity cone has no *shape* to constrain.** Measured with
+this repository's own `cle_residual`, float64, over a 225-point lattice of each preset's IC box
+with the **true drift held fixed**, reported as the relative residual
+`sqrt(rho^2) / ||Omega C||_F` so that two systems of different dimension and system size are
+comparable at all:
+
+| channel (true drift, perturbed `C`) | Schlögl `(0.05, 5.0)` | Brusselator `(0.1,0.1)-(4,4)` |
+|---|---|---|
+| **shape** — isotropic `C` at equal trace | **channel does not exist** (`D = 1`: `C` is a scalar, so the perturbation is the identity) | median **0.4430**, fires at **100%** of points, min 0.4280 |
+| collapse `C x 0.5` | fires at **0.4%** (1 of 225, at the lowest concentration) | fires at **59%**, median 0.0067 |
+| collapse `C x 0.25` | fires at **1%** | fires at **88%**, median 0.1083 |
+| inflate `C x 10` | 0% (1.95e-15) | 0% (1.96e-15) |
+| inflate `C x 1e6` | 0% (1.91e-10) | 0% (1.86e-10) |
+
+The shape figure is 0.4484 on a tight box around the `(1, 1.7)` focus and 0.4430 on the wide
+box registered below, so it is a property of `S` at `D = 2` and not of the box. Pinned in
+`tests/test_physics_anchors.py::test_the_cle_cone_has_no_shape_channel_at_d1`, which asserts
+on the *fraction* of the lattice that responds rather than on its maximum — Schlögl does have
+one responding point, and a max-based bound would hide that the other 224 sit at 1e-16.
+
+**Registered IC box: `ic_low = (0.1, 0.1)`, `ic_high = (4.0, 4.0)`, measured for §4 F12** under
+the trainer's own settings (`euler`, `dt = 0.01`, `t in [0,10]`, an 11x11 IC lattice, five
+Brownian realisations of the *true* system): **5/5 realisations finite, negative path mass
+exactly `0.00e+00`, 0% of ICs going negative**, min 0.0912, max 7.446. The box Schlögl had
+registered fails the same protocol — **15–21% of its ICs go negative**, min −0.1768. The wide
+box is registered rather than one drawn around the `(1, 1.7)` focus because it is the direct
+analogue of Schlögl's registered box, because it is an order of magnitude more sensitive on
+the collapse channel (59% against 5% at `C x 0.5`), and because a box chosen around the fixed
+point is a free parameter that moves any *training* statistic by ~64x.
+
+**The coupling-share diagnostic is retired and does not appear in the paper.** The
+`|lambda_k L_k| / sum_i |lambda_i L_i|` figures in the 2026-07-29 follow-up above and in
+`FINDINGS.md` **G19** (Tier 1 `9.673e-02`, Tier 3 `6.384e-08`) are withdrawn as an
+**instrument**, not as a verdict. They reproduce exactly on this tree under their own rig — and
+that is the problem, because the rig is not registered. Re-measured 2026-07-29, same tree, same
+seed 0, same 8 epochs, `double_well_2d`:
+
+| rig | coupling share |
+|---|---|
+| `mic_batch=4` (the rig that produced `9.673e-02`) | `9.673404e-02` |
+| `mic_batch=64` (the grid's own default) | `1.144224e-02` |
+| `mic_batch=64`, `snr_every=0` | `2.566303e-02` |
+
+An **8.5x** swing from the IC batch size and a further **2.2x** from whether gradient-SNR
+logging is enabled, because both perturb GradNorm's `lambda` state; `lambda_coupling` itself
+runs from `4.3e-01` to `3.1e+07` across the tiers. A share of a balancer-adjusted objective is
+not an effect size. The sensitivity table above replaces it. The **verdict** the share
+supported — the anchor is inert on Schlögl — stands, and is now carried by the shape row
+instead, which no training knob can move.
+
+**Schlögl is reported, not deleted.** It is retained as the ungraded `D = 1` **negative
+control** (`tests/test_physics_anchors.py::test_schlogl_is_the_registered_d1_negative_control_and_the_anchor_is_inert_on_it`),
+and §3 reports the null as its own scope statement: **the CLE consistency head requires
+`D >= 2`; at `D = 1` the propensity cone has no shape and the residual degenerates to a single
+inequality with 43x–121x slack.** Two things are genuinely lost by removing it from the graded
+registry and are recorded here rather than discovered later: the project's only exact
+chemical-master-equation reference (`birth_death_rates`, `master_equation_stationary` and
+`cle_stationary_density` all raise for `D != 1`), and Tier-3 bistability. Neither is read by a
+registered rule — P4's MFPT/Kramers axis is evaluated on the Tier-1 headline cell — so no rule
+above is affected.
+
+**§3's wording is corrected in the same amendment, and the correction is against this
+repository's own measurements, not against a reviewer's objection.** "The diffusion is
+*determined by* the drift — a hard structural coupling, not a soft prior" is **false on both
+registered presets**: `S` is rank-deficient (Schlögl `1 x 4`, Brusselator `2 x 4`), the residual
+is blind to inflation of `C` at `1e6x` on both, and at the true covariance it is blind to a
+wrong drift. The claim is restated as: **the pair `(f, C)` is constrained to the image of the
+propensity cone — the noise *geometry* is pinned hard, the *magnitude* is bounded from below
+only, and not at all from above.** A near-zero coupling residual is a **feasibility** statement
+and is never reported as recovered noise (§9, metric gaming). `sde/losses/physics.py`'s
+`CLEConsistency` docstring has carried this since 2026-07-27; what was missing was its
+propagation to the claim.
+
+**Two defects fixed in the same change, both recorded here because both change what a P3
+verdict means.**
+
+1. **`exp2_pilot._ensemble_score` dispatched its scoring IC box on `reference.state_dim == 2`.**
+   That was correct only for as long as Schlögl's `D = 1` made Tier 3 the unique non-2-D
+   testbed. A `D = 2` Tier 3 would have been scored on Tier 1's box `(-1,-1)-(1,1)` — negative
+   concentrations — and it would have failed **silently**, returning a finite score rather than
+   raising. `box` is now a required argument carried by the `Testbed`, and a box whose
+   dimension does not match the reference system is rejected. Regression:
+   `tests/test_physics_anchors.py::test_the_pilot_scores_each_tier_on_its_own_ic_box`.
+2. **P3 is registered on the axis-5 CLE consistency residual *and* the axis-1 distributional
+   metric; `coupling_probe` compared only axis 1.** The axis-5 arm is now computed
+   (`_cle_residual_score`, on validation ICs, *not* read from `history["coupling"]`) and both
+   are required, as registered. **This makes P3 strictly harder to pass, not easier.** It is a
+   correctness fix, not a power increase: the arm that trains on the residual wins that half by
+   construction, so P3's verdict remains decided by axis 1. Both halves are now printed
+   separately, so a reader can see which one refused.
+
+**Registered expectation, so that it is not a post-hoc excuse.** At pilot scale the axis-1 gap
+is well below its own Monte-Carlo standard error on **every** Tier-3 preset and on Tier 1.
+**P3 is therefore expected to fire, and this swap does not change that and is not intended
+to.** What it changes is what a firing P3 *means*: from "the head does nothing on a preset the
+repository's own docstring said in advance could not test it" to "the head does not beat the
+drift residual on a preset where the anchor demonstrably constrains the noise geometry". That
+is the difference between an uninterpretable null and a result.
+
+**`DECISIONS.md` O7 still resolves on the pilot's P3 verdict and only then.** It is not
+resolved by this entry.

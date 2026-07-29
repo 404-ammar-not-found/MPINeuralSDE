@@ -142,7 +142,7 @@ __all__ = [
 SDEType = Literal["ito", "stratonovich"]
 NoiseType = Literal["diagonal", "scalar", "additive", "general"]
 WrapperName = Literal["none", "sigmoid", "squared", "clamp", "softclamp"]
-DiffusionHeadName = Literal["scalar", "diagonal", "cholesky"]
+DiffusionHeadName = Literal["scalar", "diagonal", "cholesky", "rectangular"]
 #: Names of the samplers in ``core.ic_samplers`` (§4 F10).  A *name*, not a factory key:
 #: "occupation" needs a path bank and "annealed" needs two sub-samplers, so the object is
 #: always constructed by the caller.  The vocabulary lives here so config cannot drift
@@ -158,7 +158,7 @@ BrownianStreamName = Literal["train", "val", "eval"]
 SDE_TYPES: tuple[str, ...] = ("ito", "stratonovich")
 NOISE_TYPES: tuple[str, ...] = ("diagonal", "scalar", "additive", "general")
 WRAPPERS: tuple[str, ...] = ("none", "sigmoid", "squared", "clamp", "softclamp")
-DIFFUSION_HEADS: tuple[str, ...] = ("scalar", "diagonal", "cholesky")
+DIFFUSION_HEADS: tuple[str, ...] = ("scalar", "diagonal", "cholesky", "rectangular")
 IC_SAMPLERS: tuple[str, ...] = ("uniform", "mic", "occupation", "annealed")
 BROWNIAN_STREAMS: tuple[str, ...] = ("train", "val", "eval")
 

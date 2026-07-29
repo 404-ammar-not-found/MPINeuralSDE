@@ -98,6 +98,7 @@ from mpinde.core.nets import (
     DIFFUSION_HEAD_CLASSES,
     DiffusionHead,
     MLPField,
+    RectangularDiffusion,
     ScalarDiffusion,
     quadratic_variation_init,
 )
@@ -163,7 +164,15 @@ class MPINeuralSDE(BaseSystem):
         state_dim: ``D``.
         hidden, layers: drift MLP width and ``nn.Linear`` count (§2 Phase-1 winner:
             ``128``, ``4``).
-        diffusion_head: ``"scalar" | "diagonal" | "cholesky"`` (§4 F8).
+        diffusion_head: ``"scalar" | "diagonal" | "cholesky" | "rectangular"`` (§4 F8).  The
+            first three are square (``M = D``); ``"rectangular"`` requires ``noise_dim`` and
+            is §5 Tier 3's shape.
+        noise_dim: ``M``, the number of driving Brownian channels.  ``None`` (the default)
+            means ``M = D`` and is the only value the three square heads accept.  Required
+            with ``diffusion_head="rectangular"`` and forbidden with the others -- a
+            rectangular head whose ``M`` silently defaulted to ``D`` is a worse model chosen
+            by accident, and a square head handed an ``M != D`` would be a silent lie about
+            the channel count.
         g_hidden, g_layers: diffusion trunk width and layer count.  Swept separately from
             the drift -- the published ODE sweep says nothing about the diffusion head.
         g_min: strictly positive floor on every diagonal entry of ``g_phi``; guarantees
@@ -194,6 +203,7 @@ class MPINeuralSDE(BaseSystem):
         layers: int = 4,
         *,
         diffusion_head: DiffusionHeadName = "diagonal",
+        noise_dim: int | None = None,
         g_hidden: int = 64,
         g_layers: int = 3,
         g_min: float = 1e-3,
@@ -212,6 +222,11 @@ class MPINeuralSDE(BaseSystem):
                 f"diffusion_head={diffusion_head!r} must be one of "
                 f"{tuple(DIFFUSION_HEAD_CLASSES)}"
             )
+        m_mismatch = ValueError(
+            f"diffusion_head={diffusion_head!r} with noise_dim={noise_dim!r}: M is "
+            "required by 'rectangular' and rejected by the square heads, which are "
+            "M = D by construction. See core/nets.py::RectangularDiffusion."
+        )
 
         self.drift_net = MLPField(
             state_dim,
@@ -221,9 +236,23 @@ class MPINeuralSDE(BaseSystem):
             wrapper_limit=wrapper_limit,
             softclamp_leak=softclamp_leak,
         )
-        self.diff_head: DiffusionHead = DIFFUSION_HEAD_CLASSES[diffusion_head](
-            state_dim, g_hidden, g_layers, g_min=g_min, g0=g0
-        )
+        # Branch on the *name*, not on `noise_dim is not None`: the two are equivalent only
+        # because of the mismatch check, and a type-checker cannot see that -- so the
+        # `noise_dim is not None` form silently indexes the square-head table with a name it
+        # does not contain whenever the check is ever weakened.
+        if diffusion_head == "rectangular":
+            if noise_dim is None:
+                raise m_mismatch
+            head: DiffusionHead = RectangularDiffusion(
+                state_dim, g_hidden, g_layers, noise_dim=noise_dim, g_min=g_min, g0=g0
+            )
+        else:
+            if noise_dim is not None:
+                raise m_mismatch
+            head = DIFFUSION_HEAD_CLASSES[diffusion_head](
+                state_dim, g_hidden, g_layers, g_min=g_min, g0=g0
+            )
+        self.diff_head: DiffusionHead = head
 
         # Instance attributes shadowing the BaseSystem class defaults: torchsde reads both
         # off the instance, and the noise structure is a property of the head that was
@@ -254,6 +283,15 @@ class MPINeuralSDE(BaseSystem):
         that says it is stochastic, and the two runs would then share a config hash and a
         run directory (§8.1).  Build the gate model from
         ``replace(cfg.sde, zero_diffusion=True)``, or call the constructor directly.
+
+        ``diffusion_head="rectangular"`` carries its ``M`` in ``cfg.sde.g_noise_dim``, which
+        ``SDEConfig.__post_init__`` requires for that head and rejects for the other three.
+        ``M`` is **not** read off ``system.noise_dim`` here, and that is the point: the
+        config hash is the ledger row (§8.1), so a head sized from the system at build time
+        is a head the recorded config does not describe.  The place that knows both the
+        system and the config is the enumeration -- ``experiments/grid.py::Cell.config``
+        writes ``g_noise_dim`` from ``Testbed.noise_dim``, and ``grid._selfcheck`` pins that
+        against the instantiated system so the two cannot drift.
         """
         head_cls = DIFFUSION_HEAD_CLASSES[cfg.sde.diffusion_head]
         if head_cls.noise_type != cfg.sde.noise_type:
@@ -267,6 +305,7 @@ class MPINeuralSDE(BaseSystem):
             cfg.core.hidden,
             cfg.core.layers,
             diffusion_head=cfg.sde.diffusion_head,
+            noise_dim=cfg.sde.g_noise_dim,
             g_hidden=cfg.sde.g_hidden,
             g_layers=cfg.sde.g_layers,
             g_min=cfg.sde.g_min,
@@ -283,6 +322,23 @@ class MPINeuralSDE(BaseSystem):
     def state_dim(self) -> int:
         return self.drift_net.state_dim
 
+    @property
+    def noise_dim(self) -> int:
+        """``M``, **from the head that was actually built** -- not ``BaseSystem``'s ``= D``.
+
+        This override is the whole difference between "the rectangular head is constructed"
+        and "the rectangular head works".  ``sde/train.py`` refuses to start unless
+        ``net.noise_dim == system.noise_dim``, because model and reference are driven by one
+        shared Brownian path (CRN, §4 F6/F1) -- and without this property that check compares
+        the model's *state* dimension against the system's *channel* count.  Measured on the
+        Tier-3 pairing before this existed: hot-swapping a ``noise_dim=4``
+        :class:`~mpinde.core.nets.RectangularDiffusion` onto a ``D = 1`` model gave
+        ``model.noise_dim = 1``, ``head.noise_dim = 4``, ``diffusion().shape = (B, 1, 4)``,
+        and the run still died on ``1 != 4`` -- with the *same* error message as the original
+        bug, so it reads as "the fix did not take" rather than "the fix was incomplete".
+        """
+        return self.diff_head.noise_dim
+
     def drift(self, t: Tensor, z: Tensor) -> Tensor:
         """``f_theta(t, z)``; ``(B, D) -> (B, D)``."""
         return self.drift_net(t, z)
@@ -290,8 +346,9 @@ class MPINeuralSDE(BaseSystem):
     def diffusion(self, t: Tensor, z: Tensor) -> Tensor:
         """``g_phi(t, z)``.
 
-        Shape follows :attr:`noise_type`: ``(B, D)`` for ``"diagonal"``, ``(B, D, D)`` for
-        ``"general"``.  Returns the **factor** ``g``, never the covariance rate ``g g^T``.
+        Shape follows :attr:`noise_type`: ``(B, D)`` for ``"diagonal"``, ``(B, D, M)`` for
+        ``"general"`` with ``M = noise_dim`` (``= D`` for the square heads).  Returns the
+        **factor** ``g``, never the covariance rate ``g g^T``.
 
         With ``zero_diffusion=True`` this returns exact zeros without evaluating the head:
         the shape is derived from :attr:`noise_type`, so the Gate-2 path costs one
@@ -299,7 +356,11 @@ class MPINeuralSDE(BaseSystem):
         """
         if self.zero_diffusion:
             d = self.state_dim
-            shape = (z.shape[0], d, d) if self.noise_type == "general" else (z.shape[0], d)
+            shape = (
+                (z.shape[0], d, self.noise_dim)
+                if self.noise_type == "general"
+                else (z.shape[0], d)
+            )
             return z.new_zeros(shape)
         return self.diff_head(t, z)
 

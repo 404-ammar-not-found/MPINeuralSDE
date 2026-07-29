@@ -4,12 +4,21 @@
 coupling, Fokker-Planck, martingale), ``continuity.py`` the stochastic analogues of the
 MIC shooting penalty.  All implement ``mpinde.core.protocols.Loss``.
 
-**Wave 0 ships only the ``sigma -> 0`` anchors**, and two of the three are objectives the
-failure registry says are *wrong* for an SDE: :class:`PathwiseMSE` is §4 F1 and
-:class:`PointwiseContinuity` is §4 F2.  They are here because §2 Gate 2 needs the ODE
-stack's exact terms to compare against, and because Wave 1's replacements are only a claim
-if the things they replace were run under identical conditions.  Read each class docstring
-before using one as a default.
+Two of the Wave-0 anchors are objectives the failure registry says are *wrong* for an SDE:
+:class:`PathwiseMSE` is §4 F1 and :class:`PointwiseContinuity` is §4 F2.  They are here
+because §2 Gate 2 needs the ODE stack's exact terms to compare against, and because the
+replacements are only a claim if the things they replace were run under identical
+conditions.  Read each class docstring before using one as a default.
+
+The repairs now ship beside them -- :class:`EulerMaruyamaNLL` (family A route A1) and the two
+family-C levels :class:`LNAContinuity` (interval-wise, the Zimmer & Sahle form) and
+:class:`LNABoundaryContinuity` (segment-boundary; the one under which the MIC axis is not
+inert, and whose bias is set entirely by the segment length -- read its table).  **All three
+are Gaussian log scores and are measured in nats per transition**, while the two MSE anchors
+are means over scalars.  That difference
+is intrinsic (see ``data_.py``'s reduction-convention section) and is exactly why §4 F7 says
+the ODE-tuned lambdas do not transfer: a fixed ``lambda`` calibrated against a squared error
+means nothing against a log-likelihood.
 
 Weighting convention, repo-wide: these losses return their **unweighted** value;
 ``lambda_phys`` / ``lambda_cont`` / ``lambda_reg`` are applied once, by the composite
@@ -18,8 +27,24 @@ returning the weighted objective, which for a single-term loss is the same numbe
 a weight here as well is how a lambda gets applied twice.
 """
 
-from mpinde.sde.losses.continuity import PointwiseContinuity
-from mpinde.sde.losses.data_ import PathwiseMSE
-from mpinde.sde.losses.physics import DriftResidual
+from mpinde.sde.losses.continuity import (
+    LNABoundaryContinuity,
+    LNAContinuity,
+    PointwiseContinuity,
+    lna_moments,
+)
+from mpinde.sde.losses.data_ import EulerMaruyamaNLL, PathwiseMSE, gaussian_nll
+from mpinde.sde.losses.physics import CLEConsistency, DriftResidual, FluctuationDissipation
 
-__all__ = ["DriftResidual", "PathwiseMSE", "PointwiseContinuity"]
+__all__ = [
+    "CLEConsistency",
+    "DriftResidual",
+    "EulerMaruyamaNLL",
+    "FluctuationDissipation",
+    "LNABoundaryContinuity",
+    "LNAContinuity",
+    "PathwiseMSE",
+    "PointwiseContinuity",
+    "gaussian_nll",
+    "lna_moments",
+]

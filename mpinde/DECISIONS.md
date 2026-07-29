@@ -596,6 +596,135 @@ that does *not* cancel under debiasing, so that a wrong regularisation is visibl
 
 ---
 
+## D15 — the `Structured` oracle is exempt from the §2 L1 penalty
+
+**Date:** 2026-07-28 · **Status:** active · **Closes:** open decision **O9**, as option (a)
+
+**Decision.** `ode/train.py` forms no `L_reg` term for `method == "Structured"`: it passes
+`reg=None` to `MPINeuralODELoss`, so the term is **absent** from the objective and from
+`RunResult.history`, not present-and-zero. The four neural methods (`NN`, `PINN`, `MIC`,
+`MPINODE`) are unchanged in every bit. The exemption lives at the single site where a model's
+parameters are handed to `l1_penalty`, not behind a config field or a keyword argument, so no
+caller can forget it and none can re-enable it.
+
+**Rejected alternatives.** (b) Perturb the oracle's initialisation with `structured_oracle(init=)`
+so it demonstrates *recovery* — makes the §9 ceiling a fitted number whose value depends on the
+size of the perturbation, i.e. a second untraceable knob in front of the row every other row is
+compared against. (c) Report `Structured` at epoch 0 only — hides the defect in a reporting
+convention rather than removing it, and leaves the training loop able to produce a degraded
+ceiling for anyone who reads the last epoch. (d) Leave it and document — rejected because the
+degradation is a function of the epoch budget, so no two `Structured` rows trained at different
+budgets are comparable.
+
+**Reason.** `structured_oracle` initialises its free scalars at the system's own buffer values, so
+at epoch 0 the oracle *is* the true system: `L_data` is exactly `0.0` with a gradient of exactly
+`0.0`. With the data term flat, `λ_reg·d‖θ‖₁` is the **only** force acting, and L1 pulls a physical
+constant toward zero — away from the truth it started on. §2's `λ_reg` is a sparsity prior specified
+for a 33k-parameter network; the oracle's parameters are four physical constants, on which the same
+term is a shrink-to-zero **bias**, not a prior. §9 assigns the oracle the role of *ceiling for
+reference*, so it must not be degraded by its own regulariser.
+
+Measured 2026-07-27 and independently re-measured 2026-07-28 at SHA `65e26df` before the change
+(FitzHugh–Nagumo, `a = 0.7`, `b = 0.8`, 40 epochs, seed 42): `|a−truth|` `0 → 2.384e−3`,
+`|b−truth|` `0 → 1.220e−2`, `val_mse` `2.212e−9 → 5.593e−8` (**25.3×** worse), `L_reg`
+`1.5 → 1.4854` — the run was minimising the penalty and nothing else. After the change, same
+fixture: both distances to truth are **identically `0.0`** and `val_mse` is **identically `0.0`** at
+every one of the 40 epochs.
+
+**Scope — what this does *not* decide.** L1 is untouched for every other method and for both
+stacks: `NN`/`PINN`/`MIC`/`MPINODE` loss trajectories are **byte-for-byte identical** before and
+after (8 epochs, seed 42, per-epoch `total`/`data`/`reg`/`val_mse` compared as `float.hex()`;
+`diff` empty), and the SDE methods are not touched. This is not a statement about `λ_reg`'s value
+for the network, about whether L1 belongs in §2's objective at all, or about the "flattering no-op"
+warning in `structured_oracle`'s own docstring — a truth-initialised oracle still has nothing to
+learn, and any run intended to demonstrate *recovery* must still perturb the initialisation via
+`init=`. What D15 fixes is only that the ceiling no longer gets **worse** with epoch budget.
+
+**A tension recorded rather than resolved.** `Structured` is now the only method whose objective
+differs from the others', which brief §8.9 (equal treatment of baselines) can be read as
+prohibiting. The reading taken here is §9's: the oracle is a **ceiling**, not a baseline, and a
+ceiling degraded by its own regulariser is not a ceiling. A reviewer who reads §8.9 as covering the
+oracle too would reach option (b) instead. That reading was put to the user on 2026-07-28 and
+option (a) was chosen.
+
+**Reversal condition.** A `Structured` run whose free scalars are *not* initialised at the truth
+(`structured_oracle(..., init=)`) — there `L_data` is live, L1 is a genuine prior competing against
+it rather than the only force, and exempting it is no longer justified by this reasoning. Such a
+configuration needs its own decision and must flip the guard rather than surprise a run.
+
+**Pinned by.** `tests/test_integration.py::test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted`
+— the inverted form of the O9 pin (was
+`test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1`; renamed, not
+deleted, with the pre-fix numbers preserved verbatim in its docstring). Reverting the exemption in a
+shadow tree under `PYTHONPATH` (`mpinde.__file__` verified inside the copy first) fails it at
+`assert captured["reg"] is None` → `AssertionError: {'data': 0.0, 'reg': tensor(1.5000,
+grad_fn=<SumBackward0>)}`, and fails its remaining legs at `{'a': 2.3837e-3, 'b': 1.2203e-2}` and
+`max val_mse 8.604e-8`. A **second, independent** detector is the loss-term class guard, whose
+transcribed active-term set for `Structured` is now `{"data"}`: because "off" there means *absent*,
+that cell fails if L1 returns live **or** silently zero. The same mutation trips six tests in total.
+
+**Independently verified.** Three adversarial verifiers (vacuity, blast radius, reproducibility)
+were run against this change on 2026-07-28 and **none refuted it**; the blast-radius verifier
+reproduced the bit-for-bit neural-method equality itself rather than accepting it, including model
+parameters and `best_val_mse`, and the reproducibility verifier rebuilt the pre-change tree from
+`git show` so that only the exemption differed.
+
+**Not measured.** The effect of D15 on a real Stage-1 `Structured` row at the §2 budget
+(`lr = 3e-3`, 3000 epochs) — only the 40-epoch `_tiny()` fixture was run. Expected neutral or
+beneficial by the same argument, but **[NOT MEASURED]**.
+
+---
+
+## D16 — §5 Tier 3's Chemical-Langevin preset is the **Brusselator**, not Schlögl
+
+**Decided 2026-07-29.** `RESEARCH_BRIEF.md` §5 offers Tier 3 as "Schlögl (bistable) **or**
+Brusselator (noise-induced oscillation)" and leaves the choice open. Schlögl was the placeholder;
+this entry takes the decision. `PREREGISTRATION.md` (2026-07-29, "Tier 3's Chemical-Langevin
+preset") carries the registered measurement and the IC box.
+
+**The reason is structural and it is the reason Tier 3 exists at all.** Tier 3 is registered as
+required *iff* the drift–diffusion coupling head is a headline claim (brief §5), so the only thing
+that makes it worth its cost is that the CLE anchor constrains something there. At Schlögl's
+`D = 1` the diffusion covariance is a `1 x 1` scalar, so the propensity cone has no *shape* to
+constrain and the entire feasibility residual degenerates to one inequality `Omega C >= |f|` with
+43x–121x of slack, which a QV-initialised head starts well inside. Measured over its own IC box
+with the true drift held fixed: perturbing `C` to isotropic at equal trace is the **identity**
+transformation at `D = 1` — the channel does not exist — while at the Brusselator's `D = 2` it
+fires on 100% of a 225-point lattice at median relative residual 0.4430. Halving `C` fires on 59%
+of Brusselator points against one point in 225 of Schlögl's.
+
+**Rejected alternatives.**
+
+- **Keep Schlögl and fix the loss instead.** Tested and falsified: `cle_residual` carries no
+  `D`-dependent normalisation (a synthetically doubled Schlögl at `D = 2, R = 8` returns exactly
+  `2.000000x` the `D = 1` residual — no log-determinant, no trace, no division by `D`), the
+  residual is machine-zero *at the truth* on both presets as it should be, and rescaling the state
+  does not move it. The inertness is geometry, not units and not weighting.
+- **Schnakenberg or another `D = 2` network.** Unimplemented, unvalidated against SSA, and needs
+  its own `Omega` justification and Hopf analysis — a Wave-1 project, not a closure. The
+  Brusselator already ships with SSA validation (means to 0.70 MC sigma, standard deviations to
+  1.1% relative, over one quasi-period at `Omega = 200`).
+- **Add the Brusselator as a fifth testbed and keep Schlögl graded.** Costs +350 enumerated and
+  +50 implemented cells against a grid already projected at GBP 118.72 against a GBP 50 budget,
+  and moves three `grid._selfcheck` literals. The `D = 1` null it would buy is obtainable for free
+  from an ungraded control test.
+
+**What is given up, recorded so it is not rediscovered as a surprise.** Removing Schlögl from the
+graded registry removes the project's only exact chemical-master-equation reference —
+`birth_death_rates`, `master_equation_stationary` and `cle_stationary_density` all raise for
+`D != 1` — and Tier-3 bistability. No registered rule reads either (P4's rare-event axis is
+evaluated on the Tier-1 headline cell). Schlögl stays in `systems/`, in `tests/test_cle.py`, and as
+the registered `D = 1` negative control in `tests/test_physics_anchors.py`. It is reported, not
+deleted.
+
+**Consequence for §3's wording, which this decision does not repair.** Neither preset makes the
+diffusion a *function* of the drift: `S` is rank-deficient for both, and the residual is blind to
+inflating `C` by `1e6`. The swap upgrades the anchor from "no constraint at all" to "a hard
+geometry constraint plus a weak magnitude floor". §3 is restated accordingly in the same
+amendment. See `FINDINGS.md` **G19 (e)**.
+
+---
+
 ## Open decisions — recorded now so they are not made by accident
 
 These are known forks with no entry yet. Whoever resolves one writes the `Dn` entry.
@@ -608,6 +737,6 @@ These are known forks with no entry yet. Whoever resolves one writes the `Dn` en
 | O4 | Diffusion-head architecture (F8) — its own baseline-only sweep, since the inherited ODE Phase-1 sweep says nothing about it | Wave 1; `REGISTRY.md` family E |
 | O5 | λ-weighting scheme (F7) — fixed vs GradNorm vs NTK vs uncertainty | needs per-term gradient norms from a real run |
 | O6 | MIC IC distribution (F10) — uniform vs occupation-measure vs annealed, and the honest resolution of MIC's tension with the invariant measure | Wave 1 |
-| O7 | Whether Tier 3 (chemical Langevin) is required — it is, iff the drift–diffusion coupling head becomes a headline claim | Wave 1 result on the coupling head. **2026-07-27: provisionally resolved *required*** by the scope decision in `PREREGISTRATION.md`; pilot rule **P3** is the test that keeps it there |
+| O7 | Whether Tier 3 (chemical Langevin) is required — it is, iff the drift–diffusion coupling head becomes a headline claim | Wave 1 result on the coupling head. **2026-07-27: a scope decision was made, but O7 is NOT resolved and no `Dn` entry is owed yet** — wording corrected 2026-07-28, because "provisionally resolved" read as a closure it is not. `PREREGISTRATION.md` puts Tier 3 unconditionally in scope; pilot rule **P3** is registered as the test that could *un*-make that, and P3's own consequence clause reads "the contribution is **renamed** … and `DECISIONS.md` O7 is resolved on that basis". So O7 resolves on the pilot's P3 verdict, not before. **2026-07-28: P3 was measured to be unrunnable as registered** — both its Tier-3 arms error out (the `drift_diffusion` anchor is unimplemented, and the Schlögl arm has a `noise_dim` 1-vs-4 channel mismatch), so P3 returns `unavailable`, a value that can never pass. Both are being built; until they are, O7 cannot resolve in either direction |
 | O8 | Whether the full run executes **concurrently** on one GPU, and at what multiplicity — the difference between the registered 1,380-run scope fitting GBP 50 and not | the concurrency probe and `experiments/costing.py`; **[NOT MEASURED]**, and to be measured rather than assumed in either direction |
-| O9 | **The `Structured` oracle is degraded by its own L1 penalty.** `structured_oracle` initialises the free scalars at the system's buffer values, so at epoch 0 `L_data` is exactly `0.0` with exactly `0.0` gradient and the *only* remaining force is `λ_reg·d‖θ‖₁`, which pulls a physical constant toward zero — away from the truth it started on. The §9 "ceiling for reference" therefore gets monotonically worse with epoch budget. Measured 2026-07-27 (FitzHugh–Nagumo, 40 epochs, seed 42): `\|a−truth\|` `0 → 2.38e−3`, `\|b−truth\|` `0 → 1.22e−2`, `val_mse` `2.21e−9 → 5.59e−8` (25× worse), `L_reg` `1.5 → 1.485`. Pinned by `test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1`. **Not fixed unilaterally: each option changes what every published `Structured` number means.** Options: (a) exempt the oracle from L1 — L1 on four physical constants is a shrink-to-zero bias, not a sparsity prior, and the §2 objective's `λ_reg` was specified for a 33k-parameter network; (b) perturb the initialisation so the oracle demonstrates *recovery* (its own docstring already offers `init=` for this) and the ceiling is a fitted rather than a handed-over number; (c) report `Structured` at epoch 0 only. | a preregistration call, since it fixes what the ceiling row in §6 means. (a) is the cheapest and is the option consistent with `structured_oracle`'s stated role as an upper bound; (b) is the option consistent with calling it a *baseline* that learns |
+| O9 | **RESOLVED 2026-07-28 → D15, option (a).** The row is kept unedited below because it states the defect D15 removes; note only that the pin it names has been *renamed and inverted*, not deleted — it is now `test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted` in the same file. **The `Structured` oracle is degraded by its own L1 penalty.** `structured_oracle` initialises the free scalars at the system's buffer values, so at epoch 0 `L_data` is exactly `0.0` with exactly `0.0` gradient and the *only* remaining force is `λ_reg·d‖θ‖₁`, which pulls a physical constant toward zero — away from the truth it started on. The §9 "ceiling for reference" therefore gets monotonically worse with epoch budget. Measured 2026-07-27 (FitzHugh–Nagumo, 40 epochs, seed 42): `\|a−truth\|` `0 → 2.38e−3`, `\|b−truth\|` `0 → 1.22e−2`, `val_mse` `2.21e−9 → 5.59e−8` (25× worse), `L_reg` `1.5 → 1.485`. Pinned by `test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1`. **Not fixed unilaterally: each option changes what every published `Structured` number means.** Options: (a) exempt the oracle from L1 — L1 on four physical constants is a shrink-to-zero bias, not a sparsity prior, and the §2 objective's `λ_reg` was specified for a 33k-parameter network; (b) perturb the initialisation so the oracle demonstrates *recovery* (its own docstring already offers `init=` for this) and the ceiling is a fitted rather than a handed-over number; (c) report `Structured` at epoch 0 only. | a preregistration call, since it fixes what the ceiling row in §6 means. (a) is the cheapest and is the option consistent with `structured_oracle`'s stated role as an upper bound; (b) is the option consistent with calling it a *baseline* that learns |

@@ -22,6 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from mpinde.core.config import CoreConfig
 from mpinde.core.ledger import LEDGER_PATH, RUNS_ROOT
 from mpinde.experiments.exp2_pilot import CELLS, PilotSpec, run_pilot
 
@@ -78,7 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     p.add_argument("--sigma", type=float, default=0.5, help="Tier-1 noise amplitude")
-    p.add_argument("--mic-batch", type=int, default=32)
+    # Read from CoreConfig, never typed: exp2_pilot._GRID_LOCKED refuses to run a pilot
+    # whose mic_batch differs from the Experiment-3 grid's, and a hardcoded 32 here made
+    # `python scripts/run_exp2.py` -- the invocation this file's own docstring advertises --
+    # die on that guard. Deriving it means the flag cannot drift from the grid again.
+    p.add_argument("--mic-batch", type=int, default=CoreConfig().mic_batch)
     p.add_argument("--n-ics", type=int, default=16, help="validation ICs scored")
     p.add_argument("--n-paths", type=int, default=64, help="MC paths per validation IC")
     p.add_argument("--device", default="cpu", choices=("cpu", "cuda", "mps"))
