@@ -188,7 +188,7 @@ def test_runconfig_rejects_a_shared_brownian_stream() -> None:
     ``(seed, stream)`` addresses a realisation -- but a mechanism is not a guard.  The two
     sub-config defaults (``sde="train"``, ``eval="eval"``) only describe the config nobody
     edited, so the check that actually holds is the equality test in
-    ``RunConfig.__post_init__``.  Wave 0.5 added that check with no test behind it; this is
+    ``RunConfig.__post_init__``.  v0.5 added that check with no test behind it; this is
     it.
 
     NON-VACUITY.  The leak is asserted to be *real and exact* before the guard against it is

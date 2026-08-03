@@ -1,7 +1,7 @@
 """Tier 3 (§5) -- Chemical Langevin Equation, Gillespie SSA, and the drift-diffusion coupling.
 
 Every number quoted in ``chemical_langevin.py``'s docstrings is regenerated here, and every
-derivation it relies on is checked numerically rather than asserted (brief §8 rule 2).
+derivation it relies on is checked numerically rather than asserted (§8 rule 2).
 
 The reference used throughout is the **exact chemical master equation**, not a Monte-Carlo
 estimate of it: Schlogl is a birth-death chain, so its generator is tridiagonal and both the

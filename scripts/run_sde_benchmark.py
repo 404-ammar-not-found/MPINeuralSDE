@@ -3,8 +3,7 @@
 
 The stochastic counterpart of ``scripts/run_benchmark.py``. It uses the
 JAX/diffrax pipeline in ``mpineuralode.sde`` and is kept a *separate* script so
-the base torch benchmark never imports jax (see CLAUDE.md — the sde extra is
-optional). Requires ``pip install -e ".[sde]"``.
+the base torch benchmark never imports jax (the ``sde`` extra is optional). Requires ``pip install -e ".[sde]"``.
 
 By default it learns from a genuine stochastic process
 (``--noise multiplicative``, the positivity-safe choice for a population model

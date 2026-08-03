@@ -112,8 +112,8 @@ def build(method: str, seed: int, *, device: str = "cpu", epochs: int = 60) -> R
     Args:
         method: one of :data:`METHODS_EXP1`.
         seed: model-training seed; also names the run directory (``ledger.run_dir_for``).
-        device: ``"cpu"`` or ``"mps"``.  See ``FINDINGS`` in ``experiments.exp1_sanity``:
-            ``"mps"`` currently raises inside ``sde/train.py``.
+        device: ``"cpu"`` or ``"mps"``.  Note that ``"mps"`` currently raises inside
+            ``sde/train.py``.
         epochs: training budget.  Exposed because it is the one knob exp 1 sweeps to turn a
             wall-clock measurement into a per-epoch rate (Job B).
 

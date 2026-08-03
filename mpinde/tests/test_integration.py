@@ -234,7 +234,7 @@ def test_mic_rollout_targets_the_true_state_at_the_next_segment_boundary() -> No
     §2 is explicit that segment ``k``'s end is penalised against the true state **at the
     next segment start**, not against the detached MIC initial condition and not against
     the state one grid point earlier.  That index has three independent transcriptions in
-    this repo (``ode/train.py``, ``ode/losses.py``'s docstring, the brief) and until this
+    this repo (``ode/train.py``, ``ode/losses.py``'s docstring, the specification) and until this
     test none of them was checked against what ``train()`` actually builds:
     ``grep -rn "_mic_rollout\\|true_starts" tests/`` returned nothing.
 
@@ -437,7 +437,7 @@ def test_physics_and_continuity_terms_switch_on_exactly_with_the_method() -> Non
     A method whose physics term is silently zero is the §9 "ablation that ablates nothing"
     failure: the run completes, the table has a number, and the row means nothing.
 
-    STRENGTHENED IN WAVE 0.7 (recorded because §8 rule 2 forbids the opposite move).  This
+    STRENGTHENED IN v0.7 (recorded because §8 rule 2 forbids the opposite move).  This
     read ``terms[m]["phys"] == 0.0`` for the off methods, which is satisfied *both* by "NN
     never formed a physics term" and by "PINN formed one and it died" -- the exact ambiguity
     the §6 grid cannot tolerate, since the grid is read back out of this history.  ``"phys"
@@ -465,7 +465,7 @@ def test_physics_and_continuity_terms_switch_on_exactly_with_the_method() -> Non
 
 
 def test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted() -> None:
-    """FIXED DEFECT, inverted rather than deleted -- ``DECISIONS.md`` **D15** (was **O9**).
+    """FIXED DEFECT, inverted rather than deleted -- docs/design-decisions.md **D15** (was **O9**).
 
     Was ``test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1``;
     same fixture, same 40-epoch budget, opposite assertion.
@@ -565,7 +565,7 @@ def test_structured_oracle_promotes_buffers_without_retranscribing_the_drift() -
 def test_published_ode_architecture_is_the_four_layer_net() -> None:
     """§2 quotes "~67k params" for 3 hidden layers x 128; the net that shape gives is 33,666.
 
-    Measured here rather than asserted from the brief: 66,690 is the *six*-Linear-layer
+    Measured here rather than asserted from the specification: 66,690 is the *six*-Linear-layer
     net.  Pinned so the architecture cannot drift to match the prose.
     """
     counts = {
@@ -631,7 +631,7 @@ def test_pendulum_cannot_build_a_structured_oracle() -> None:
 #   ode/losses.py:119  with no_grad: target = f_phys(...)              -> phys   [degenerate]
 #   ode/losses.py:151  F.mse_loss(seg_ends, true_starts)               -> cont   [detach]
 #   ode/losses.py:202  MPINeuralODELoss.__call__: None -> key absent   -> OFF vs SILENTLY ZERO
-#                      (was `None -> zero` until Wave 0.7; the ledger it feeds could not tell
+#                      (was `None -> zero` until v0.7; the ledger it feeds could not tell
 #                       "physics off" from "physics dead".  Now omits, as the SDE stack does.)
 #   sde/train.py:542   data_loss(pred, gt)                             -> data   [detach]
 #   sde/train.py:544   phys_loss(net.drift, pred, gt)                  -> phys   [degenerate]
@@ -789,7 +789,7 @@ def _sde_probe(method):
         name="loss-term-class-guard",
         method=method,
         system="double_well_2d",
-        notes="Wave 0.7 loss-term class guard; not a result.",
+        notes="v0.7 loss-term class guard; not a result.",
         core=dataclasses.replace(
             CoreConfig(), seed=0, epochs=6, t1=0.8, dt=0.02, dt_obs=0.1, mic_batch=16,
             hidden=16, layers=2, lr=3e-3, ic_low=(-0.6, -0.6), ic_high=(0.6, 0.6),

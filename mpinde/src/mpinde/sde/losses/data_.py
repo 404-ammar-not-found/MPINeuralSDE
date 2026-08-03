@@ -1,15 +1,17 @@
-r"""Data-fit objectives: the ``sigma -> 0`` anchor, and the Euler-Maruyama pseudo-likelihood.
+r"""Data-fit objectives: the ``sigma -> 0`` anchor, and the transition-density pseudo-likelihoods.
 
-Paper section: §4 F1 (pathwise MSE is the wrong data loss), §2 Gate 2, REGISTRY family A
-route A1.
+Paper section: §4 F1 (pathwise MSE is the wrong data loss), §2 Gate 2, approach family A
+routes A1 and A2.
 
-Two losses live here.  :class:`PathwiseMSE` is the deterministic-limit anchor and the
+Three losses live here.  :class:`PathwiseMSE` is the deterministic-limit anchor and the
 negative control -- not a recommended objective.  :class:`EulerMaruyamaNLL` is the first of
-F1's admissible replacements: the transition-density pseudo-likelihood, which identifies the
-drift **and** the diffusion from transition statistics and needs no model rollout at all.
-The remaining replacements F1 names (Ozaki / Ait-Sahalia higher-order transition densities,
-signature-kernel scoring rule, MMD, Sinkhorn on marginals, latent-SDE ELBO, SDE-GAN) land
-beside them.
+F1's admissible replacements (route A1): the transition-density pseudo-likelihood, which
+identifies the drift **and** the diffusion from transition statistics and needs no model
+rollout at all.  :class:`LocalLinearizationNLL` is route A2, the higher-order transition
+expansion that removes A1's ``O(Delta)`` truncation by linearising the drift *inside* the
+observation interval instead of freezing it at the left endpoint.  The remaining replacements
+F1 names (signature-kernel scoring rule, MMD, Sinkhorn on marginals, latent-SDE ELBO,
+SDE-GAN) land beside them.
 
 ===============================================================================
 REDUCTION CONVENTION -- THE TWO LOSSES ARE NOT IN THE SAME UNITS, BY CONSTRUCTION.
@@ -47,7 +49,14 @@ from torch import Tensor
 
 from mpinde.sde.losses.physics import _covariance
 
-__all__ = ["EulerMaruyamaNLL", "PathwiseMSE", "gaussian_nll"]
+__all__ = ["EulerMaruyamaNLL", "LocalLinearizationNLL", "PathwiseMSE", "gaussian_nll"]
+
+#: Sub-steps :class:`LocalLinearizationNLL` takes across one observation interval when the
+#: caller does not say.  ``n = 1`` reproduces :class:`EulerMaruyamaNLL` exactly (asserted in
+#: the test module), and the residual truncation falls like ``1/n``, so this is "an eighth of
+#: A1's bias" and nothing more principled than that -- ``sde/train.py`` passes ``CoreConfig.dt``
+#: explicitly rather than relying on it.
+_SUB_STEPS_DEFAULT = 8
 
 
 def gaussian_nll(resid: Tensor, cov: Tensor) -> Tensor:
@@ -72,7 +81,7 @@ def gaussian_nll(resid: Tensor, cov: Tensor) -> Tensor:
     Raises:
         RuntimeError: from ``torch.linalg.cholesky`` if ``cov`` is not positive definite.
             That is the intended behaviour and the reason ``DiffusionHead.g_min > 0`` exists
-            (REGISTRY family E): a singular covariance means ``ell = +inf``, and a loud
+            (approach family E): a singular covariance means ``ell = +inf``, and a loud
             failure beats a silent NaN forty epochs in.
     """
     chol = torch.linalg.cholesky(cov)
@@ -178,7 +187,7 @@ class PathwiseMSE:
 class EulerMaruyamaNLL:
     r"""``L_data = mean_k [-log N(z_{k+1}; z_k + f_theta(z_k) dt, g_phi(z_k) g_phi(z_k)^T dt)]``.
 
-    F1's first admissible replacement for :class:`PathwiseMSE` (REGISTRY family A route A1).
+    F1's first admissible replacement for :class:`PathwiseMSE` (approach family A route A1).
     The Euler-Maruyama transition pseudo-likelihood: over one observation interval ``dt`` the
     Ito model ``dz = f dt + g dW`` gives
 
@@ -295,8 +304,10 @@ class EulerMaruyamaNLL:
     against ``Q(Delta)/Delta``, not against ``G``, or declared bias-dominated**, and it must
     be reported with ``Delta``, ``T`` and ``||J||``.  A ``Delta``-sweep showing the recovered
     ``sigma`` moving along ``1 - a Delta`` is the method working correctly, not failing.
-    Correcting the ``(Delta/2)[JG + GJ^T + LG]`` term from the model itself is REGISTRY route
-    A2 (Ozaki / Ait-Sahalia) and is not implemented here.
+    Correcting the ``(Delta/2)[JG + GJ^T + LG]`` term from the model itself is approach route
+    A2, and it is :class:`LocalLinearizationNLL` below -- which is this loss with the drift
+    linearised *inside* the interval rather than frozen at ``z_k``.  Read its docstring before
+    treating it as a bias-free replacement: it is exact only where the drift is linear.
 
     ===========================================================================
     WHAT IS AND IS NOT IDENTIFIED.
@@ -304,7 +315,7 @@ class EulerMaruyamaNLL:
 
     * Only ``g g^T`` is identifiable: ``l(g) == l(g Q)`` for any orthogonal ``Q``, to 8 ULP
       measured.  A recovery metric comparing factors entrywise is measuring the gauge
-      (REGISTRY E3/E4).
+      (family E routes E3/E4).
     * The recovered ``G`` does **not** inherit the truth's sparsity.  On ``non_normal()`` with
       ``G = 0.25 I`` -- exactly independent per-component noise -- the optimum at
       ``Delta = 0.1`` is ``[[0.229068, 0.018055], [0.018055, 0.187995]]``: the drift's
@@ -367,6 +378,193 @@ class EulerMaruyamaNLL:
         resid = z1 - z0 - drift(t0, z0) * self.dt
         cov = transition_covariance(diffusion(t0, z0), self.dt)
         loss = gaussian_nll(resid, cov).mean()
+        self._last = loss
+        return loss
+
+    def terms(self) -> Mapping[str, Tensor]:
+        if self._last is None:
+            raise RuntimeError("terms() called before __call__")
+        return {"data": self._last}
+
+
+class LocalLinearizationNLL:
+    r"""``L_data = mean_k [-log N(z_{k+1}; m(Delta), P(Delta))]`` -- approach family A route A2.
+
+    The classical **Ozaki local-linearisation** transition density, and F1's higher-order
+    replacement for :class:`EulerMaruyamaNLL`.  Same score, same reduction, same weighting
+    contract; the only difference is where ``(m, P)`` come from.  A1 freezes the drift at the
+    left endpoint for the whole interval and takes the covariance as ``g g^T Delta``; this
+    loss propagates the model's own first two moments *across* the interval,
+
+    .. math::
+
+        \dot m = f_\theta(m),\; m(0) = z_k; \qquad
+        \dot P = J P + P J^\top + G,\; P(0) = 0,
+        \qquad J = \partial f_\theta/\partial z,\; G = g_\phi g_\phi^\top,
+
+    and scores ``z_{k+1}`` under ``N(m(Delta), P(Delta))``.  That propagation is
+    :func:`~mpinde.sde.losses.continuity.lna_moments`, reused verbatim from family C rather
+    than reimplemented -- the two terms are then one moment propagator measured once, and a
+    ledger row quoting the LNA's discretisation ladder describes both.
+
+    ===========================================================================
+    WHAT IT REMOVES, AND WHAT IT DOES NOT.
+    ===========================================================================
+
+    A1's own derivation (above) gives the leading bias of its recovered covariance rate as
+
+    .. math::
+
+        \hat G - G = \frac{\Delta}{2}\big[JG + GJ^\top + \mathcal L G\big]
+                     + \frac{\Delta^3}{4}(\mathcal L f)(\mathcal L f)^\top + O(\Delta^2),
+
+    and both terms are artefacts of the frozen-endpoint expansion: the first is the Lyapunov
+    flow of ``G`` that ``g g^T Delta`` omits, the second the mean truncation that
+    ``z_k + f(z_k)Delta`` omits.  Integrating the two moment ODEs is exactly the correction.
+    On the OU ladder in :class:`EulerMaruyamaNLL` -- recovered diffusion **17% low in ``G``**
+    at ``Delta = 0.1``, which is this repository's ``dt_obs`` -- that bias is what disappears.
+
+    **Measured**, through this implementation, on the same rig that ladder was measured on
+    (``OrnsteinUhlenbeck.non_normal()``, exact-transition sampling, float64, drift held at the
+    true continuous-time field) at ``Delta = 0.1``, ``sub_dt = 1e-3``, ``N = 20,000``
+    transitions -- one draw, both arms.  ``chat`` is the optimal isotropic scale of the
+    recovered covariance rate against the true ``G``:
+
+    ==================  ==================  ==========  ==============
+    loss                ``chat``            MC stderr   ``z`` vs 1.0
+    ==================  ==================  ==========  ==============
+    A1 ``em_nll``       0.841303            0.005889    **-26.95**
+    A2 ``ozaki``        1.004446            0.006974    **+0.64**
+    ==================  ==================  ==========  ==============
+
+    Nothing there is fitted.  A2's own ``O(h)`` term at this ``sub_dt`` is ``0.998221``,
+    computed in closed form from the propagated ``P`` against ``Q(Delta)`` -- i.e. a fifth of
+    one standard error, which is why the row above is a measurement of the estimator and not
+    of the sub-stepping.  The convergence to the exact OU transition NLL is order 1 in ``h``
+    with a fitted log-log slope of 0.98 over ``h = Delta/16 ... Delta/256``.
+
+    One consequence to keep in mind when reading a *value*: the Gaussian log score is
+    stationary at the true ``(m, P)``, so a relative moment error ``eps`` costs only
+    ``O(eps^2)`` nats.  Measured on ``OrnsteinUhlenbeck.reversible()`` at the same ``Delta``,
+    A1's loss *value* is within 4.0e-3 nats of the exact transition NLL -- close enough to
+    look like agreement -- while its recovered ``G`` is wrong at first order.  **Compare the
+    recovered diffusion, never the loss value.**
+
+    **It disappears only as far as the sub-stepping goes.**  ``lna_moments`` integrates both
+    ODEs with a fixed step ``h = sub_dt``, and the recursion is ``O(h)``, not exact.  At
+    ``n = 1`` sub-step this class *is* :class:`EulerMaruyamaNLL`, bit for bit (the mean update
+    is one Euler step and ``Phi @ 0 @ Phi^T + G h`` is ``g g^T Delta``); the residual
+    truncation then falls like ``1/n``.  So "A2 removes A1's ``O(Delta)`` bias" is a statement
+    about ``Delta/sub_dt``, and a run must quote it.
+
+    **Exact for a linear drift AND a state-independent diffusion, in the ``h -> 0`` limit.**
+    ``Q(Delta) = P_inf - e^{A Delta} P_inf e^{A^T Delta}`` solves the same Lyapunov ODE, so on
+    §5 Tier 0 the propagated Gaussian *is* the exact OU transition density and the estimator is
+    unbiased as ``h -> 0``.  **Tier 0 therefore certifies the algebra and nothing about the
+    approximation.**
+
+    **What A2 removes, and what it does not.**  The LNA propagator advances
+    ``dP/dt = J P + P J^T + G(m(t))``, which removes A1's ``J G + G J^T`` terms and the
+    transport half ``(f . grad) G`` of ``L G``.  The diffusion half survives:
+
+    .. math::  \hat G - G = \frac{\Delta}{4}\, G : \nabla^2 G + O(\Delta^2),
+
+    which is zero **iff** ``G`` is state-independent and non-zero for *any* state-dependent
+    ``g`` -- including one with a perfectly linear drift.  Geometric Brownian motion is the
+    closed-form counterexample: A2's population optimum tends to
+    ``(e^{sigma^2 Delta} - 1) / (sigma^2 Delta) != 1`` as ``sub_dt -> 0``.  So A2 removes A1's
+    ``O(Delta)`` diffusion bias for additive noise and *reduces but does not remove* it
+    otherwise.  This matters because the CLE propensity cone is maximally state-dependent:
+    Tiers 2-4 all live in the regime where the residual above is live.
+
+    **The honest limitation, stated so it is not rediscovered as a surprise.**  ``m`` is the
+    *macroscopic* path ``m' = f(m)``.  The exact conditional mean obeys
+    ``d E[z]/dt = E[f(z)] = f(m) + 1/2 tr(G grad^2 f) + ...``, and that ``O(sigma^2)``
+    curvature term is **omitted**, so ``m != E[z]`` whenever ``f`` is nonlinear -- measured 41
+    MC-sigma off at ``span = 0.1`` on §5 Tier 1 (see :func:`lna_moments`).  That omission is a
+    *mean* error and reaches the recovered ``G`` only at ``O(Delta^3)``; the ``O(Delta)``
+    residual on ``G`` is the ``(Delta/4) G : grad^2 G`` term above, which is a separate
+    mechanism.  A2 therefore *reduces* A1's bias; it is **not** an unbiased estimator of
+    ``sigma`` on Tiers 2-4 (Tier 1's diffusion is additive, so there it is), and a
+    null in an A1-vs-A2 recovery comparison is not evidence that either one is.  The §8.1
+    run-reporting rule A1 carries applies unchanged: quote ``Delta``, ``T`` and ``||J||`` with
+    any recovered ``sigma``, and here ``sub_dt`` as well.
+
+    Everything :class:`EulerMaruyamaNLL` says about identifiability carries over verbatim,
+    because ``lna_moments`` reaches ``g`` only through ``transition_covariance(g, 1.0)``:
+    only ``g g^T`` is identified (``l(g) == l(g Q)`` for orthogonal ``Q``), the recovered
+    ``G`` does not inherit the truth's sparsity, and the rank-deficiency guard on a
+    ``(B, D, M < D)`` head is inherited from the same function.  It likewise scores
+    **observed** transitions and takes no model rollout, so it draws no Brownian increments
+    and contributes zero gradient variance (§4 F6).
+
+    Cost: ``(D + 1)`` drift evaluations and an ``O(D^3)`` update per sub-step per transition,
+    against A1's single drift evaluation -- i.e. ``~n`` times A1, unpriced in
+    ``experiments/costing.py``.
+
+    Args:
+        dt: the **observation** interval of ``traj`` (``CoreConfig.dt_obs``), the span the
+            moments are propagated over.  Never the solver step; see
+            :class:`EulerMaruyamaNLL`.
+        sub_dt: the propagation step *inside* that interval, i.e. the knob controlling the
+            residual ``O(h)`` discretisation above.  **Not** the observation grid, and not a
+            second guess at it.  ``CoreConfig.dt`` is the natural choice and what
+            ``sde/train.py`` passes; ``None`` means ``dt / 8``.  A value above ``dt`` raises
+            rather than silently collapsing to one step, because one step is A1 and an
+            objective that silently becomes another registered level is the §8.1 failure.
+
+    Weighting: single-term loss, so ``__call__`` and :meth:`terms` return the same number --
+    identical contract to :class:`EulerMaruyamaNLL`.
+    """
+
+    name = "data_ozaki"
+
+    def __init__(self, *, dt: float, sub_dt: float | None = None) -> None:
+        if not dt > 0.0:
+            raise ValueError(f"dt must be > 0 (it is the observation interval), got {dt}")
+        sub = dt / _SUB_STEPS_DEFAULT if sub_dt is None else float(sub_dt)
+        if not sub > 0.0:
+            raise ValueError(f"sub_dt must be > 0 (it is the propagation step), got {sub_dt}")
+        if sub > dt:
+            raise ValueError(
+                f"sub_dt={sub} exceeds the observation interval dt={dt}: the propagation "
+                "would take a single step, which is EulerMaruyamaNLL exactly (route A1) "
+                "under an A2 config hash. Pass sub_dt <= dt -- CoreConfig.dt is the natural "
+                "choice -- or select data_loss='em_nll' deliberately (§8.1)."
+            )
+        # sub_dt == dt is left constructible on purpose: it is the n = 1 reduction to A1 that
+        # test_ozaki_at_one_substep_is_exactly_the_euler_maruyama_loss pins.  It is refused at
+        # the *wiring* instead (sde/train.py), where it can only arrive from CoreConfig.dt ==
+        # dt_obs -- a legal config that would silently train A1 under an A2 run directory.
+        self.dt = float(dt)
+        self.sub_dt = sub
+        self._last: Tensor | None = None
+
+    def __call__(
+        self,
+        drift: Callable[[Tensor, Tensor], Tensor],
+        diffusion: Callable[[Tensor, Tensor], Tensor],
+        traj: Tensor,
+    ) -> Tensor:
+        """Args: as :class:`EulerMaruyamaNLL` -- ``traj`` is ``(T, B, D)`` **observed**.
+
+        Returns a 0-d tensor: nats per transition.  Routinely **negative**.
+        """
+        if traj.ndim != 3:
+            raise ValueError(f"traj must be (T, B, D); got shape {tuple(traj.shape)}")
+        if traj.shape[0] < 2:
+            raise ValueError(f"need >= 2 time points to form a transition, got {traj.shape[0]}")
+        # Local import: continuity.py imports gaussian_nll/transition_covariance *from* this
+        # module, so a top-level import of lna_moments here is a hard cycle (measured
+        # ImportError).  The repo's own idiom for this -- experiments/grid.py:463 does the
+        # same to break the losses/experiments cycle -- and it keeps both public APIs intact.
+        from mpinde.sde.losses.continuity import lna_moments
+
+        d = traj.shape[-1]
+        z0 = traj[:-1].reshape(-1, d)
+        z1 = traj[1:].reshape(-1, d)
+        mean, cov = lna_moments(drift, diffusion, z0, span=self.dt, dt=self.sub_dt)
+        loss = gaussian_nll(z1 - mean, cov).mean()
         self._last = loss
         return loss
 

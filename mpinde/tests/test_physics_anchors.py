@@ -881,7 +881,7 @@ def test_schlogl_is_the_registered_d1_negative_control_and_the_anchor_is_inert_o
     An 8.5x swing from the IC batch size and a further 2.2x from whether gradient-SNR logging
     is on -- because both perturb GradNorm's lambda state.  A share of a balancer-adjusted
     objective is not an effect size, so the statistic is **retired** (registered in
-    ``PREREGISTRATION.md``, 2026-07-29) and replaced by the training-free lattice sensitivity
+    docs/preregistration.md, 2026-07-29) and replaced by the training-free lattice sensitivity
     measured in ``test_the_cle_cone_has_no_shape_channel_at_d1``.
 
     The **verdict** it supported is unaffected and is what this test pins: on Schlögl the

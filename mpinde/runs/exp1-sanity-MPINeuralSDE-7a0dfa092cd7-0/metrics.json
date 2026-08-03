@@ -1,6 +1,0 @@
-{
-  "budget": "6 epochs, no tuning",
-  "crn": "yes",
-  "error": "Expected a 'cpu' generator device but found 'mps:0'",
-  "split": "val"
-}

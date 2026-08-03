@@ -12,7 +12,7 @@ The process
     \qquad
     V(x) = \frac{\big[4(x_1+x_2)^2 - 1\big]^2 + 4(x_1-x_2)^2}{4}.
 
-With ``circulation = 0`` this is the gradient system of the brief,
+With ``circulation = 0`` this is the gradient system of the specification,
 
 .. math::
     dx_1 &= \big[-16(x_1+x_2)^3 + 2x_1 + 6x_2\big]dt + \sigma\,dW_1 ,\\
@@ -261,7 +261,7 @@ class DoubleWell2D(BaseSystem):
 
         .. math::
             \int_U^\infty e^{-(4u^2-1)^2/2\sigma^2}du
-              \le e^{a/8\lambda}\!\!\int_U^\infty\! e^{-\lambda u^2}du
+              \le e^{a/2\sigma^2}\!\!\int_U^\infty\! e^{-\lambda u^2}du
               \le \frac{e^{a/2\sigma^2}}{2\lambda U}e^{-\lambda U^2},
             \quad a = 4U^2-1,\ \lambda = \frac{2a}{\sigma^2},
 

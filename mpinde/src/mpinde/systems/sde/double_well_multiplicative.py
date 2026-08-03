@@ -14,7 +14,7 @@ The process
     b(x) = \begin{pmatrix} a x_1 - a x_1^3 \\ -\beta x_2 \end{pmatrix}, \qquad
     \sigma(x) = \begin{pmatrix} s_1 & \eta x_1 \\ 0 & s_2 \end{pmatrix},
 
-Ito, with the brief's values :math:`a = 4`, :math:`\beta = 2`, :math:`s_1 = 0.7`,
+Ito, with the specification's values :math:`a = 4`, :math:`\beta = 2`, :math:`s_1 = 0.7`,
 :math:`s_2 = 0.5`, :math:`\eta = 1`.  All five are constructor arguments -- §7 forbids a bare
 ``0.7`` in the source.
 
@@ -24,9 +24,9 @@ double-well example used for generator EDMD (gEDMD) in Klus, Nuske, Peitz, Niema
 Clementi & Schutte, *Data-driven approximation of the Koopman generator: model reduction,
 system identification, and control*, Physica D 406:132416 (2020), and in the kernel-generator
 follow-up of Klus, Nuske & Hamzi, *Kernel-based approximation of the Koopman generator and
-Schrodinger operator*, Entropy 22(7):722 (2020).  The exact numerals are reproduced from the
-brief verbatim and have **not** been re-derived from those papers; they are exposed as fields
-precisely so that a sweep does not require touching this file.
+Schrodinger operator*, Entropy 22(7):722 (2020).  The exact numerals are reproduced from
+the specification verbatim and have **not** been re-derived from those papers; they are
+exposed as fields precisely so that a sweep does not require touching this file.
 
 **Why there is no ``potential`` method here.**  The drift *is* a gradient,
 :math:`b = -\nabla U` with :math:`U(x) = x_1^4 - 2x_1^2 + x_2^2` (up to the scaling of

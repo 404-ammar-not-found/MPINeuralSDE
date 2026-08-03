@@ -106,7 +106,7 @@ class Pendulum(BaseSystem):
     :meth:`~mpinde.core.protocols.BaseSystem.g` raises -- integrate this one with the ODE
     solver.
 
-    There are no parameters: the brief fixes the exact form, and a mass/length/gravity
+    There are no parameters: the specification fixes the exact form, and a mass/length/gravity
     knob would only create a way for the ODE and SDE sides of Gate 2 to be configured
     differently.  :class:`StochasticPendulum` adds the one parameter that is needed, as a
     registered buffer.

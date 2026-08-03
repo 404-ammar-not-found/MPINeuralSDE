@@ -183,7 +183,7 @@ def solver_class(method: str, sde_type: str) -> type[Any]:
     """
     if method in ODE_ONLY_METHODS:
         raise ValueError(
-            f"{method!r} is an ODE solver and is forbidden for SDEs (brief §4 F5): its "
+            f"{method!r} is an ODE solver and is forbidden for SDEs (§4 F5): its "
             "adaptive step control estimates a local error via a Taylor expansion in h, "
             "which a Brownian path (leading term h^0.5) does not admit. Use one of "
             f"{SDE_METHODS}."
@@ -263,7 +263,7 @@ class SDESolver:
             *SDE_METHODS,
             *ADJOINT_ONLY_METHODS,
         ):
-            # Unvalidated until Wave 0.5: an adjoint_method torchsde cannot dispatch used
+            # Unvalidated until v0.5: an adjoint_method torchsde cannot dispatch used
             # to survive construction and fail only on the backward pass, i.e. after the
             # forward rollout had already been paid for.
             raise ValueError(

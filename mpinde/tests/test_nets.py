@@ -361,7 +361,7 @@ def test_cholesky_head_is_lower_triangular_with_an_spd_covariance() -> None:
 
 # ---------------------------------------------------------------------------
 # §4 F3 -- quadratic_variation_init.  SDEConfig.g0 calls this the recommended path,
-# so the untested path is the one Wave 1 will use.
+# so the untested path is the one v1 will use.
 # ---------------------------------------------------------------------------
 
 

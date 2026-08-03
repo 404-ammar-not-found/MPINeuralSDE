@@ -1,3 +1,0 @@
-{
-  "error": "cfg.sde.physics_anchor='drift_diffusion': 'drift_diffusion' is planned but not implemented: it is the FDT/CLE coupling (\u00a73, \u00a74 F11 ii) -- sde/losses/physics.py. Wave 0 implements only ('drift',). Set the config field explicitly rather than expecting a substitute -- a silently swapped objective makes"
-}

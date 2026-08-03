@@ -1,6 +1,6 @@
 """Global RNG control for the suite: reproducible by default, sweepable on demand.
 
-Paper section: brief §8 recording rule 9 -- *a green-suite claim requires a stated
+Paper section: §8 recording rule 9 -- *a green-suite claim requires a stated
 seed/order-independence check*.  A suite that passes once is not green; it is one draw.
 
 WHY THIS FILE EXISTS.  Most tests here seed their own generator explicitly
@@ -83,7 +83,7 @@ def seed_global_rngs() -> None:
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Permute the run order deterministically from the same seed.
 
-    WHY THIS EXISTS.  Until Wave 0.6 ``MPINDE_TEST_SEED`` reseeded the RNGs and *nothing
+    WHY THIS EXISTS.  Until v0.6 ``MPINDE_TEST_SEED`` reseeded the RNGs and *nothing
     else*: collection order was byte-identical under every seed, so every "ordering sweep"
     recorded against it was a repeat of one order.  Measured 2026-07-26 before this hook, on
     ``pytest tests --collect-only -m 'slow or not slow'``, sha256 of the 254 node ids::

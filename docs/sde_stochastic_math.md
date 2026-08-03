@@ -233,7 +233,7 @@ an drift **in expectation**:
 
 ---
 
-## 7. Verification checklist (for the subagent)
+## 7. Verification checklist
 
 Confirm each claim by **both** symbolic and numerical means where possible:
 

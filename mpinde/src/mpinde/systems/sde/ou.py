@@ -56,12 +56,12 @@ balance) **iff** :math:`AP = PA^\top`, equivalently (for invertible :math:`A`) i
 :math:`A^{-1}\Sigma\Sigma^\top` is symmetric [Risken, *The Fokker-Planck Equation*, 2nd ed.,
 §6.4; Godreche & Luck, J. Stat. Mech. 2018].
 
-**Correction to the brief.**  §5 says "multivariate OU with non-normal drift matrix gives a
+**Correction to the specification.**  §5 says "multivariate OU with non-normal drift matrix gives a
 controlled non-detailed-balance case".  Non-normality is *sufficient* but not *necessary*:
 with :math:`\Sigma \propto I`, reversibility requires :math:`A^{-1}` symmetric, hence
 :math:`A` symmetric, so any non-symmetric :math:`A` -- including a **normal** one such as the
 rotation generator :math:`\begin{psmallmatrix}-1&\omega\\-\omega&-1\end{psmallmatrix}` -- is
-already irreversible.  :meth:`OrnsteinUhlenbeck.non_normal` honours the brief's literal
+already irreversible.  :meth:`OrnsteinUhlenbeck.non_normal` honours the specification's literal
 wording (its preset is genuinely non-normal), and :meth:`detailed_balance_residual` exposes
 the sharp condition so no caller has to rely on the loose one.
 

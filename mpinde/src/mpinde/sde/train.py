@@ -69,15 +69,16 @@ not the objective, and keeping it fixed across arms is what makes checkpoints co
 CONVENTION -- WHAT IS *NOT* IMPLEMENTED, STATED RATHER THAN DEFAULTED.
 ===============================================================================
 
-Implemented: ``data_loss in {"pathwise_mse", "em_nll"}``, ``continuity_loss in {"pointwise",
-"lna", "lna_boundary"}``, ``physics_anchor in {"drift", "drift_diffusion"}``.  Every other
-level named in ``SDEConfig`` raises :class:`NotImplementedError` naming the module it will
-live in rather than substituting a loss the config did not ask for.  A silent substitution
-here would make every ledger row a lie about which objective produced it -- and *being in the
-implemented tuple is not the same as being wired*: until 2026-07-29 ``"drift_diffusion"`` and
-``"lna_boundary"`` were both listed as implemented while :func:`train` built the ``"drift"``
-and ``"lna"`` objectives for them, so the two arms differed in nothing but their run
-directory.  A level enters ``_IMPLEMENTED`` only with a test that reads what was *built*.
+Implemented: ``data_loss in {"pathwise_mse", "em_nll", "ozaki"}``, ``continuity_loss in
+{"pointwise", "lna", "lna_boundary"}``, ``physics_anchor in {"drift", "drift_diffusion"}``.
+Every other level named in ``SDEConfig`` raises :class:`NotImplementedError` naming the module
+it will live in rather than substituting a loss the config did not ask for.  A silent
+substitution here would make every ledger row a lie about which objective produced it -- and
+*being in the implemented tuple is not the same as being wired*: until 2026-07-29
+``"drift_diffusion"`` and ``"lna_boundary"`` were both listed as implemented
+while :func:`train` built the ``"drift"`` and ``"lna"`` objectives for them, so the two arms
+differed in nothing but their run directory.  A level enters ``_IMPLEMENTED`` only with a test
+that reads what was *built*.
 
 Three hazards that come with the new levels and are **not** solved by wiring them up:
 
@@ -128,7 +129,11 @@ from mpinde.sde.losses.continuity import (
     LNAContinuity,
     PointwiseContinuity,
 )
-from mpinde.sde.losses.data_ import EulerMaruyamaNLL, PathwiseMSE
+from mpinde.sde.losses.data_ import (
+    EulerMaruyamaNLL,
+    LocalLinearizationNLL,
+    PathwiseMSE,
+)
 from mpinde.sde.losses.physics import (
     CLEConsistency,
     DriftResidual,
@@ -268,7 +273,7 @@ def coupling_refusal(system: BaseSystem) -> str:
     Tier 1 ``double_well_2d``            runs
     Tier 2 ``double_well_multiplicative``  ``NotImplementedError`` -- **correct and deliberate**
     Tier 3 ``brusselator_cle``           runs (``D = 2, R = 4``; was ``schlogl_cle`` until
-                                         ``DECISIONS.md`` D16, and blocked before that on
+                                         docs/design-decisions.md D16, and blocked before that on
                                          the channel count)
     Tier 4 ``stochastic_van_der_pol``    ``ValueError`` -- FDT target ``diag(0, 0.09)``
     ===================================  ===================================================
@@ -538,7 +543,7 @@ _NOT_IMPLEMENTED = {
 }
 
 _IMPLEMENTED = {
-    "data_loss": ("pathwise_mse", "em_nll"),
+    "data_loss": ("pathwise_mse", "em_nll", "ozaki"),
     "continuity_loss": ("pointwise", "lna", "lna_boundary"),
     "physics_anchor": ("drift", "drift_diffusion"),
 }
@@ -554,7 +559,7 @@ def _check_implemented(field_name: str, value: str) -> None:
         else f"{value!r} is not a known {field_name}."
     )
     raise NotImplementedError(
-        f"cfg.sde.{field_name}={value!r}: {detail} Wave 0 implements only "
+        f"cfg.sde.{field_name}={value!r}: {detail} v0 implements only "
         f"{_IMPLEMENTED[field_name]}. Set the config field explicitly rather than expecting "
         "a substitute -- a silently swapped objective makes the ledger row wrong (§8.1)."
     )
@@ -692,7 +697,7 @@ def _terms(
     *,
     use_mic: bool,
     n_segments: int,
-    data_loss: PathwiseMSE | EulerMaruyamaNLL,
+    data_loss: PathwiseMSE | EulerMaruyamaNLL | LocalLinearizationNLL,
     cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
     coupling_loss: FluctuationDissipation | CLEConsistency | None = None,
@@ -908,6 +913,38 @@ def train(
                 f"MIC needs (n_obs - 1) = {core.n_obs - 1} divisible by "
                 f"mic_num_segments = {core.mic_num_segments}; see CoreConfig.n_segments_ok"
             )
+    # Route A2's two refusals.  Both are pure config predicates, so they belong here with the
+    # other _check_implemented gates -- ahead of the reference integration, which otherwise
+    # fails first on its own stability check and masks them.
+    if sde.data_loss == "ozaki":
+        # A2 and family C's interval-wise level are the SAME objective: both propagate
+        # lna_moments over one dt_obs interval from the observed left endpoint and score the
+        # observed right endpoint with gaussian_nll.  Measured bitwise identical end to end
+        # (known issue G20), so the composite silently becomes (1 + lambda_cont) * L_data and
+        # the MIC axis degenerates to a scalar multiplier.  Refused rather than documented,
+        # on the _build_weighting precedent: an arm that differs from another in nothing but
+        # its run directory raises, it does not warn.
+        if use_mic and sde.continuity_loss == "lna":
+            raise ValueError(
+                "data_loss='ozaki' with continuity_loss='lna' (the SDEConfig default): both "
+                "terms are lna_moments over one dt_obs interval anchored at the observed "
+                "left endpoint, scored by the same gaussian_nll, so L_cont == L_data "
+                "bitwise and the composite is (1 + lambda_cont) L_data -- L_cont carries no "
+                "information the data term does not already carry, and under "
+                "weighting='gradnorm' the balancer's reference term is one of the terms it "
+                "balances. Use continuity_loss='lna_boundary' (the level under which the "
+                "MIC axis is not inert) or 'pointwise', or select data_loss='em_nll'. "
+                "See the note in ``mpinde.sde.train`` (G20)."
+            )
+        if core.dt >= core.dt_obs:
+            raise ValueError(
+                f"data_loss='ozaki' with core.dt={core.dt} >= dt_obs={core.dt_obs}: the "
+                "sub-step would not subdivide the observation interval, so lna_moments takes "
+                "n = 1 step and A2 degenerates to exactly EulerMaruyamaNLL (route A1) under "
+                "an A2 config hash and run directory. CoreConfig permits dt == dt_obs, which "
+                "is why this is checked here and not in the loss. Set core.dt < dt_obs, or "
+                "data_loss='em_nll'."
+            )
 
     ctx = seed_everything(core.seed, device=core.device)
     device = torch.device(core.device)
@@ -941,11 +978,19 @@ def train(
     # PathwiseMSE raises unless CRN is declared; this loop supplies it.  em_nll takes the
     # *observation* interval dt_grid, never core.dt (the solver step): passing the solver step
     # to data sampled more coarsely biases the recovered diffusion by exactly their ratio.
-    data_loss: PathwiseMSE | EulerMaruyamaNLL = (
-        PathwiseMSE(crn=sde.crn)
-        if sde.data_loss == "pathwise_mse"
-        else EulerMaruyamaNLL(dt=dt_grid)
-    )
+    # Three data-loss levels, three branches, for the reason spelled out below the
+    # continuity block: an `else` fallthrough is how a registered level trains a different
+    # objective under its own config hash.  A2 takes *two* time scales -- the observation
+    # interval it propagates across, and the sub-step it propagates with.
+    data_loss: PathwiseMSE | EulerMaruyamaNLL | LocalLinearizationNLL
+    if sde.data_loss == "pathwise_mse":
+        data_loss = PathwiseMSE(crn=sde.crn)
+    elif sde.data_loss == "ozaki":
+        # Both A2 refusals live with the config gates above, ahead of the reference
+        # integration that would otherwise fail first and mask them.
+        data_loss = LocalLinearizationNLL(dt=dt_grid, sub_dt=core.dt)
+    else:
+        data_loss = EulerMaruyamaNLL(dt=dt_grid)
     # Three continuity levels, three branches.  An `else LNAContinuity(...)` fallback would
     # make continuity_loss="lna_boundary" *train the interval-wise term* while the config
     # hash, the run directory and the ledger row all said otherwise (§8.1) -- which is what
@@ -1229,7 +1274,7 @@ def _measure_snr(
     params: list[nn.Parameter],
     use_mic: bool,
     n_segments: int,
-    data_loss: PathwiseMSE | EulerMaruyamaNLL,
+    data_loss: PathwiseMSE | EulerMaruyamaNLL | LocalLinearizationNLL,
     cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
     coupling_loss: CouplingLoss | None,

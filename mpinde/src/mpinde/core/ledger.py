@@ -455,7 +455,7 @@ def claim_test_eval(
     :func:`open_run` (module docstring): an override is a one-line edit away from turning
     "evaluate until it looks good" into a legal operation.  Releasing a claim means deleting
     the file by hand, which is visible in a diff and has to be justified in
-    ``PREREGISTRATION.md``.
+    docs/preregistration.md.
 
     What "a configuration" means here is exactly ``cfg.config_hash()``: seed included, since
     each seed replicate is its own run and gets its own single test evaluation.  Two configs

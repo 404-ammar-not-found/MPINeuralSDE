@@ -1,14 +1,14 @@
 r"""The §4 F2 variance-collapse detector, and proof that it fires.
 
-Paper section: brief §4 F2 -- *"the most likely single point of failure, because ``L_cont``
+Paper section: §4 F2 -- *"the most likely single point of failure, because ``L_cont``
 is the ingredient the method is named after"*, and its mandatory diagnostic:
 
     **Mandatory diagnostic in every run: log ``E||g_phi||`` per epoch.  Monotone decay
     toward zero is F2.**
 
-Wave 0's job here is **not** to fix the failure -- the fixed continuity terms (LNA transition
-density, distributional W2/MMD between segment-end ensembles, diffusion bridges) are Wave 1.
-Wave 0's job is to prove the *instrument* works.  A collapse detector that has never fired is
+v0's job here is **not** to fix the failure -- the fixed continuity terms (LNA transition
+density, distributional W2/MMD between segment-end ensembles, diffusion bridges) are v1.
+v0's job is to prove the *instrument* works.  A collapse detector that has never fired is
 not a detector, it is an unexercised branch, so this module builds a case where collapse
 demonstrably happens and shows :func:`is_collapsing` firing on it -- and a paired case where
 collapse must **not** happen and shows the same predicate staying silent.  Without the second
@@ -126,7 +126,7 @@ def is_collapsing(trace: list[float], *, ratio: float = 0.7, tail: int = 5) -> b
     (measured: naive falls 20.8x, CRN *rises* 3.1x -- see the two tests below).  A tighter
     threshold would start flagging noise; a looser one would miss a slow bleed.
 
-    This is now the **reference** implementation, deliberately kept.  Wave 0.5 added the
+    This is now the **reference** implementation, deliberately kept.  v0.5 added the
     production detector ``sde.train.collapse_verdict``, which applies a stricter three-part
     criterion (Welch test on the fall, Spearman monotonicity, one half-life of the excess
     over the floor).  Keeping this coarse ratio predicate beside it is what stops the two
@@ -333,7 +333,7 @@ def test_the_production_detector_agrees_with_the_reference(
 ) -> None:
     """``sde.train.collapse_verdict`` reproduces :func:`is_collapsing` on both measured arms.
 
-    Wave 0.5 moved the F2 diagnostic into ``src`` as :func:`~mpinde.sde.train.collapse_verdict`
+    v0.5 moved the F2 diagnostic into ``src`` as :func:`~mpinde.sde.train.collapse_verdict`
     while this file kept its own coarse ratio predicate.  Two implementations of one criterion
     is exactly the drift that makes a diagnostic untrustworthy, so this test pins them
     together on the only two curves whose correct verdict is independently established (by
@@ -477,7 +477,7 @@ def test_g_phi_trace_is_logged_every_epoch_through_the_ledger(tmp_path) -> None:
         name="f2-collapse-probe",
         method="NeuralSDE",
         system="double_well_2d",
-        notes="Wave 0 F2 detector exercise; not a result.",
+        notes="v0 F2 detector exercise; not a result.",
         core=replace(CoreConfig(), seed=0, dt=DT, epochs=EPOCHS),
         sde=replace(SDEConfig(), continuity_loss="pointwise", g0=G0, g_min=G_MIN),
     )

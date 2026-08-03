@@ -79,8 +79,39 @@ pip-log.txt
 .DS_Store
 *.log
 
-# mpinde/ (MPINDE research repo) overrides the two rules above that would
-# swallow its deliverables: RESEARCH_BRIEF.md §8.1 requires every reported
-# number to trace to a *committed* run dir, and §7 requires a committed paper/.
-!mpinde/runs/
+# The paper source is a deliverable, so it survives the blanket *.tex rule above.
 !mpinde/paper/*.tex
+
+# Internal working notes and planning documents. Kept locally, not published.
+# The design and the registered plan are published, restated for a reader, in
+# docs/design-decisions.md and docs/preregistration.md.
+RESEARCH_BRIEF.md
+CLAUDE.md
+AGENTS.md
+.claude/
+.cursor/
+.aider*
+mpinde/HANDOFF.md
+mpinde/REGISTRY.md
+mpinde/DECISIONS.md
+mpinde/FINDINGS.md
+mpinde/PREREGISTRATION.md
+mpinde/RESULTS_LEDGER.md
+docs/cloud_plan.md
+scratch*
+**/A2_REPORT_*.md
+docs/*_audit_*.md
+*_LADDER.md
+
+# Superseded AWS/EC2 runner for the deterministic predecessor. It syncs and runs
+# `mpineuralode.py` and `plot.py`, which the package restructure removed, so it
+# cannot work as written. The current runner is scripts/cloud/, which the leading
+# slash here deliberately spares.
+/cloud/
+
+# Per-sweep intermediate figures (~27 MB), regenerable by scripts/run_benchmark.py.
+# The paper figures themselves are the plots/fig_*.png at the top level.
+plots/arch_search/
+plots/method_comparison/
+plots/neg_comparison/
+plots/time_comparison/

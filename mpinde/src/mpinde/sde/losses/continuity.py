@@ -1,7 +1,7 @@
 r"""Multiple-shooting continuity terms: the naive port as a control, and the LNA repair.
 
 Paper section: §4 F2 (variance collapse through the continuity penalty), §2 Gate 2,
-REGISTRY family C routes C1 (:class:`LNAContinuity`) and C5 (:class:`PointwiseContinuity`,
+approach family C routes C1 (:class:`LNAContinuity`) and C5 (:class:`PointwiseContinuity`,
 registered a priori as the failure mode).
 
 The remaining stochastic forms -- distributional continuity via W2/MMD between segment-end
@@ -77,7 +77,7 @@ class PointwiseContinuity:
 
     1. the ``sigma -> 0`` anchor (§2 Gate 2) -- at zero noise the segment end is a point
        again and this term must coincide with the ODE stack's, term for term;
-    2. the negative control Wave 1's distributional continuity terms are compared against.
+    2. the negative control v1's distributional continuity terms are compared against.
        Reporting "our continuity term does not collapse ``g_phi``" is only a claim if the
        one that does collapse it was run under the same conditions.
 
@@ -175,11 +175,13 @@ def lna_moments(
     an object that is unconditionally a covariance.  Both forms are ``O(h)``; the measured
     ladder is in the test module.
 
-    **Exact for a linear drift.**  ``Q(Delta) = P_inf - e^{A Delta} P_inf e^{A^T Delta}``
-    solves the same Lyapunov ODE, so on Tier-0 OU the LNA transition density *is* the exact
-    transition density (measured: 0.0 ULP against
+    **Exact for a linear drift AND a state-independent diffusion.**  ``Q(Delta) = P_inf -
+    e^{A Delta} P_inf e^{A^T Delta}`` solves the same Lyapunov ODE, so on Tier-0 OU the LNA
+    transition density *is* the exact transition density (measured: 0.0 ULP against
     ``OrnsteinUhlenbeck.transition_log_density``).  **Tier 0 therefore certifies the algebra
-    and nothing about the approximation** -- only Tiers 1-3 test that.
+    and nothing about the approximation** -- only Tiers 1-3 test that.  A state-dependent
+    ``g`` leaves a residual ``(Delta/4) G : grad^2 G`` even when the drift is linear; see
+    :class:`~mpinde.sde.losses.data_.LocalLinearizationNLL`.
 
     **Approximations, stated so nobody over-trusts them.**  (i) ``m`` is the *macroscopic*
     path ``m' = f(m)``, which omits the ``O(sigma^2)`` correction ``1/2 tr(G grad^2 f)``, so
@@ -226,7 +228,7 @@ def lna_moments(
 
 
 class LNAContinuity:
-    r"""``L_cont = mean [-log N(y; m(t_{k+1}), P(t_{k+1}))]`` -- REGISTRY family C route C1.
+    r"""``L_cont = mean [-log N(y; m(t_{k+1}), P(t_{k+1}))]`` -- approach family C route C1.
 
     The established multiple-shooting-for-stochastic-systems (MSS) continuity term: propagate
     the model's first two moments over the interval with :func:`lna_moments` and score the
@@ -386,7 +388,7 @@ class LNAContinuity:
 
 
 class LNABoundaryContinuity(LNAContinuity):
-    r"""LNA scored at the **shooting boundaries only** -- REGISTRY family C, second level.
+    r"""LNA scored at the **shooting boundaries only** -- approach family C, second level.
 
     Same score as :class:`LNAContinuity`, different intervals: ``m`` and ``P`` are re-anchored
     at each *segment* start with ``P = 0`` and propagated over the whole segment length

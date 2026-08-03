@@ -8,8 +8,9 @@ Systems used (defaults): LV drift `f(x,y)=(1.5x - x y, x y - 3y)`,
 `H=δx-γln x+βy-αln y` with `α=1.5,β=1,γ=3,δ=1`. Additive true SDE
 `dz=f dt+σ dW` (σ const), multiplicative `g=σ|z|`.
 
-Scratch scripts: `scratchpad/{symbolic.py, numeric.py, numeric2.py, numeric3.py, numeric4.py}`.
-Symbolic run in exact arithmetic; MC in float64.
+Symbolic checks run in exact arithmetic; Monte-Carlo in float64. The one-off
+verification scripts are not retained in the repository; each claim below states
+the method and the evidence it produced.
 
 ## Summary table
 
@@ -50,7 +51,7 @@ checked the multiplicative case (Claim 2) gives a *non*-zero result, confirming
 the machinery is not trivially returning zero.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/symbolic.py`
+Method: SymPy, exact arithmetic.
 
 ---
 
@@ -72,7 +73,7 @@ noise, does not average out. The claim's operative content (correction ≠ 0,
 grows with σ² and z, hence multiplicative is not the default) is correct.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/symbolic.py`
+Method: SymPy, exact arithmetic.
 
 ---
 
@@ -104,7 +105,7 @@ log-log slope = 1.998   (expected 2)   → O(σ²) CONFIRMED
 
 (An earlier naive comparison against the accurate ODE gave a spurious slope ≈0.5
 because the Euler discretization error is σ-independent and dominates at small σ
-— a measurement artifact, documented in `scratchpad/numeric2.py`.)
+— a measurement artifact, documented with the numerical checks.)
 
 **Numerical — sub-claim (b), REFUTED at the default horizon.** Pure stochastic
 mean deviation (vs Euler baseline, σ=0.05, so discretization removed):
@@ -130,7 +131,7 @@ MC term and CRN to reduce variance. The O(σ²) order survives every probe; the
 The doc's ≤1e-2-over-training-horizon proxy statement is false for `t_train=30`
 and should be restricted to short horizons — or dropped, since §3 already
 mandates MC-mean comparison rather than trusting the ODE proxy.
-Reproduce: `.venv/bin/python scratchpad/numeric3.py` and `.../numeric4.py`
+Method: seeded Monte-Carlo, float64.
 
 ---
 
@@ -157,7 +158,7 @@ Unbiasedness of the sample mean is definitional and holds by construction of the
 i.i.d. draws.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/numeric.py` (Claim 4 block)
+Method: seeded Monte-Carlo, float64.
 
 ---
 
@@ -183,7 +184,7 @@ variance (a numerical floor). At LV scales g²Δt=σ²Δt=2.5e-5, so var_eps/var
 is the *only* deviation from the exact Gaussian NLL and quantified it.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/symbolic.py`; code check inline in report.
+Method: SymPy, exact arithmetic.
 
 ---
 
@@ -211,7 +212,7 @@ a symmetric quadratic minimum at f_θ=f_true.
 signs, small and large; none beat the true drift.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/numeric2.py` (Claim 6 block)
+Method: seeded Monte-Carlo, float64.
 
 ---
 
@@ -249,7 +250,7 @@ so the drift-integral error is real. Confirmed both intercept=σ² and linear
 leading bias on the clean OU case.
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/numeric3.py` (Claim 7 block)
+Method: seeded Monte-Carlo, float64.
 
 ---
 
@@ -271,7 +272,7 @@ is not a numerical coincidence at the defaults; checked the correction is a sum
 of strictly positive terms (leakage sign is definite, not accidentally zero).
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/symbolic.py` (Claim 8 block)
+Method: SymPy, exact arithmetic.
 
 ---
 
@@ -294,7 +295,7 @@ boundary (where ε prevents division blow-up, matching the "NaN when no true
 noise" spec).
 
 **Verdict: CONFIRMED.**
-Reproduce: `.venv/bin/python scratchpad/symbolic.py` (Claim 9 block)
+Method: SymPy, exact arithmetic.
 
 ---
 

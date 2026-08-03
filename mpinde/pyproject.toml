@@ -38,8 +38,8 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.8",
 ]
-# Signature-kernel scoring rule (Issa et al., NeurIPS 2023) -- Wave 1, declared here so the
-# dependency decision is recorded, deliberately NOT installed in Wave 0.  `signatory` is
+# Signature-kernel scoring rule (Issa et al., NeurIPS 2023) -- v1, declared here so the
+# dependency decision is recorded, deliberately NOT installed in v0.  `signatory` is
 # unmaintained and does not build against modern torch; do not add it.
 sig = [
     "sigkernel",
@@ -69,7 +69,7 @@ select = [
     "SIM",      # simplify
     "C4",       # comprehensions
     "N",        # pep8-naming
-    "ANN",      # type annotations -- "type hints throughout" is a brief requirement
+    "ANN",      # type annotations -- "type hints throughout" is a specification requirement
     "RUF",
 ]
 ignore = [
@@ -104,7 +104,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths  = ["tests"]
-# NO `-m` FILTER HERE, EVER. Until Wave 0.7 this read `-m 'not slow'`, which made the
+# NO `-m` FILTER HERE, EVER. Until v0.7 this read `-m 'not slow'`, which made the
 # default invocation a proper *subset* of the gate: `pytest tests` ran 257 of 258 tests and
 # every "the suite is green" in this repo's history was a claim about 257. Measured
 # 2026-07-27: default 257 passed, 1 deselected in 66.93 s; full 258 passed in 101.87 s. The

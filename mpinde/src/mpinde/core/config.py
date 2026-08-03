@@ -256,6 +256,8 @@ class SDEConfig(Config):
 
     # -- objective
     data_loss: str = "em_nll"  # §4 F1: pathwise MSE is inadmissible without declared CRN
+    # "ozaki" is approach route A2: the same transition score with the drift linearised
+    # inside the interval, which removes em_nll's O(dt_obs) truncation (data_.py).
     continuity_loss: str = "lna"  # §4 F2: a pointwise segment-end penalty biases g_phi -> 0
     physics_anchor: str = "drift"  # §4 F11 (i)-(v); "drift_diffusion" is the §3 novelty
     weighting: str = "fixed"  # fixed | gradnorm | ntk | uncertainty (§4 F7)

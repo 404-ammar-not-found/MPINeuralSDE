@@ -159,11 +159,11 @@ def _rig() -> dict[str, torch.Tensor]:
 
 
 def test_derivation_drift_score_and_laplacian():
-    """Rule 2: the brief's drift, the score and lap V are checked by autograd, not trusted."""
+    """Rule 2: the stated drift, the score and lap V are checked by autograd, not trusted."""
     z = _system(0.0).sample_stationary(256, generator=torch.Generator().manual_seed(1))
     zg = z.clone().requires_grad_(True)
 
-    # the brief writes the gradient drift out explicitly; the system must reproduce it
+    # the specification writes the gradient drift out explicitly; the system must reproduce it
     u = zg[..., 0] + zg[..., 1]
     brief = torch.stack(
         [

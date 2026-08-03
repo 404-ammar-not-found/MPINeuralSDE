@@ -79,7 +79,7 @@ than absent.
 Pre-registration status of the level sets below
 ==============================================
 
-``PREREGISTRATION.md`` §5 registers the physics and MIC axes as final, and registers the data
+docs/preregistration.md §5 registers the physics and MIC axes as final, and registers the data
 loss axis as *"the exact enumerated level set is fixed by a dated amendment below **before**
 the first comparison run in that family"*.  **That amendment has not been written.**
 :data:`DATA_LOSSES` here is the literal six-item list of PREREGISTRATION §5 ("transition-density
@@ -100,7 +100,7 @@ Two consequences a reader must not have to discover for themselves:
    runs with different config hashes and are enumerated separately.
 
 Both points, and the ``weighting="gradnorm"`` choice recorded in :func:`Cell.config`, are
-pre-registration items: they must appear in a dated ``PREREGISTRATION.md`` amendment before
+pre-registration items: they must appear in a dated docs/preregistration.md amendment before
 the first comparison run, not after seeing a result.
 """
 
@@ -134,12 +134,12 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# The registered axes (PREREGISTRATION.md §5)
+# The registered axes (docs/preregistration.md §5)
 # ---------------------------------------------------------------------------
 
 #: §4 F11 (i)-(v) as five *levels of one axis*: "none" is the absence of the anchor, and the
-#: other four are the four anchor forms the brief names.  F11 (v) ("stationary-measure
-#: matching") is the fifth *form* but the brief's own five-level list for the grid is
+#: other four are the four anchor forms the specification names.  F11 (v) ("stationary-measure
+#: matching") is the fifth *form* but the specification's own five-level list for the grid is
 #: none/drift/drift+diffusion/Fokker-Planck/martingale, so that is what is registered here.
 #: These are different methods with different blind spots and are deliberately not collapsed
 #: into one on/off flag.
@@ -281,10 +281,10 @@ TESTBEDS: tuple[Testbed, ...] = (
         signed_log_ics=True,
         priority=0,
     ),
-    # Tier 3's Chemical-Langevin preset is the **Brusselator**, not Schlögl.  The brief §5
+    # Tier 3's Chemical-Langevin preset is the **Brusselator**, not Schlögl.  The §5
     # registers the tier as "Schlögl (bistable) or Brusselator (noise-induced oscillation)"
     # and leaves the choice open; it is taken here, and the measurement that takes it is in
-    # PREREGISTRATION.md (2026-07-29, "Tier 3's Chemical-Langevin preset").
+    # docs/preregistration.md (2026-07-29, "Tier 3's Chemical-Langevin preset").
     #
     # Why: the §3 coupling anchor is the reason this tier exists, and at Schlögl's `D = 1` the
     # covariance is a *scalar*, so the propensity cone has no shape to constrain and the whole
@@ -363,7 +363,7 @@ def build_system(tb: Testbed) -> BaseSystem:
 
 
 # ---------------------------------------------------------------------------
-# Baselines (PREREGISTRATION.md §4, brief §6)
+# Baselines (docs/preregistration.md §4, §6)
 # ---------------------------------------------------------------------------
 
 
@@ -465,7 +465,7 @@ def _trainer_accepts(field_name: str, value: str) -> str:
     try:
         _check_implemented(field_name, value)
     except NotImplementedError as exc:
-        return str(exc).split(". Wave 0")[0]
+        return str(exc).split(". v0")[0]
     except KeyError:  # not a field the trainer knows at all
         return f"cfg.sde.{field_name} is not a field sde.train validates"
     return ""
@@ -536,7 +536,7 @@ class Cell:
 
         Everything not forced by the cell or the testbed is left at its dataclass default,
         so a diff between two cells' ``config.json`` shows exactly the axes that differ.
-        The four deliberate departures from the defaults, each traceable to the brief:
+        The four deliberate departures from the defaults, each traceable to the specification:
 
         * ``out_wrapper="softclamp"`` -- §4 F9.  A saturating ``clamp`` has exactly zero
           gradient at the boundary, and stochastic excursions reach the boundary far more
@@ -897,7 +897,7 @@ def _selfcheck() -> None:
     # `noise_dim` and `noise_type` are copies of facts that live in the system class, and a
     # copy that nothing compares is a copy that is eventually wrong: a stale `noise_dim`
     # buys `sde.train`'s `net.noise_dim != system.noise_dim` refusal on the first epoch of
-    # every cell of that tier -- which is precisely how Tier 3 spent Wave 0 dark while
+    # every cell of that tier -- which is precisely how Tier 3 spent v0 dark while
     # `Cell.impl()` reported it runnable.
     for tb in TESTBEDS:
         assert len(tb.ic_low) == len(tb.ic_high) == tb.state_dim, tb

@@ -1,6 +1,6 @@
 """Runs the package's module-level ``_selfcheck`` / ``_selftest`` blocks under pytest.
 
-Paper section: brief §8 recording rule 9 -- *a green-suite claim requires a stated
+Paper section: §8 recording rule 9 -- *a green-suite claim requires a stated
 seed/order-independence check*.  This file adds a second thing that must be stated: **which
 selection**.
 
@@ -19,7 +19,7 @@ subprocess, exactly as a human would run it, and its exit status is the assertio
 THERE IS NOW ONE SELECTION, AND `pytest tests` IS IT
 ===========================================================================
 
-Until Wave 0.7 ``pyproject.toml`` set ``addopts = "... -m 'not slow'"``, so the default
+Until v0.7 ``pyproject.toml`` set ``addopts = "... -m 'not slow'"``, so the default
 invocation was a proper **subset** of the gate and every "the suite is green" this repo ever
 recorded was a claim about 257 of its 258 tests.  It was not a missing test -- the test
 existed, passed, and was never selected.  Proof it mattered, measured 2026-07-27 by lowering
@@ -47,7 +47,7 @@ Per-module self-check cost, measured 2026-07-26: ``metrics.distributional`` 32.9
 ``metrics`` (registry) 1.0 s, ``sde.brownian`` 0.6 s; and 2026-07-27,
 ``experiments.exp2_pilot`` 13.1 s, ``experiments.exp3_full`` 1.45 s,
 ``experiments.exp1_sanity`` 1.23 s, ``experiments.grid`` 0.76 s, ``experiments.power``
-0.56 s.  All five ``experiments`` blocks landed from a concurrent agent *during* Wave 0.7
+0.56 s.  All five ``experiments`` blocks landed *during* v0.7
 and were unregistered when they did -- which is exactly what
 :func:`test_every_selfcheck_module_is_registered` is for, and it caught all five, one at a
 time, as they appeared.
@@ -61,7 +61,7 @@ fails it in 4.4 s naming the exact missing node id.
 
 A deselection that hits *both* selections equally is invisible to the **diff** half of this
 test, because two equally-shrunken collections are still equal.  That was reported OPEN
-earlier in Wave 0.7: a ``conftest.pytest_collection_modifyitems`` hook dropping all of
+earlier in v0.7: a ``conftest.pytest_collection_modifyitems`` hook dropping all of
 ``tests/test_solver_order.py`` left the two collections identical and the test **passed**
 (measured 2026-07-27: 1 passed in 4.38 s), because 287 still cleared a floor of 258.
 
@@ -70,7 +70,7 @@ suite size at the close of the wave, so the same injection now fails on the floo
 2026-07-27 against a shipped floor of 344, dropping the same 18-test module: ``full selection
 collected only 326``, ``assert 326 >= 344``.
 
-Uniform shrinkage is therefore in scope after all -- the earlier "out of scope, see brief §8
+Uniform shrinkage is therefore in scope after all -- the earlier "out of scope, see §8
 rule 2" note was true of the *stale floor*, not of the mechanism.  What genuinely remains out
 of scope is a hook that removes tests and adds at least as many, which no count-plus-diff
 check can see.
@@ -137,7 +137,7 @@ _CHECK_NAMES = ("_selfcheck", "_selftest")
 #:   one.  (Measured: dropping a single assertion from ``sde.brownian``'s ``_selftest`` left
 #:   the whole suite green before this existed.)
 #: * :func:`test_no_assert_count_floor_has_drifted_below_its_block` fails if a block rises
-#:   **above** it.  Added at the close of Wave 0.7, because a pure floor is silently
+#:   **above** it.  Added at the close of v0.7, because a pure floor is silently
 #:   permissive upward: ``experiments.costing`` was thickened 13 -> 18 and the number was not
 #:   re-recorded, so for ~20 minutes the gate guarded 13 assertions out of 18 and was green.
 #:   ``experiments.exp3_full`` had already done the same thing (21 -> 24 -> 27) a wave earlier.
@@ -207,7 +207,7 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
     "mpinde.experiments.power": (25, ["-m", "mpinde.experiments.power"]),
     "mpinde.metrics": (4, ["-c", "from mpinde.metrics import _selfcheck; _selfcheck()"]),
     "mpinde.metrics.deterministic": (10, ["-m", "mpinde.metrics.deterministic"]),
-    # 8 -> 9 in Wave 0.7: the entropic-estimator section of the block was replaced by an
+    # 8 -> 9 in v0.7: the entropic-estimator section of the block was replaced by an
     # assertion that the removal now refuses by name. Re-measured rather than left at 8,
     # which would have let that new assertion be deleted again without the gate noticing.
     "mpinde.metrics.distributional": (9, ["-m", "mpinde.metrics.distributional"]),
@@ -220,14 +220,14 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
 #: and ``{} == {}`` would satisfy the registry equality below.  A floor rather than an
 #: equality so that a module gaining a self-check is registered (which the equality forces)
 #: without the count itself being a second thing to edit.  Six when this file was written;
-#: Wave 0.7 added ``experiments.{grid,power,exp1_sanity,exp2_pilot,exp3_full,costing}`` and
+#: v0.7 added ``experiments.{grid,power,exp1_sanity,exp2_pilot,exp3_full,costing}`` and
 #: took it to **twelve** (measured 2026-07-27 by :func:`_discover`, not counted by hand).
 #: Ratcheted to the measured value rather than left at six: this is the only guard that a
 #: whole self-check module can be *deleted* rather than merely thinned, and a floor half the
 #: true population cannot see six of them go.
 _MIN_SELFCHECK_MODULES = 12
 
-#: Measured > 5 s as a subprocess and therefore marked ``slow`` -- which since Wave 0.7
+#: Measured > 5 s as a subprocess and therefore marked ``slow`` -- which since v0.7
 #: deselects nothing by default and only takes effect under an explicit ``-m 'not slow'``
 #: (module docstring).  Measured 2026-07-27: ``metrics.distributional`` 39.5 s,
 #: ``experiments.exp2_pilot`` 12.9 s, ``metrics.deterministic`` 7.0 s; everything else in
@@ -492,7 +492,7 @@ def test_no_selfcheck_draws_from_the_global_rng() -> None:
     """Every self-check call that *can* take a ``generator`` must be given one.
 
     WHY.  (History -- **that call no longer exists**: the entropic estimator was deleted
-    outright in Wave 0.7, so this paragraph describes the defect this gate was built for, not
+    outright in v0.7, so this paragraph describes the defect this gate was built for, not
     a call site you will find in the tree today.  The gate is kept because it is static, free
     and generic over every estimator call, and the *next* one to omit ``generator=`` will be
     a different call in a different module.)
@@ -596,11 +596,11 @@ def test_selfcheck_exits_zero(module: str) -> None:
 # The selection itself (H10): `pytest tests` must not be a proper subset
 # ===========================================================================
 
-#: The suite was 258 tests when Wave 0.7 opened and may only grow (brief §8 rule 2). This is
+#: The suite was 258 tests when v0.7 opened and may only grow (§8 rule 2). This is
 #: the non-vacuity floor for the comparison below -- two empty collections are also equal,
 #: and a narrowed ``testpaths`` shrinks *both* selections and so is invisible to equality.
 #:
-#: RATCHETED 258 -> 345 AT THE CLOSE OF WAVE 0.7, which is what turns this from a formality
+#: RATCHETED 258 -> 345 AT THE CLOSE OF v0.7, which is what turns this from a formality
 #: into a live guard.  It was left at 258 while three agents were concurrently adding tests,
 #: because a floor equal to a moving count fails spuriously.  They have landed; 345 is the
 #: measured full collection on 2026-07-27.  The gap mattered: the recorded Wave-0.7
@@ -660,7 +660,7 @@ def _collect(extra: list[str]) -> set[str]:
 def test_the_default_selection_is_the_whole_suite() -> None:
     """``pytest tests`` must select everything ``-m 'slow or not slow'`` selects.
 
-    WHY (H10, Wave 0.7).  ``addopts`` carried ``-m 'not slow'``, so the default invocation
+    WHY (H10, v0.7).  ``addopts`` carried ``-m 'not slow'``, so the default invocation
     ran 257 of 258 tests and the deselected one was the only gate coverage
     ``metrics.distributional`` had.  Demonstrated rather than argued: lowering
     ``_w2_exact``'s ``numItermax`` to POT's default left the default selection fully green
@@ -742,7 +742,7 @@ def test_integrating_past_the_brownian_span_is_rejected() -> None:
     This is the ``t1 > bm._end`` half of ``SDESolver._check_bm_span``.  The other half,
     ``t0 < bm._start``, is ``test_a_grid_starting_before_the_brownian_span_is_rejected`` in
     ``tests/test_metrics.py`` -- the pair is split across files for ownership reasons recorded
-    in the ``ponytail:`` note there.  Neither half shadows the other: each was shown to fail
+    in the ``NOTE:`` note there.  Neither half shadows the other: each was shown to fail
     on a mutation that deletes only its own side of the ``or``.
     """
     system, z0, _, bm = _rig()

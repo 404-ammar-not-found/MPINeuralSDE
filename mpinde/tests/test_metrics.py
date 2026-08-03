@@ -1,6 +1,6 @@
 r"""Every metric at truth, and the **null floor** each one must clear to mean anything.
 
-Paper section: brief §6 (the six evaluation axes) and §8.5 (Monte-Carlo error is a real
+Paper section: §6 (the six evaluation axes) and §8.5 (Monte-Carlo error is a real
 error bar; a difference below it is a null result).
 
 Two questions are asked of every metric here, and they are different questions:
@@ -250,8 +250,8 @@ def clears_floor(gap: float, floor: tuple[float, float], *, n_sigma: float = N_S
     number in the paper must pass before it is quoted as a difference, and it is the reason
     the floor is tabulated rather than assumed.
 
-    ponytail: lives in the test file because no ``src/`` module consumes it yet.  It belongs
-    beside the results table in Wave 1's reporting code, so the check is applied automatically
+    NOTE: lives in the test file because no ``src/`` module consumes it yet.  It belongs
+    beside the results table in v1's reporting code, so the check is applied automatically
     rather than by someone remembering to read this docstring.
     """
     mean, sd = floor
@@ -879,7 +879,7 @@ def test_w2_refuses_above_the_exact_ot_cap_instead_of_substituting_an_estimator(
 def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
     """``method`` is a declaration with exactly one legal value, and the refusal says why.
 
-    The entropic ("sinkhorn") branch was deleted in Wave 0.7 rather than tested.  Measured
+    The entropic ("sinkhorn") branch was deleted in v0.7 rather than tested.  Measured
     first, on ``N(0, I_2)`` against a unit shift at ``n_bootstrap=2``: POT's Sinkhorn hit its
     200_000-iteration cap and **raised in 5 of 15 (n, seed) configurations**, all at
     ``n <= 384`` (``n = 128``: 2 of 3 seeds; ``256``: 2 of 3; ``384``: 1 of 3; ``512`` and
@@ -907,7 +907,7 @@ def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
     b = torch.randn(64, 2, generator=gen, dtype=torch.float64) + 1.0
 
     for bad in ("sinkhorn", "entropic", "auto", "EXACT", ""):
-        with pytest.raises(ValueError, match=r"removed in Wave 0\.7"):
+        with pytest.raises(ValueError, match=r"removed in v0\.7"):
             w2(a, b, method=bad, n_bootstrap=2, generator=gen)
     with pytest.raises(TypeError):  # and the removed knob is gone, not silently ignored
         w2(a, b, reg=0.25, n_bootstrap=2, generator=gen)  # type: ignore[call-arg]
@@ -923,9 +923,9 @@ def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
 # 6.  §9 CRN leakage -- reading zeros off the FRONT of a Brownian path
 # ===========================================================================================
 #
-# ponytail: the two halves of ``SDESolver._check_bm_span`` live in different files -- this one
+# NOTE: the two halves of ``SDESolver._check_bm_span`` live in different files -- this one
 # here, ``test_integrating_past_the_brownian_span_is_rejected`` in ``tests/test_selfchecks.py``
-# -- because of the file-ownership split in Wave 0.7.  The split has since lifted and the move
+# -- because of the file-ownership split in v0.7.  The split has since lifted and the move
 # was CONSIDERED AND DECLINED at the close of the wave: relocating two passing, non-vacuous
 # tests plus the ``_rig`` helper is a large diff with no behavioural change, and both halves
 # are reachable from either end by their shared message, ``grep -rn "Brownian path is defined
@@ -937,7 +937,7 @@ def test_a_grid_starting_before_the_brownian_span_is_rejected() -> None:
     """``SDESolver._check_bm_span`` is two-sided: a ``ts`` starting *before* ``bm`` also raises.
 
     ``test_integrating_past_the_brownian_span_is_rejected`` (in ``tests/test_selfchecks.py``,
-    not ``test_solver_order.py`` as this line said until the close of Wave 0.7) covers
+    not ``test_solver_order.py`` as this line said until the close of v0.7) covers
     ``t1 > bm._end``.  The ``t0 < bm._start`` half had no test at all, so deleting it from the
     guard left the suite green -- and the failure it admits is the same one, only at the other
     end: torchsde does not raise on an out-of-span query, it **warns once and clamps**, so a

@@ -33,9 +33,9 @@ bite in this repository:
   is only the *attribute name* in ``torchsde.settings.METHODS`` and is rejected by
   ``sdeint`` for both ``sde_type`` values and all four Lévy settings -- see the
   "method-name trap" section of ``sde/solvers.py``.
-* The conversion itself is **not implemented here**: nothing in Wave 0 needs to convert a
+* The conversion itself is **not implemented here**: nothing in v0 needs to convert a
   trained model between conventions, and an unused autograd Jacobian is an untested
-  Jacobian.  The formula above is what to implement if Wave 1 needs it.
+  Jacobian.  The formula above is what to implement if v1 needs it.
 
 ===============================================================================
 CONVENTION -- WHICH WELL-POSEDNESS GUARD IS ACTIVE (§4 F8), AND WHAT IT COSTS.

@@ -1,11 +1,11 @@
-r"""Machine-checkable proofs for the §5 testbed derivations (brief §8.8).
+r"""Machine-checkable proofs for the §5 testbed derivations (§8.8).
 
 Every formula this repository *relies on* from ``mpinde.systems.sde`` is proved here, either
 symbolically with SymPy (exact -- no tolerance to argue about) or numerically against an
 independent computation (stated tolerance).  The root agent checked several of these by hand;
 a hand check is not a test.
 
-Runtime target: the whole module runs on one CPU core in seconds (brief rule 3), so the Monte
+Runtime target: the whole module runs on one CPU core in seconds (rule 3), so the Monte
 Carlo checks are deliberately small and their tolerances are set from the estimator's own
 standard error rather than from wishful thinking.
 
@@ -73,7 +73,7 @@ def _sym_potential() -> sp.Expr:
 
 
 def test_double_well_drift_is_minus_grad_v_symbolically() -> None:
-    """§5 Tier 1: ``-grad V`` equals the brief's stated drift, as an exact identity."""
+    """§5 Tier 1: ``-grad V`` equals the specification's stated drift, as an exact identity."""
     v = _sym_potential()
     stated = sp.Matrix(
         [
@@ -432,9 +432,9 @@ def test_ou_transition_moments_match_monte_carlo() -> None:
 def test_ou_detailed_balance_and_entropy_production_presets() -> None:
     """Reversible preset: residual and ``e_p`` are exactly zero.  Non-normal: both non-zero.
 
-    Also checks the *sharp* criterion against the loose one the brief states: the normal (but
-    non-symmetric) rotation generator is irreversible too, so "non-normal" is sufficient, not
-    necessary.
+    Also checks the *sharp* criterion against the loose one the specification states: the
+    normal (but non-symmetric) rotation generator is irreversible too, so "non-normal" is
+    sufficient, not necessary.
     """
     rev = OrnsteinUhlenbeck.reversible()
     assert rev.detailed_balance_residual() < 1e-12

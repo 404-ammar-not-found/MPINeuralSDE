@@ -442,7 +442,7 @@ def _horizon_of_axis_from_source() -> dict[str, str]:
     the ``core.t1`` ensemble.  So moving axis 5 back onto ``pred`` would move this map with
     it, and re-flattening the map without moving the code fails here.
 
-    ponytail: a source scan, not a data-flow analysis -- an axis that merely *names* one of
+    NOTE: a source scan, not a data-flow analysis -- an axis that merely *names* one of
     the three in prose would be misread.  The upgrade path if that ever bites is for
     ``six_axis_report`` to return the horizon alongside each metric, which removes the map.
     """

@@ -29,7 +29,7 @@ cmd_push() {
   local sha dirty
   sha="$(git -C "$ROOT" rev-parse HEAD)"
   dirty="$(git -C "$ROOT" status --porcelain -- mpinde | head -1)"
-  # Brief 8.1: a reported number must trace to a committed SHA. Shipping the working
+  # §8.1: a reported number must trace to a committed SHA. Shipping the working
   # tree produces runs whose `git_sha` names code that never existed anywhere. The
   # ledger cannot tell the difference, so the refusal has to live here.
   if [[ -n "$dirty" && "${ALLOW_DIRTY:-0}" != "1" ]]; then
@@ -41,7 +41,14 @@ first dirty path: $dirty"
   $SSH "mkdir -p ${WORK:-/workspace}/mpinde $STATE"
   scp -P "${SSH_PORT:-22}" -i "${SSH_KEY:-$HOME/.ssh/id_ed25519}" \
       /tmp/mpinde-src.tar.gz "$SSH_HOST:/tmp/"
-  $SSH "tar xzf /tmp/mpinde-src.tar.gz -C ${WORK:-/workspace} --strip-components=1 && \
+  # No --strip-components: the archive's paths are already the ones both sides expect.
+  # `git archive <sha> mpinde scripts` emits `mpinde/...` and `scripts/cloud/...`, so a
+  # plain extract puts the package at $WORK/mpinde (bootstrap.sh's REPO) and this script's
+  # own bootstrap at $WORK/scripts/cloud/bootstrap.sh. Stripping one component moved both --
+  # bootstrap.sh landed at $WORK/cloud/ and mpinde's contents at $WORK/ -- so the tmux
+  # command below ran a file that did not exist, and `ctl push` still printed "started" and
+  # exited 0 because a tmux session whose command dies leaves nothing to notice.
+  $SSH "tar xzf /tmp/mpinde-src.tar.gz -C ${WORK:-/workspace} && \
         echo $sha > $STATE/GIT_SHA && rm -f $STATE/ABORT"
   # env is passed explicitly rather than by shipping config.env: config.env holds
   # nothing secret today, but it is the file that will hold a token tomorrow.
@@ -86,7 +93,7 @@ cmd_pull() {
 
 # The cloud box appends to its own ledger file (pass ledger=runs/RESULTS_LEDGER.cloud.md
 # to core.ledger.open_run) so two machines never append to the same file. Rows are
-# append-only and never edited (brief 8.7), so merging is concatenation of data rows --
+# append-only and never edited (§8.7), so merging is concatenation of data rows --
 # order carries no meaning, each row is keyed by its own run directory.
 cmd_reconcile() {
   local cloud="$ROOT/mpinde/runs/RESULTS_LEDGER.cloud.md"

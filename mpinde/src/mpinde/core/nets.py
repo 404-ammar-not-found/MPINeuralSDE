@@ -139,8 +139,8 @@ class MLPField(nn.Module):
     biases, output passed through a positivity/blow-up wrapper.
 
     Parameter count at ``state_dim=2, hidden=128``, measured: ``layers=4`` -> **33,666**;
-    ``layers=6`` -> 66,690.  RESEARCH_BRIEF §2 describes the published net as
-    "3 hidden layers x 128 units, ~67k params", which is internally inconsistent -- 67k is
+    ``layers=6`` -> 66,690.  The published description, "3 hidden layers x 128 units,
+    ~67k params", is internally inconsistent -- 67k is
     the 5-hidden-layer net.  ``layers=4`` (33,666) is what the published implementation
     actually instantiates and what the Phase-1 sweep selected, so it is what is reproduced
     here; this class is verified parameter-for-parameter and forward-exact against it.
@@ -632,7 +632,7 @@ DIFFUSION_HEAD_CLASSES: dict[DiffusionHeadName, type[DiffusionHead]] = {
 # ``schlogl_cle``, ``D = 1``, ``R = 4``) was unrunnable from a config at **every** physics
 # anchor, not merely at ``drift_diffusion`` -- measured 2026-07-29, all 30 of its grid cells
 # raising that 1 != 4 while ``Cell.impl()`` called them IMPLEMENTED.  Tier 3 is the
-# Brusselator (``D = 2``, ``R = 4``) since ``DECISIONS.md`` D16; ``M != D`` is what the CLE
+# Brusselator (``D = 2``, ``R = 4``) since docs/design-decisions.md D16; ``M != D`` is what the CLE
 # needs either way, since it is one Brownian channel per *reaction*.
 # ``M`` is carried by the config rather than derived from the system inside ``from_config``
 # on purpose: the config hash is the ledger row (§8.1), and a head derived at build time is

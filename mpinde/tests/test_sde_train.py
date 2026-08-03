@@ -25,7 +25,7 @@ The three F2 mutations are one invariant stated three ways ("one entry per **att
 epoch, or the run is not a run"), so they are closed by one test with two arms plus one
 raises-test, rather than by three tests that would each pass on the other two mutants.
 
-WAVE 0.7 -- H1.  Closing ``_mic_rollout`` did **not** close the term it feeds.  Nothing
+v0.7 -- H1.  Closing ``_mic_rollout`` did **not** close the term it feeds.  Nothing
 tested ``_terms``, the function that hands ``true_starts`` to ``L_cont`` (``train.py:537``),
 and mutating that call to ``cont_loss(seg_ends, seg_ends.detach())`` left everything green.
 Measured 2026-07-27 against a ``PYTHONPATH``-shadowed copy of ``src/`` carrying that one
@@ -82,7 +82,7 @@ def _cfg(name: str) -> RunConfig:
         name=name,
         method="MPINeuralSDE",
         system="double_well_2d",
-        notes="Wave 0.6 sde/train.py gate coverage; not a result.",
+        notes="v0.6 sde/train.py gate coverage; not a result.",
         core=replace(
             CoreConfig(),
             seed=0,
@@ -355,7 +355,7 @@ def test_sde_mic_rollout_targets_the_true_state_at_the_next_segment_boundary():
 def test_sde_terms_hands_the_true_boundary_state_to_l_cont_with_a_live_gradient():
     """``_terms`` is the WIRING between :func:`_mic_rollout` and ``L_cont``, and it had no gate.
 
-    Wave 0.6 closed the *helper*: the test above pins that ``_mic_rollout`` computes
+    v0.6 closed the *helper*: the test above pins that ``_mic_rollout`` computes
     ``true_starts`` from ``gt[(k + 1) * seg_len]``.  It never touched what feeds that tensor
     to the loss.  Mutating ``sde/train.py:537``::
 
@@ -408,3 +408,58 @@ def test_sde_terms_hands_the_true_boundary_state_to_l_cont_with_a_live_gradient(
     mutant = PointwiseContinuity()(seg_ends, seg_ends.detach())
     assert float(mutant.detach()) == 0.0
     assert _grad_norm(mutant, net.parameters()) == 0.0
+
+
+# ===========================================================================================
+# 5.  Route A2 is refused in the two configurations where it would not be route A2
+# ===========================================================================================
+
+
+def test_ozaki_refuses_the_default_lna_continuity_because_the_two_terms_are_one_term(tmp_path):
+    """`data_loss="ozaki"` + `continuity_loss="lna"` is `(1 + lambda_cont) * L_data`.
+
+    Both terms propagate :func:`lna_moments` across one ``dt_obs`` interval from the observed
+    left endpoint and score the observed right endpoint with the same ``gaussian_nll``, so
+    ``L_cont`` is ``L_data`` bitwise (known issue G20).  The composite then double-counts the
+    transition score, and because ``cont`` is built only under ``use_mic`` the MIC axis of the
+    §6 grid degenerates to a scalar multiplier -- an arm differing from another in nothing but
+    its run directory, which ``_build_weighting`` already establishes is a raise, not a warn.
+
+    ``continuity_loss="lna"`` is ``SDEConfig``'s *default*, so this is the path a reader falls
+    into by setting one field.
+    """
+    cfg = _cfg("a2-lna-collision")
+    cfg = replace(cfg, sde=replace(cfg.sde, data_loss="ozaki", continuity_loss="lna"))
+    with (
+        open_run(cfg, root=tmp_path) as run,
+        pytest.raises(ValueError, match="L_cont == L_data"),
+    ):
+        train("MPINeuralSDE", DoubleWell2D(TRUE_SIGMA), cfg, run=run, snr_every=0)
+
+    # The registered escape hatches are genuinely open: lna_boundary is a different objective
+    # (it reads mic_num_segments), so it must NOT raise.
+    ok = replace(cfg, sde=replace(cfg.sde, continuity_loss="lna_boundary"))
+    with open_run(ok, root=tmp_path) as run:
+        train("MPINeuralSDE", DoubleWell2D(TRUE_SIGMA), ok, run=run, snr_every=0)
+
+
+def test_ozaki_refuses_a_substep_that_does_not_subdivide_the_observation_interval(tmp_path):
+    """``core.dt >= dt_obs`` makes A2 exactly A1, under an A2 config hash.
+
+    ``lna_moments`` takes ``n = ceil(span/dt)`` steps, so ``core.dt == dt_obs`` gives ``n = 1``
+    and the propagation collapses to the single frozen-drift Euler step that *is*
+    :class:`EulerMaruyamaNLL` -- asserted bit-for-bit in ``test_sde_losses.py``.  ``CoreConfig``
+    permits ``dt == dt_obs``, so nothing upstream rejects it; the §8.1 consequence is a ledger
+    row naming route A2 over a run that trained route A1.
+    """
+    cfg = _cfg("a2-substep-degenerate")
+    cfg = replace(
+        cfg,
+        core=replace(cfg.core, dt=0.1, dt_obs=0.1),
+        sde=replace(cfg.sde, data_loss="ozaki", continuity_loss="lna_boundary"),
+    )
+    with (
+        open_run(cfg, root=tmp_path) as run,
+        pytest.raises(ValueError, match=r"sub-step would not subdivide"),
+    ):
+        train("MPINeuralSDE", DoubleWell2D(TRUE_SIGMA), cfg, run=run, snr_every=0)

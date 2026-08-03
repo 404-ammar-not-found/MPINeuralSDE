@@ -29,7 +29,7 @@ import subprocess
 import sys
 from itertools import groupby
 
-#: The suite was 238 tests when Wave 0.6 opened and may only grow (brief 8, rule 2).  This is
+#: The suite was 238 tests when v0.6 opened and may only grow (§8, rule 2).  This is
 #: the non-vacuity floor for every comparison below: it is what stops an empty or broken
 #: collection -- two empty lists are equal, and two identical empty lists are also "the same
 #: set" -- from being read as a passing ordering check.

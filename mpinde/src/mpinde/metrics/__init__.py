@@ -30,7 +30,8 @@ Not registered, and why:
   ``median_bandwidth`` / ``log_partition_grid`` / ``kramers_rate_1d`` /
   ``ito_hamiltonian_rate`` / ``ito_invariant_target`` / ``hamiltonian_curve`` /
   ``first_passage_times`` are *inputs to* or *reference values for* metrics, not metrics.
-* ``signature_kernel_score`` raises: it has no maintained implementation (see its docstring).
+* ``signature_kernel_score`` raises: ``sigkernel`` has no PyPI release and is therefore not a
+  dependency of this repository (see its docstring, and design decision D2).
 """
 
 from __future__ import annotations

@@ -24,7 +24,7 @@ are two images of the *same* propensity vector ``h``.  Nothing is free to be fit
 independently.  That is the hard structural coupling §3 wants, as opposed to the soft prior
 that a drift residual alone provides.
 
-**A correction to the brief.**  §3 says "the diffusion is *determined by the drift*".  That
+**A correction to the specification.**  §3 says "the diffusion is *determined by the drift*".  That
 is true only when ``S`` has full column rank (``R <= D`` and independent columns), because
 only then does ``S h = f`` determine ``h``.  Both presets here violate it: Schlogl has
 ``D = 1, R = 4`` and Brusselator ``D = 2, R = 4``.  Concretely for Schlogl, ``S = (1,-1,1,-1)``,
@@ -602,7 +602,7 @@ def cle_residual(
         comparison on every training step; an earlier version of this note claimed the
         symmetric part was taken, and that claim was false.
     """
-    # ponytail: per-sample scipy NNLS in a python loop. Measured 2026-07-27, 1 torch thread:
+    # NOTE: per-sample scipy NNLS in a python loop. Measured 2026-07-27, 1 torch thread:
     # 3.9 us/sample (Schlogl) / 4.1 us/sample (Brusselator), i.e. 0.50 / 0.52 ms for the 128
     # collocation points of one CLEConsistency call, against a ~92 ms epoch -- 0.6%, not worth
     # optimising. If a much bigger collocation set or a GPU run makes it bite, replace the
@@ -657,7 +657,7 @@ def diffusion_from_drift(
 
     stacked as one ``nnls(A, b)`` with ``A = [S ; P]``, ``P[(i,k), j] = S_ij S_kj`` over the
     lower triangle (off-diagonal rows scaled by ``sqrt(2)`` so the second block is a genuine
-    Frobenius norm).  Both blocks carry units of inverse time, so no relative weighting is
+    Frobenius norm).  Both blocks carry units of concentration/time, so no relative weighting is
     needed and none is offered.
 
     **Non-uniqueness is the point, and is why this returns a residual.**  ``h`` is determined
@@ -712,7 +712,7 @@ def diffusion_from_drift(
         (``cle_residual == diffusion_from_drift(..., cov=...)[2] ** 2``), which is the
         cheapest available check that neither has drifted.
     """
-    # ponytail: O(B) scipy nnls loop, ~40 us/sample. Batch with a projected-gradient QP in
+    # NOTE: O(B) scipy nnls loop, ~40 us/sample. Batch with a projected-gradient QP in
     # torch if this ever lands inside a training loop; today it only scores held-out points.
     if stoichiometry.ndim != 2:
         raise ValueError(f"stoichiometry must be (D, R), got {tuple(stoichiometry.shape)}")

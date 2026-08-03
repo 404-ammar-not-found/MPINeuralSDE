@@ -1,4 +1,4 @@
-r"""Every derivation this project relies on, verified by **Monte Carlo** (brief §8.8).
+r"""Every derivation this project relies on, verified by **Monte Carlo** (§8.8).
 
 §8.8: *a derivation is numerically unit-tested or it does not appear in the paper.*  A
 symbolic proof shows the algebra is right; it does not show that the algebra describes the
@@ -15,10 +15,10 @@ What is verified, and where the claim comes from:
 ===========================================  ==========================================
 claim                                        route
 ===========================================  ==========================================
-``E[H(t)] = H(0) + 1/2 sigma^2 t``           brief §4 F4; MC slope on 4096 EM paths
-``-grad V`` == the brief's Tier-1 drift       brief §5 Tier 1; autograd, exact
-``rho_inf ∝ exp(-2V/sigma^2)``               brief §5 Tier 1; histogram vs i.i.d. draws
-``dH = (grad H . f + 1/2 tr(g g^T Hess H))   brief §4 F4; GBM, where ``H = log x`` has a
+``E[H(t)] = H(0) + 1/2 sigma^2 t``           §4 F4; MC slope on 4096 EM paths
+``-grad V`` == the specification's Tier-1 drift       §5 Tier 1; autograd, exact
+``rho_inf ∝ exp(-2V/sigma^2)``               §5 Tier 1; histogram vs i.i.d. draws
+``dH = (grad H . f + 1/2 tr(g g^T Hess H))   §4 F4; GBM, where ``H = log x`` has a
       dt + (grad H)^T g dW``                 closed-form law for *both* the dt and the dW
                                              coefficient
 ``g g^T == S diag(h) S^T / Omega``           §5 Tier 3 / §3; exact, and SSA moments
@@ -132,7 +132,7 @@ def _ols_slope_per_path(curves: Tensor, ts: Tensor) -> Tensor:
 
 # ===========================================================================
 # 1.  Pendulum with additive momentum noise:  E[H(t)] = H(0) + 1/2 sigma^2 t
-#     (brief §4 F4 -- the target for the conservation axis is a known LINE.)
+#     (§4 F4 -- the target for the conservation axis is a known LINE.)
 # ===========================================================================
 
 PENDULUM_SIGMA = 0.4  # 1/2 sigma^2 = 0.08: a slope resolvable over t <= 3 at B = 4096
@@ -257,7 +257,7 @@ def _brief_drift(z: Tensor) -> Tensor:
 
 
 def test_minus_grad_potential_is_the_brief_drift() -> None:
-    """``-grad V`` by autograd == the brief's stated drift == ``system.drift`` at ``kappa=0``.
+    """``-grad V`` by autograd == the stated drift == ``system.drift`` at ``kappa=0``.
 
     Complements the SymPy proof in ``tests/test_systems_symbolic.py``: that one shows the
     *algebra* closes, this one shows the potential the code evaluates differentiates to the

@@ -1,4 +1,4 @@
-r"""Gate 1 -- Tier-0 exactness on the Ornstein-Uhlenbeck rig (brief §2, §5 Tier 0).
+r"""Gate 1 -- Tier-0 exactness on the Ornstein-Uhlenbeck rig (§2, §5 Tier 0).
 
 Every quantity on Tier 0 has a closed form, so this module replaces the published ODE table
 as the integration test of the shared core: it checks the **solver**, the **metric library**
@@ -212,7 +212,7 @@ RE_DT = 1e-2  # solver step == storage grid, so dt_obs is the monitoring interva
 RE_HORIZON = 40.0  # ~4x the exact MFPT: <5% right-censored
 RE_PATHS = 1024
 
-#: Measured validation of the BGK correction (scratchpad sweep, 1024 paths, this rig).
+#: Measured validation of the BGK correction (offline sweep, 1024 paths, this rig).
 #: ``z`` is ``(measured - reference) / mc_stderr``.  Uncorrected the estimator is 3.8-6.9
 #: sigma high on the MFPT; corrected it is inside 1.6 sigma at every dt.  Recorded here so a
 #: future reader can see the correction is a bias *model that was checked*, not a fudge.

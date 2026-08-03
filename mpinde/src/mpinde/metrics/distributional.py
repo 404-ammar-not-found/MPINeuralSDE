@@ -73,7 +73,7 @@ error is optimistic (thin the sample by the integrated autocorrelation time firs
 
 These metrics compare *marginals*.  Two processes with identical marginals at every ``t``
 can still have different path laws; only the signature-kernel score
-(:func:`signature_kernel_score`, Wave 1) discriminates path measures.
+(:func:`signature_kernel_score`, v1) discriminates path measures.
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ __all__ = [
 # Exact OT is a network-simplex solve: O(n^3 log n) worst case and an n x n float64 cost
 # matrix (4096^2 = 134 MB).  Above this :func:`w2` refuses rather than substituting another
 # estimator -- §8.6 forbids a *silent* metric substitution, so there is no auto-switch and,
-# since Wave 0.7, no entropic fallback to switch *to* either (see :func:`w2`).
+# since v0.7, no entropic fallback to switch *to* either (see :func:`w2`).
 W2_EXACT_MAX_N = 4096
 
 # Bootstrap resamples.  100 gives ~7% relative accuracy on the standard error
@@ -175,7 +175,7 @@ def _w2_exact(x: Tensor, y: Tensor) -> float:
 #: Why ``method="sinkhorn"`` no longer exists.  Quoted verbatim into the refusal below so the
 #: evidence travels with the error a future caller actually sees.
 _SINKHORN_REMOVED = (
-    'the entropic ("sinkhorn") estimator was removed in Wave 0.7. Measured on N(0, I_2) '
+    'the entropic ("sinkhorn") estimator was removed in v0.7. Measured on N(0, I_2) '
     "against a unit shift with reg = 0.05 * mean cost: POT's Sinkhorn hit its 200_000-"
     "iteration cap and raised in 5 of 15 (n, seed) configurations at n <= 384, so it was "
     "unusable below n ~ 512 -- while the debiasing that makes it zero at P = Q also makes "
@@ -265,7 +265,7 @@ def median_bandwidth(x: Tensor, y: Tensor) -> float:
 
 
 def _mmd2_u(x: Tensor, y: Tensor, bandwidth: float) -> float:
-    # ponytail: O(n^2) memory in the kernel matrices; fine to n ~ 4096 on CPU. Swap in the
+    # NOTE: O(n^2) memory in the kernel matrices; fine to n ~ 4096 on CPU. Swap in the
     # linear-time / random-Fourier-feature MMD if the eval sample ever grows past that.
     n, m = x.shape[0], y.shape[0]
     gamma = 1.0 / (2.0 * bandwidth * bandwidth)
@@ -556,12 +556,12 @@ def null_floor(
 
 
 # ---------------------------------------------------------------------------
-# Wave 1 -- deliberately not implemented
+# v1 -- deliberately not implemented
 # ---------------------------------------------------------------------------
 
 
 def signature_kernel_score(*args: Any, **kwargs: Any) -> NoReturn:
-    r"""STUB (Wave 1).  Signature-kernel scoring rule on path space.
+    r"""STUB (v1).  Signature-kernel scoring rule on path space.
 
     .. math::
         S(\mu, y) = E_{X \sim \mu}\, k_{\mathrm{sig}}(X, X)
@@ -578,14 +578,14 @@ def signature_kernel_score(*args: Any, **kwargs: Any) -> NoReturn:
     measures (different autocorrelation, different transition rates).  Axis 1 of §6 names
     it first for that reason.
 
-    Not implemented in Wave 0 by decision, not by oversight: ``sigkernel`` is not installed
+    Not implemented in v0 by decision, not by oversight: ``sigkernel`` is not installed
     (``pyproject.toml`` extra ``sig``), and ``signatory`` is unmaintained and does not build
     against modern torch -- do not substitute it.  Implement against ``sigkernel``'s PDE
     solver, on paths normalised to a common time parametrisation and lead-lag or
     time-augmented so the kernel sees increments.
     """
     raise NotImplementedError(
-        "signature_kernel_score is Wave 1: install the 'sig' extra (sigkernel) first. "
+        "signature_kernel_score is v1: install the 'sig' extra (sigkernel) first. "
         "Do not substitute signatory (unmaintained, will not build)."
     )
 
@@ -626,19 +626,19 @@ def _selfcheck(max_null_n: int = 2048) -> None:
     shifted = w2(gauss(4096), b, n_bootstrap=2, generator=g)
     assert abs(shifted.value - 1.0) < 0.05, shifted
 
-    # (3) The entropic estimator is gone (Wave 0.7, ``_SINKHORN_REMOVED``) and the refusal is
+    # (3) The entropic estimator is gone (v0.7, ``_SINKHORN_REMOVED``) and the refusal is
     #     asserted here rather than left to a docstring: a fallback that silently reappears is
     #     exactly the §8.6 metric substitution this module forbids.  ``generator=g`` on every
     #     call above is load-bearing, not decoration -- without it ``_bootstrap_stderr`` draws
     #     its resample indices from the *global* RNG, which a ``python -m`` run never seeds.
     #     That is what made this self-check exit non-zero in 3 of 8 runs while the entropic
-    #     path was still here (FINDINGS.md item 2): its ``OT_e(P,P)`` self-term on a resampled
+    #     path was still here: its ``OT_e(P,P)`` self-term on a resampled
     #     cloud had a heavy-tailed iteration count and occasionally blew the 200_000 cap.
     for bad in ("sinkhorn", "auto", "EXACT"):
         try:
             w2(gauss(64), gauss(64), method=bad, n_bootstrap=2, generator=g)
         except ValueError as exc:
-            assert "removed in Wave 0.7" in str(exc), exc
+            assert "removed in v0.7" in str(exc), exc
         else:
             raise AssertionError(f"w2 accepted method={bad!r}")
     print(f"W2 exact (shift 1, n=4096)  = {shifted.value:.4f}  [analytic 1.0]")

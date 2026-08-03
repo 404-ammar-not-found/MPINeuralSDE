@@ -1,3 +1,0 @@
-{
-  "error": "model noise_dim=1 != system noise_dim=4: one Brownian path drives both (CRN, \u00a74 F1), so they must be driven by the same number of channels."
-}

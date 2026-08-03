@@ -10,15 +10,16 @@ because §2 Gate 2 needs the ODE stack's exact terms to compare against, and bec
 replacements are only a claim if the things they replace were run under identical
 conditions.  Read each class docstring before using one as a default.
 
-The repairs now ship beside them -- :class:`EulerMaruyamaNLL` (family A route A1) and the two
+The repairs now ship beside them -- the two family-A levels :class:`EulerMaruyamaNLL`
+(route A1) and :class:`LocalLinearizationNLL` (route A2, the same score with the drift
+linearised *inside* the interval instead of frozen at its left endpoint), and the two
 family-C levels :class:`LNAContinuity` (interval-wise, the Zimmer & Sahle form) and
 :class:`LNABoundaryContinuity` (segment-boundary; the one under which the MIC axis is not
-inert, and whose bias is set entirely by the segment length -- read its table).  **All three
+inert, and whose bias is set entirely by the segment length -- read its table).  **All four
 are Gaussian log scores and are measured in nats per transition**, while the two MSE anchors
-are means over scalars.  That difference
-is intrinsic (see ``data_.py``'s reduction-convention section) and is exactly why §4 F7 says
-the ODE-tuned lambdas do not transfer: a fixed ``lambda`` calibrated against a squared error
-means nothing against a log-likelihood.
+are means over scalars.  That difference is intrinsic (see ``data_.py``'s reduction-convention
+section) and is exactly why §4 F7 says the ODE-tuned lambdas do not transfer: a fixed
+``lambda`` calibrated against a squared error means nothing against a log-likelihood.
 
 Weighting convention, repo-wide: these losses return their **unweighted** value;
 ``lambda_phys`` / ``lambda_cont`` / ``lambda_reg`` are applied once, by the composite
@@ -33,7 +34,12 @@ from mpinde.sde.losses.continuity import (
     PointwiseContinuity,
     lna_moments,
 )
-from mpinde.sde.losses.data_ import EulerMaruyamaNLL, PathwiseMSE, gaussian_nll
+from mpinde.sde.losses.data_ import (
+    EulerMaruyamaNLL,
+    LocalLinearizationNLL,
+    PathwiseMSE,
+    gaussian_nll,
+)
 from mpinde.sde.losses.physics import CLEConsistency, DriftResidual, FluctuationDissipation
 
 __all__ = [
@@ -43,6 +49,7 @@ __all__ = [
     "FluctuationDissipation",
     "LNABoundaryContinuity",
     "LNAContinuity",
+    "LocalLinearizationNLL",
     "PathwiseMSE",
     "PointwiseContinuity",
     "gaussian_nll",

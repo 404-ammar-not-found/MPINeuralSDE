@@ -137,7 +137,7 @@ NUMERICAL CONVENTION NOTES
   (its ``BrownianInterval`` defaults to system entropy).  Every integration here passes a
   ``bm`` from :meth:`SeedContext.brownian`, which is what makes this module deterministic.
 
-Runtime: 13 s on one CPU core, 15 tests (slowest 3.8 s).  No training, no GPU (brief §8 rule 3).
+Runtime: 13 s on one CPU core, 15 tests (slowest 3.8 s).  No training, no GPU (§8 rule 3).
 """
 
 from __future__ import annotations
@@ -623,7 +623,7 @@ def _model(*, zero_diffusion: bool = False, g0: float = 0.1, g_min: float = 1e-3
 
     ``hidden=32, layers=3`` rather than the published ``128, 4``: the seam under test is
     the ``BaseSystem`` -> ``sdeint`` / ``odeint`` contract, which is independent of the
-    width, and the small net keeps the whole module inside the brief's CPU-seconds budget.
+    width, and the small net keeps the whole module inside the specification's CPU-seconds budget.
     ``wrapper="softclamp"`` is the §4 F9 setting an SDE run should use; at these state
     magnitudes it is in its identity region, so it is not doing anything here beyond being
     the honest configuration.

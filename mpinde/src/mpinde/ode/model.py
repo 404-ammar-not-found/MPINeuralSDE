@@ -12,7 +12,7 @@ would compare two implementations rather than two laws.
 **Architecture is inherited, not swept.**  §2 fixes the Phase-1 winner: ``layers = 4``
 ``nn.Linear`` layers (3 hidden) of width 128, ``tanh``, Xavier-normal, output through the
 ``clamp`` blow-up guard.  Do not re-run the sweep for the ODE.  Measured parameter count
-at ``state_dim = 2``: **33,666** -- the brief's "~67k params" describes a 5-hidden-layer
+at ``state_dim = 2``: **33,666** -- the specification's "~67k params" describes a 5-hidden-layer
 net and is inconsistent with its own "3 hidden layers" (see ``core.nets.MLPField``).
 """
 

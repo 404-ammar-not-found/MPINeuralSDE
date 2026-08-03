@@ -554,9 +554,9 @@ def compare(
 
 
 #: The §6 grid as ``experiments.grid.enumerate_cells`` actually enumerates it: 1,400, not the
-#: 1,380 of the brief's arithmetic (5 anchors x 2 MIC x 6 losses + 9 baselines) x 5 seeds x 4
-#: testbeds.  Written as the number the runner will produce, because that is the number that
-#: gets billed.  Verified against ``enumerate_cells`` in :func:`_selftest`.
+#: 1,380 of the specification's arithmetic (5 anchors x 2 MIC x 6 losses + 9 baselines)
+#: x 5 seeds x 4 testbeds.  Written as the number the runner will produce, because that
+#: is the number that gets billed.  Verified against ``enumerate_cells`` in :func:`_selftest`.
 FULL_GRID = 1400
 TIER1_ONLY = FULL_GRID // 4
 

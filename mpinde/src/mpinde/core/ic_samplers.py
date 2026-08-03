@@ -31,7 +31,7 @@ These cannot both be maximised.  The honest resolution is empirical, so this mod
 * :class:`AnnealedSampler` -- broad early, invariant-measure-weighted late; the schedule is
   the knob and its shape is a Wave-1 measurement, not a claim made here.
 
-Wave 1 measures which wins on the §6 axes.  Note the outcome is *not* obviously "end 2":
+v1 measures which wins on the §6 axes.  Note the outcome is *not* obviously "end 2":
 §5 Tier 1 explicitly asks whether MIC recovers the second well when training data is
 confined to the first, and an occupation-measure sampler built from single-well data
 cannot propose ICs in the other well at all.  That failure mode is the point of the
@@ -174,7 +174,7 @@ class MICSampler(ICSampler):
     Bounds are **required arguments with no defaults**.  The published values were
     ``[0.1, 10]^2`` uniform and ``[1e-3, 10]^2`` log-uniform, chosen for the Lotka-Volterra
     testbed of the ODE paper; §5 removes Lotka-Volterra from this repository entirely, so
-    baking its numbers in as defaults would smuggle back the one testbed the brief excludes.
+    baking its numbers in as defaults would smuggle back the one testbed the specification excludes.
     What is inherited here is the *construction*, not the constants.
 
     **Sign note.**  A log-uniform law is defined on the positive orthant, which suits a

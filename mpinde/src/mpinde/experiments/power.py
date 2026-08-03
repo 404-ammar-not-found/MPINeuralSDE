@@ -39,13 +39,13 @@ one.  The unpaired calculation is reported alongside as the conservative fallbac
 what a reader who does not believe the pairing claim would compute, and if the two
 disagree about feasibility that disagreement is itself the finding.
 
-ONE RULE.  Which one, and why (PREREGISTRATION.md, 2026-07-27 amendment)
+ONE RULE.  Which one, and why (docs/preregistration.md, 2026-07-27 amendment)
 =======================================================================
 
 Until 2026-07-27 this repository contained **two contradictory** P2 rules, and nothing said
 which bound:
 
-* ``PREREGISTRATION.md`` P2: ``n_req = ceil((1.96 * s_eff / Delta)^2)`` with
+* docs/preregistration.md P2: ``n_req = ceil((1.96 * s_eff / Delta)^2)`` with
   ``s_eff^2 = s_seed^2 + s_MC^2`` -- a **CI-width** criterion;
 * this module: an **80%-power** noncentral-t inversion on ``d = Delta / s_seed``.
 
@@ -211,7 +211,7 @@ _N_RANDOM_RESAMPLES = 20_000
 #: here rather than in ``exp2_pilot`` because a threshold that lives in two files is two
 #: thresholds -- which is exactly the defect the 2026-07-27 amendment records (the prereg
 #: said 15, ``exp2_pilot.SEEDS_INFEASIBLE`` said 25, and nothing in the repo said which bound).
-#: ``PREREGISTRATION.md`` now cites :func:`seed_band` by name so they cannot drift again.
+#: docs/preregistration.md now cites :func:`seed_band` by name so they cannot drift again.
 SEEDS_REGISTERED = 5
 SEEDS_INFEASIBLE = 15
 

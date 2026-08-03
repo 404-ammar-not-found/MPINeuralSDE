@@ -54,7 +54,7 @@ construction.  The estimator is therefore fed ``D = 1/2 E[g_phi^2]`` over statio
 which is exact for the Tier-1 truth (``g = sigma I`` really is constant) and is a
 **stated approximation for the model**.  It biases the model's entropy production toward
 whatever a constant-diffusion model would produce; the fix is the score-based estimator on a
-learned score, which is Wave 1.  It is flagged in the returned scalars as
+learned score, which is v1.  It is flagged in the returned scalars as
 ``axis3b_model_D_is_constant_approximation = 1``.
 
 COST -- READ THIS BEFORE SIZING A SWEEP

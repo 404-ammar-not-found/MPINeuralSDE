@@ -1,7 +1,7 @@
 r"""The two Wave-1 objectives: ``data_loss="em_nll"`` and ``continuity_loss="lna"``.
 
 Paper section: §4 F1 (pathwise MSE is inadmissible), §4 F2 (pointwise continuity collapses
-``g_phi``), REGISTRY family A route A1 / family C route C1, §5 Tier 0 (the OU rig).
+``g_phi``), approach family A route A1 / family C route C1, §5 Tier 0 (the OU rig).
 
 Rig, for everything below: **float64** (autouse fixture, as ``tests/test_gate1_ou.py``),
 :class:`~mpinde.systems.sde.ou.OrnsteinUhlenbeck`, and **exact-transition sampling**
@@ -31,7 +31,7 @@ from mpinde.core.nets import (
     RectangularDiffusion,
 )
 from mpinde.sde.losses.continuity import LNAContinuity, PointwiseContinuity, lna_moments
-from mpinde.sde.losses.data_ import EulerMaruyamaNLL, PathwiseMSE
+from mpinde.sde.losses.data_ import EulerMaruyamaNLL, LocalLinearizationNLL, PathwiseMSE
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 from mpinde.systems.sde.ou import OrnsteinUhlenbeck
 
@@ -233,7 +233,7 @@ def test_em_nll_gradient_vanishes_at_the_empirical_optimum() -> None:
 def test_em_nll_is_invariant_under_an_orthogonal_gauge_rotation() -> None:
     """T4.  ``l(g) == l(g Q)`` for orthogonal ``Q``: only ``g g^T`` is identifiable.
 
-    Certifies the identifiability caveat REGISTRY E3/E4 states.  NON-VACUITY IS LIMITED, and
+    Certifies the identifiability caveat family E routes E3/E4 states.  NON-VACUITY IS LIMITED, and
     stated: this passes for *any* function of ``g g^T``.  Its job is to make any downstream
     recovery metric that compares ``g`` entrywise fail review.
     """
@@ -407,6 +407,239 @@ def test_em_nll_rejects_a_rank_deficient_rectangular_head() -> None:
     traj = torch.randn(2, 16, 2, generator=_gen(17))
     with pytest.raises(ValueError, match="rank"):
         EulerMaruyamaNLL(dt=0.05)(MLPField(2, 8, 2), head, traj)
+
+
+# ---------------------------------------------------------------------------
+# B. ozaki -- approach route A2, and the A1 bias it is built to remove
+# ---------------------------------------------------------------------------
+
+
+def test_ozaki_at_one_substep_is_exactly_the_euler_maruyama_loss() -> None:
+    """A2 is a strict generalisation of A1: at ``sub_dt == dt`` the two are the same number.
+
+    Derived, not fitted.  :func:`lna_moments` at ``n = 1`` step of ``h = span`` returns
+    ``m = z_k + f(z_k) h`` and ``P = Phi 0 Phi^T + g(z_k)g(z_k)^T h = g g^T Delta`` -- which is
+    :class:`EulerMaruyamaNLL`'s ``(mean, cov)`` verbatim.  Tolerance 32 ULP: the two paths
+    differ only by the matmul against a zero ``P``.
+
+    This is the *definition* of the claim "A2's residual bias is A1's divided by the number of
+    sub-steps": the ladder starts at A1 exactly.
+
+    NON-VACUITY, and it is doing two jobs.  The rig is ``T = 5``, ``B = 32`` with a
+    **state-dependent** diffusion and a non-zero drift, so the agreement also pins A2's
+    reduction over both axes and its left-endpoint anchoring of ``g``: replacing
+    ``traj[:-1] / traj[1:]`` with ``traj[:1] / traj[1:2]``, or anchoring at ``z_{k+1}``, breaks
+    it (both separations asserted below, and neither is a rounding difference).
+    """
+    dt, t_len, b = 0.05, 5, 32
+    g = _gen(78)
+    z = torch.zeros(t_len, b, 2)
+    z[0] = torch.randn(b, 2, generator=g)
+    for k in range(1, t_len):
+        z[k] = z[k - 1] * 1.15 + 0.35 + torch.randn(b, 2, generator=g) * 0.25
+
+    class _StateDependent(torch.nn.Module):
+        def forward(self, t: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+            del t
+            return 0.3 + 0.5 * z.abs()
+
+    drift = _LinearDrift(torch.tensor([[-0.7, 0.2], [0.0, -0.4]]), torch.zeros(2))
+    diff = _StateDependent()
+    want = float(EulerMaruyamaNLL(dt=dt)(drift, diff, z).detach())
+    got = float(LocalLinearizationNLL(dt=dt, sub_dt=dt)(drift, diff, z).detach())
+    assert abs(got - want) <= 32 * EPS * abs(want), (got, want)
+
+    # ... and the rig can see both mutations, so the identity above is pinning them.
+    first_only = float(LocalLinearizationNLL(dt=dt, sub_dt=dt)(drift, diff, z[:2]).detach())
+    assert abs(first_only - want) > 1e-2, (first_only, want)
+    refined = float(LocalLinearizationNLL(dt=dt, sub_dt=dt / 8)(drift, diff, z).detach())
+    assert abs(refined - want) > 1e-2, (refined, want)
+
+
+def test_ozaki_converges_to_the_exact_ou_transition_density_at_order_one_in_the_substep() -> None:
+    """The gate on the scheme itself: as ``sub_dt -> 0`` the A2 score **is** the exact OU
+    transition NLL, and it gets there at order 1.
+
+    For a linear drift the mean ODE integrates to ``mu + e^{A Delta}(z - mu)`` and the
+    Lyapunov ODE to ``Q(Delta)``, so the reference is
+    ``OrnsteinUhlenbeck.transition_log_density`` -- the repository's own independent closed
+    form -- and the *only* error left is the fixed-step propagation, which
+    :func:`lna_moments` documents as ``O(h)``.  Asserted on the fitted log-log slope, so no
+    tolerance is chosen: the order is derived from the EKF prediction step, not from running
+    this test.
+
+    The ladder starts at ``h = Delta/16`` because it must sit in the asymptotic regime to
+    measure an order at all: at ``h = Delta/4`` the successive-halving ratio is still 1.80
+    rather than 2, i.e. the ``O(h^2)`` term is visibly live, and fitting through it reports a
+    slope of 0.93 for a scheme that is first order.  The excluded rungs are not a tolerance
+    being widened -- ``h = Delta`` **is** :class:`EulerMaruyamaNLL` exactly (previous test),
+    and it is the *other* end of this same ladder.
+
+    NON-VACUITY, computed: the ladder moves by more than an order of magnitude across itself,
+    so the fitted slope is a measurement and not noise about a constant.
+
+    **The A1 contrast is deliberately NOT made on this value**, and the reason is worth
+    recording: the Gaussian log score is *stationary* at the true ``(m, P)``, so a relative
+    moment error ``eps`` costs only ``O(eps^2)`` nats.  A1's value gap on this rig measures
+    4.0e-3 nats -- small enough to look like agreement -- while the same scheme's recovered
+    **diffusion** is wrong at first order.  That is why the gate below reads the optimum and
+    not the loss value.
+    """
+    ou = OrnsteinUhlenbeck.reversible()
+    dt, n = 0.1, 256
+    z0, z1 = _ou_transitions(ou, dt, n, seed=61)
+    traj = torch.stack([z0, z1])
+    drift = _LinearDrift(ou.a_drift.detach().clone(), ou.mu.detach().clone())
+    diff = _ConstDiffusion(ou.sigma.detach().clone())
+    want = -float(ou.transition_log_density(z0, z1, dt).mean())
+
+    steps = [dt / 16, dt / 32, dt / 64, dt / 128, dt / 256]
+    errs = [
+        abs(float(LocalLinearizationNLL(dt=dt, sub_dt=h)(drift, diff, traj).detach()) - want)
+        for h in steps
+    ]
+    slope = float(np.polyfit(np.log(steps), np.log(errs), 1)[0])
+    assert 0.95 <= slope <= 1.05, (slope, errs)
+
+    assert errs[0] > 10.0 * errs[-1], errs
+
+
+def test_ozaki_recovers_the_true_diffusion_scale_where_em_nll_is_biased_low() -> None:
+    """**The gate this route exists to pass.**  Tier-0 OU, drift held at the true
+    continuous-time field, ``Delta = 0.1`` -- this repository's ``dt_obs``, and the rung of
+    A1's own ladder at which its recovered diffusion is 17% low in ``G``.
+
+    Both sides are asserted on **one draw**, so the comparison is not two experiments:
+
+    * A2's optimal isotropic diffusion scale ``c* = tr(P_LNA^-1 S)/D`` is at ``1.0`` to within
+      the Monte-Carlo error bar plus its own -- separately computed and separately asserted --
+      ``O(h)`` discretisation budget;
+    * A1's is below ``1.0`` by more than ``4 sigma`` (the sign is negative on a stable linear
+      system, per ``data_.py``'s derivation -- not the historical "+52%"), and its distance
+      from ``1.0`` is more than an order of magnitude larger than A2's.
+
+    ``P(c) = c P_1`` exactly (the Lyapunov recursion is linear in ``G`` from ``P(0) = 0``), so
+    ``dL/dc = 1/2 (D/c - E[q]/c^2)`` and ``c* = E[q]/D`` with ``q = (z_1 - m)^T P_1^-1
+    (z_1 - m)``; the standard error is the sample scatter of ``q``, which is what makes the
+    tolerance a ``4 sigma`` statement rather than an eyeballed one.  The autograd check routes
+    the claim **through the loss object** -- an ``lna_moments`` call beside the loss would
+    prove nothing about what :class:`LocalLinearizationNLL` computes.
+
+    NOT asserted, because it would be false: that A2's gradient is zero at ``(f_true,
+    g_true)`` at finite ``h`` (it is zero at the LNA's own ``P``, which is the finite-``h``
+    analogue of A1's finite-``Delta`` caveat), and that any of this survives a nonlinear
+    drift -- on Tier 0 the LNA is exact by construction, so **this certifies the algebra and
+    the removal of A1's ``Delta``-truncation, and nothing about the approximation.**
+    """
+    dt, sub, n = 0.1, 0.001, 20_000
+    ou = OrnsteinUhlenbeck.non_normal()
+    z0, z1 = _ou_transitions(ou, dt, n, seed=62)
+    drift = _LinearDrift(ou.a_drift.detach().clone(), ou.mu.detach().clone())
+    sigma = ou.sigma.detach().clone()
+    g_true = sigma @ sigma.transpose(0, 1)
+
+    # A2's own systematic budget, from the LNA's P against the exact Q(Delta).  Exact
+    # algebra, no Monte Carlo; stated rather than folded into the tolerance below.  (P does
+    # not depend on z0 here: the drift is linear and g is constant.)
+    _, p1 = lna_moments(drift, _ScaledDiffusion(sigma, 1.0), z0[:1], span=dt, dt=sub)
+    p1 = p1[0].detach()
+    c_disc = float(torch.linalg.solve(p1, ou.transition_cov(dt)).diagonal().sum() / 2.0)
+    assert abs(c_disc - 1.0) < 0.01, c_disc
+
+    # A2, measured.
+    m, p = lna_moments(drift, _ScaledDiffusion(sigma, 1.0), z0, span=dt, dt=sub)
+    delta = (z1 - m).unsqueeze(-1)
+    sol = torch.linalg.solve_triangular(torch.linalg.cholesky(p), delta, upper=False)
+    q = (sol * sol).sum(dim=(-2, -1)).detach()
+    c_star = float(q.mean()) / 2.0
+    se = float(q.std(unbiased=True)) / math.sqrt(n) / 2.0
+
+    # A1, measured on the very same transitions.
+    resid = z1 - z0 - ou.drift(torch.zeros(()), z0) * dt
+    quad_em = torch.einsum("ni,ij,nj->n", resid, torch.linalg.inv(g_true * dt), resid)
+    c_em = float(quad_em.mean()) / 2.0
+    se_em = float(quad_em.std(unbiased=True)) / math.sqrt(n) / 2.0
+
+    assert abs(c_star - c_disc) <= K_SIGMA * se, (c_star, c_disc, se)
+    assert abs(c_star - 1.0) <= K_SIGMA * se + 2.0 * abs(c_disc - 1.0), (c_star, se, c_disc)
+    assert c_em < 1.0 - K_SIGMA * se_em, (c_em, se_em)
+    assert abs(1.0 - c_em) > 10.0 * abs(1.0 - c_star), (c_em, c_star)
+
+    # The claim, routed through the loss object: dL/dc = 1/2 (D/c - E[q]/c^2) is (1 - c*) at
+    # c = 1.  Parameterise so that P(c) = c P_1 exactly, i.e. g = sqrt(c) Sigma.
+    scale = torch.nn.Parameter(torch.tensor(1.0))
+
+    class _Scaled(torch.nn.Module):
+        def forward(self, t: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+            del t
+            return (torch.sqrt(scale) * sigma).expand(z.shape[0], 2, 2)
+
+    val = LocalLinearizationNLL(dt=dt, sub_dt=sub)(drift, _Scaled(), torch.stack([z0, z1]))
+    (dl_dc,) = torch.autograd.grad(val, scale)
+    assert abs(float(dl_dc) - (1.0 - c_star)) <= 1e-9, (float(dl_dc), c_star)
+
+
+def test_ozaki_is_invariant_under_an_orthogonal_gauge_rotation() -> None:
+    """``l(g) == l(g Q)`` for orthogonal ``Q``: A2 identifies ``g g^T`` and nothing more.
+
+    Structural rather than incidental -- :func:`lna_moments` reaches the diffusion only
+    through ``transition_covariance(g, 1.0)`` -- and asserted for the same reason the A1 twin
+    is: to make any downstream recovery metric that compares ``g`` **entrywise** fail review
+    (family E routes E3/E4).  NON-VACUITY IS LIMITED and stated: this passes for any function of
+    ``g g^T``.
+    """
+    dt, n = 0.05, 200
+    z0 = torch.randn(n, 2, generator=_gen(63))
+    traj = torch.stack([z0, z0 + torch.randn(n, 2, generator=_gen(64)) * 0.2])
+    theta = 0.9
+    q = torch.tensor(
+        [[math.cos(theta), -math.sin(theta)], [math.sin(theta), math.cos(theta)]],
+        dtype=torch.float64,
+    )
+    drift = _LinearDrift(torch.tensor([[-0.7, 0.2], [0.0, -0.4]]), torch.zeros(2))
+    loss = LocalLinearizationNLL(dt=dt, sub_dt=dt / 8)
+    a = float(loss(drift, _ConstDiffusion(_G_ASYM), traj).detach())
+    b = float(loss(drift, _ConstDiffusion(_G_ASYM @ q), traj).detach())
+    assert abs(a - b) <= 32 * EPS * abs(a), (a, b)
+
+
+def test_ozaki_rejects_the_arguments_that_would_silently_be_another_objective() -> None:
+    """Error paths and the single-term contract.
+
+    ``sub_dt > dt`` is the one that is not mere hygiene: :func:`lna_moments` would clamp it to
+    a single step, and a single step **is** :class:`EulerMaruyamaNLL` (asserted above) -- i.e.
+    an A2 config hash over an A1 objective, the §8.1 failure this repository has already
+    shipped once.  It raises rather than clamping.
+    """
+    drift = _LinearDrift(torch.zeros(2, 2), torch.zeros(2))
+    diff = _ConstDiffusion(_G_ASYM)
+    traj = torch.randn(3, 16, 2, generator=_gen(65))
+
+    with pytest.raises(ValueError, match="dt must be > 0"):
+        LocalLinearizationNLL(dt=0.0)
+    with pytest.raises(ValueError, match="sub_dt must be > 0"):
+        LocalLinearizationNLL(dt=0.1, sub_dt=-0.01)
+    with pytest.raises(ValueError, match="exceeds the observation interval"):
+        LocalLinearizationNLL(dt=0.1, sub_dt=0.2)
+
+    loss = LocalLinearizationNLL(dt=0.05)
+    assert loss.name == "data_ozaki"
+    assert loss.sub_dt == pytest.approx(0.05 / 8)  # the documented default, not the interval
+    with pytest.raises(RuntimeError, match="terms"):
+        loss.terms()
+    with pytest.raises(ValueError, match=r"\(T, B, D\)"):
+        loss(drift, diff, traj[0])
+    with pytest.raises(ValueError, match=">= 2 time points"):
+        loss(drift, diff, traj[:1])
+
+    val = loss(drift, diff, traj)
+    assert val.ndim == 0 and val.requires_grad
+    assert loss.terms()["data"] is val  # unweighted, undetached, keyed "data"
+
+    torch.manual_seed(0)
+    head = RectangularDiffusion(2, 8, 2, noise_dim=1, g_min=1e-3, g0=0.5)
+    with pytest.raises(ValueError, match="rank"):
+        LocalLinearizationNLL(dt=0.05)(MLPField(2, 8, 2), head, traj)
 
 
 # ---------------------------------------------------------------------------
@@ -704,7 +937,7 @@ def test_the_implemented_levels_are_exactly_those_train_can_build() -> None:
     """
     from mpinde.sde.train import _IMPLEMENTED, _NOT_IMPLEMENTED, _check_implemented
 
-    assert set(_IMPLEMENTED["data_loss"]) == {"pathwise_mse", "em_nll"}
+    assert set(_IMPLEMENTED["data_loss"]) == {"pathwise_mse", "em_nll", "ozaki"}
     assert set(_IMPLEMENTED["continuity_loss"]) == {"pointwise", "lna", "lna_boundary"}
     assert set(_IMPLEMENTED["physics_anchor"]) == {"drift", "drift_diffusion"}
     assert "em_nll" not in _NOT_IMPLEMENTED["data_loss"]
@@ -712,6 +945,7 @@ def test_the_implemented_levels_are_exactly_those_train_can_build() -> None:
     assert "drift_diffusion" not in _NOT_IMPLEMENTED["physics_anchor"]
 
     _check_implemented("data_loss", "em_nll")
+    _check_implemented("data_loss", "ozaki")
     _check_implemented("continuity_loss", "lna")
     _check_implemented("continuity_loss", "lna_boundary")
     _check_implemented("physics_anchor", "drift_diffusion")
@@ -814,6 +1048,10 @@ def test_em_nll_and_lna_perform_no_model_rollout_in_the_training_loop(tmp_path, 
     for method, data_loss, cont, want in (
         ("NeuralSDE+MIC", "pathwise_mse", "pointwise", baseline + 12 * 4),
         ("NeuralSDE+MIC", "em_nll", "lna", baseline),
+        # "ozaki" + "lna" is refused (known issue G20 -- the two terms are one term), so the
+        # A2 arm is counted at the registered second continuity level, which is also the one
+        # that keeps the MIC axis live.  It still takes no model rollout.
+        ("NeuralSDE+MIC", "ozaki", "lna_boundary", baseline),
         ("MPINeuralSDE", "em_nll", "lna", baseline + 12 * 4),
     ):
         calls["n"] = 0
@@ -826,7 +1064,7 @@ def test_em_nll_and_lna_perform_no_model_rollout_in_the_training_loop(tmp_path, 
 
 
 def test_lna_continuity_holds_g_phi_up_where_pointwise_drags_it_down(tmp_path):
-    """REGISTRY family C, the claim route C1 exists to make -- **same seed, same data loss,
+    """approach family C, the claim route C1 exists to make -- **same seed, same data loss,
     only the continuity term differs**.
 
     ``lambda_cont = 50`` so the continuity term, rather than the data term, is what decides
@@ -909,6 +1147,54 @@ def test_train_passes_the_observation_interval_to_both_new_losses(tmp_path, monk
     assert seen["lna_lag"] == pytest.approx(cfg.core.dt_obs), seen
     assert seen["lna_dt"] == pytest.approx(cfg.core.dt), seen
     # and the two are genuinely different numbers on this config, so the check is not vacuous
+    assert cfg.core.dt != cfg.core.dt_obs
+
+
+def test_ozaki_builds_the_local_linearization_objective_and_gets_both_time_scales(
+    tmp_path, monkeypatch
+) -> None:
+    """``data_loss="ozaki"`` must build :class:`LocalLinearizationNLL`, with **two** time
+    scales, and must not fall through to :class:`EulerMaruyamaNLL`.
+
+    Registered a priori against the §8.1 defect this repository has already shipped: the data
+    loss was assembled as ``PathwiseMSE if ... == "pathwise_mse" else EulerMaruyamaNLL(...)``,
+    so adding ``"ozaki"`` to ``_IMPLEMENTED`` without a third branch would have trained A1
+    under an A2 config hash, run directory and ledger row -- exactly what
+    :func:`test_lna_boundary_builds_the_boundary_term_and_scores_k_segments` was written after.
+
+    Three assertions, and each fails a different mistake: the constructed **class** (an
+    ``else`` fallthrough), ``dt == dt_obs`` (the span it propagates across -- the solver step
+    here would shrink the recovered diffusion by their ratio), and ``sub_dt == cfg.core.dt``
+    (the step it propagates *with* -- ``sub_dt = dt`` is silently A1 again, per
+    :func:`test_ozaki_at_one_substep_is_exactly_the_euler_maruyama_loss`).  The two are
+    different numbers on this config, asserted, so none of it is vacuous.
+    """
+    import mpinde.sde.train as train_mod
+    from mpinde.sde.losses.data_ import LocalLinearizationNLL as _Real
+
+    built: list[object] = []
+    seen: dict[str, float] = {}
+
+    class _Spy(_Real):  # type: ignore[misc, valid-type]
+        def __init__(self, *, dt: float, sub_dt: float | None = None) -> None:
+            super().__init__(dt=dt, sub_dt=sub_dt)
+            seen["dt"], seen["sub_dt"] = self.dt, self.sub_dt
+            built.append(self)
+
+    def _no_em(**kwargs):
+        raise AssertionError(f"train built an EulerMaruyamaNLL for data_loss='ozaki': {kwargs}")
+
+    monkeypatch.setattr(train_mod, "LocalLinearizationNLL", _Spy)
+    monkeypatch.setattr(train_mod, "EulerMaruyamaNLL", _no_em)
+
+    # "lna_boundary", not the "lna" default: "ozaki" + "lna" is refused because the two terms
+    # are then the same tensor (known issue G20).  The wiring under test is unaffected.
+    cfg = _train_cfg("ozaki-wiring", "ozaki", "lna_boundary", epochs=6, lam=1.0)
+    _train("NeuralSDE+MIC", cfg, tmp_path)
+
+    assert built and isinstance(built[0], _Real), built
+    assert seen["dt"] == pytest.approx(cfg.core.dt_obs), seen
+    assert seen["sub_dt"] == pytest.approx(cfg.core.dt), seen
     assert cfg.core.dt != cfg.core.dt_obs
 
 

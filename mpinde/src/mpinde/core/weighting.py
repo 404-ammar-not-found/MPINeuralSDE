@@ -331,7 +331,7 @@ class NTKBalancer(_GradBasedWeighting):
     name = "ntk"
 
     def _lambda_hat(self, terms: Mapping[str, Tensor], params: Sequence[Tensor]) -> Tensor:
-        # ponytail: aggregated-gradient trace, O(n_terms) backward passes. Exact per-sample
+        # NOTE: aggregated-gradient trace, O(n_terms) backward passes. Exact per-sample
         # tr(K_i) needs torch.func.vmap(grad(...)) over unreduced residuals plus a Loss API
         # that exposes them; upgrade there if the two estimates are measured to disagree.
         traces = torch.stack([_grad_norm_stats(terms[n], params)[2] for n in self.names])

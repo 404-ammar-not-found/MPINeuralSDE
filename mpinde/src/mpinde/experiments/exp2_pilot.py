@@ -30,7 +30,7 @@ Needs Tier 3, where the CLE gives the coupling a hard analytic target.  See
 structural reasons it reports rather than works around, and the pilot downgrades any
 ``GO`` to ``CONDITIONAL`` because the headline claim is untested.
 
-The decision rule is ``PREREGISTRATION.md`` P1-P5, and nothing else
+The decision rule is docs/preregistration.md P1-P5, and nothing else
 ==================================================================
 
 Every branch of :func:`_decide` is one of the five registered rules, named by its ``P``
@@ -45,7 +45,7 @@ statistic and a different threshold (25 here, 15 registered) from the one regist
 P5 were absent from the code entirely, so the pilot could not evaluate its own rule.  The
 statistics all now live in :mod:`mpinde.experiments.power`, which is the single source of
 truth for P2's effect size, its seed requirement and its bands, and which
-``PREREGISTRATION.md`` now cites by function name so the two cannot drift apart again.
+docs/preregistration.md now cites by function name so the two cannot drift apart again.
 
 Test-set hygiene (§8.3), stated precisely
 =========================================
@@ -283,7 +283,7 @@ HEADLINE_CELL = "both"
 #: it is not revisited here.
 P1_MIN_COLLAPSED_SEEDS = 2
 
-#: The money budget P5 gates on (``PREREGISTRATION.md`` 2026-07-27, §1).
+#: The money budget P5 gates on (docs/preregistration.md 2026-07-27, §1).
 BUDGET_GBP = 50.0
 
 #: Rates P5 prices against, in ``costing.RATES``.  **CPU only**: the concurrency measurement
@@ -446,7 +446,7 @@ class CellRun:
 
 @dataclass(frozen=True)
 class RuleOutcome:
-    """One registered rule (``PREREGISTRATION.md`` P1-P5), evaluated.
+    """One registered rule (docs/preregistration.md P1-P5), evaluated.
 
     Exists so that every rule is answered on every run.  A pilot that reports only the rule
     that fired cannot be checked against its registration, and a rule that is never printed
@@ -660,7 +660,7 @@ class PilotVerdict:
                 f"{self.coupling['axis5_better']} (won by construction; see "
                 f"_cle_residual_score)",
             ]
-        lines += ["", "REGISTERED DECISION RULES (PREREGISTRATION.md P1-P5)"]
+        lines += ["", "REGISTERED DECISION RULES (docs/preregistration.md P1-P5)"]
         for key in sorted(self.rules):
             r = self.rules[key]
             lines.append(f"  {r.rule} [{r.status.upper():<11}] {r.detail}")
@@ -1142,7 +1142,7 @@ def _train_cell(
 def p3_distinguishable(*, axis1: bool, axis5: bool) -> bool:
     """P3's registered combination rule: the coupling cell must win **both** axes.
 
-    ``PREREGISTRATION.md`` registers P3 on "the axis-5 CLE consistency residual **and** on the
+    docs/preregistration.md registers P3 on "the axis-5 CLE consistency residual **and** on the
     axis-1 distributional metric", firing unless the coupling cell is better "on either".
     This is that conjunction, and it exists as a named function only so it has a seam a test
     can reach with both axes varying.
@@ -1163,7 +1163,7 @@ def _cle_residual_score(
     r"""P3's **axis-5** arm: the mean CLE feasibility residual of the learned pair, on
     validation ICs.
 
-    ``P3`` is registered (``PREREGISTRATION.md``, "P3") on *both* "the axis-5 CLE consistency
+    ``P3`` is registered (docs/preregistration.md, "P3") on *both* "the axis-5 CLE consistency
     residual **and** the axis-1 distributional metric", firing unless the coupling cell beats
     the drift-only cell on either.  Until 2026-07-29 :func:`coupling_probe` compared only
     axis 1, so the code was evaluating a rule the pre-registration does not contain.  This
@@ -1233,10 +1233,11 @@ def coupling_probe(
     from below only, and inflation is not bounded at all.
     :class:`~mpinde.sde.losses.physics.CLEConsistency` carries the measurements.
 
-    **Why the Brusselator and not Schlögl.**  Both are CLE presets and §5 of the brief offers
-    either.  Schlögl is ``D = 1``, so its covariance is a scalar and the cone has no shape to
-    constrain -- measured over its own registered IC box with the true drift held fixed,
-    halving ``C`` leaves the relative residual at zero on 100% of a 225-point lattice.  The
+    **Why the Brusselator and not Schlögl.**  Both are CLE presets and §5 of the
+    specification offers either.  Schlögl is ``D = 1``, so its covariance is a scalar and
+    the cone has no shape to constrain -- measured over its own registered IC box with the
+    true drift held fixed, halving ``C`` leaves the relative residual at zero on 100% of a
+    225-point lattice.  The
     same perturbation fires on 59% of the Brusselator's, and the shape channel that fires on
     100% of it cannot even be posed at ``D = 1``.  Registered 2026-07-29; Schlögl is retained
     as the ``D = 1`` negative control in ``tests/test_physics_anchors.py``.
@@ -1249,7 +1250,7 @@ def coupling_probe(
     **P3 is registered on two axes and both are computed here**: the axis-1 distributional
     metric (:func:`_ensemble_score`, paired across seeds under CRN) **and** the axis-5 CLE
     consistency residual (:func:`_cle_residual_score`).  ``distinguishable`` is their
-    conjunction, which is what ``PREREGISTRATION.md`` registers.  The coupling arm wins axis 5
+    conjunction, which is what docs/preregistration.md registers.  The coupling arm wins axis 5
     by construction, so the verdict is decided by axis 1; see :func:`_cle_residual_score`.
 
     Returns:
@@ -1516,7 +1517,7 @@ def _evaluate_rules(
     """Evaluate **all five** registered rules, whatever any of them says.
 
     Pure: it reads measurements and returns outcomes.  Every branch here is a line of
-    ``PREREGISTRATION.md`` §5's table and is named by its ``P`` number, which is what makes
+    docs/preregistration.md §5's table and is named by its ``P`` number, which is what makes
     the pilot checkable against its own registration.
     """
     rules: dict[str, RuleOutcome] = {}
