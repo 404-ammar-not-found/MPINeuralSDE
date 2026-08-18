@@ -42,6 +42,7 @@ from mpinde.core.weighting import (
     FixedWeights,
     GradNormBalancer,
     NTKBalancer,
+    PinnedTerms,
     UncertaintyWeights,
 )
 
@@ -580,6 +581,69 @@ def test_gradnorm_matches_its_closed_form() -> None:
     eff = w.effective()
     assert eff["a"] == 1.0  # the reference term is pinned
     assert eff["b"] == pytest.approx(6.0)
+
+
+def test_pinned_terms_hold_lambda_and_keep_it_out_of_the_balancer() -> None:
+    r"""A pinned term keeps its constant lambda AND is invisible to the inner balancer.
+
+    Both halves matter. Holding the constant is the point; keeping it out of the balancer is
+    what makes the constant meaningful, because GradNorm normalises against the terms it is
+    given and a pinned term left in that set would still perturb the others' lambdas.
+    """
+    p, terms = _linear_terms()
+    terms["reg"] = 100.0 * p.sum()  # a big penalty, as ||theta||_1 is against a likelihood
+    inner = GradNormBalancer(["a", "b"], ref="a", alpha=1.0)
+    w = PinnedTerms(inner, {"reg": 1e-5})
+    total = w(terms, params=[p])
+    eff = w.effective()
+
+    assert eff["reg"] == pytest.approx(1e-5)  # held, not balanced
+    # ...and a/b are EXACTLY the lambdas the un-wrapped balancer produces on a/b alone, so
+    # adding the penalty changed nothing about the terms that are balanced.
+    assert eff["a"] == 1.0 and eff["b"] == pytest.approx(6.0)
+    # Every name is reported (F7: effective weights are a reported quantity).
+    assert set(eff) == {"a", "b", "reg"}
+    expected = 1.0 * 3.0 * 4 + 6.0 * 0.5 * 4 + 1e-5 * 100.0 * 4
+    assert float(total.detach()) == pytest.approx(expected)
+
+
+def test_pinned_terms_refuses_a_term_that_is_both_pinned_and_balanced() -> None:
+    """One weight or the other, never both -- an overlap is a silent contradiction."""
+    inner = GradNormBalancer(["a", "reg"], ref="a")
+    with pytest.raises(ValueError, match="both pinned and adaptively balanced"):
+        PinnedTerms(inner, {"reg": 1e-5})
+    with pytest.raises(ValueError, match="non-empty"):
+        PinnedTerms(GradNormBalancer(["a", "b"], ref="a"), {})
+
+
+def test_unpinned_l1_swamps_the_data_term_which_is_why_reg_is_pinned() -> None:
+    r"""The defect this pinning exists to prevent, as an assertion (FINDINGS E14).
+
+    GradNorm balancing ``||theta||_1`` against a data term assigns the penalty a lambda four
+    orders of magnitude above its configured ``1e-5``. Measured on the real baseline that
+    drove ``||theta||_1`` from 2782 to 0.895 over 1000 epochs while the data loss never moved,
+    costing 17x in validation MSE. Here the same mechanism is shown in closed form.
+    """
+    p, terms = _linear_terms()
+    terms["reg"] = 100.0 * p.sum()
+
+    unpinned = GradNormBalancer(["a", "reg"], ref="a", alpha=1.0)
+    unpinned({"a": terms["a"], "reg": terms["reg"]}, params=[p])
+    lam_unpinned = unpinned.effective()["reg"]
+
+    pinned = PinnedTerms(GradNormBalancer(["a"], ref="a", alpha=1.0), {"reg": 1e-5})
+    pinned({"a": terms["a"], "reg": terms["reg"]}, params=[p])
+    lam_pinned = pinned.effective()["reg"]
+
+    # lambda_reg = max|grad L_a| / mean|grad L_reg| = 3 / 100 = 0.03, i.e. 3,000x the
+    # configured 1e-5 -- and the raw term is ~2800 in the real run, so the weighted penalty
+    # dwarfs a data likelihood of order 1.
+    assert lam_unpinned == pytest.approx(0.03)
+    assert lam_unpinned / lam_pinned == pytest.approx(3_000.0)
+    # `pytest.approx`, not `==`: the pinned lambda is materialised in the loss's own
+    # dtype (float32 here), where 1e-5 is 9.999999747e-06. That is correct -- the
+    # weight must live in the same dtype as the term it multiplies.
+    assert lam_pinned == pytest.approx(1e-5)
 
 
 def test_gradnorm_ema_and_update_every() -> None:

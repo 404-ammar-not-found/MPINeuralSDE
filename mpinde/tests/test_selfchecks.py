@@ -118,8 +118,16 @@ from mpinde.systems.sde.double_well_2d import DoubleWell2D
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src" / "mpinde"
 
-#: Names pytest's own collection would never reach; the two spellings used in the package.
-_CHECK_NAMES = ("_selfcheck", "_selftest")
+#: Names pytest's own collection would never reach; the spellings used in the package.
+#:
+#: ``_rule_selftest`` added 2026-08-14.  It was **outside** this tuple, and therefore outside
+#: the assert-count floor below, while being the block that tests the entire P1-P6 decision
+#: rule -- the one piece of ``exp2_pilot`` a reader would most expect to be pinned.  Measured:
+#: deleting its whole body left this file green, which is the same vacuity the floor exists to
+#: prevent and which this file's own docstring cites as the reason the floor is per-module
+#: rather than ``>= 1``.  It is reached from ``_selftest``, so the entrypoint check at
+#: :func:`test_selfcheck_entrypoint_calls_the_check` is unaffected.
+_CHECK_NAMES = ("_selfcheck", "_selftest", "_rule_selftest")
 
 #: ``module -> (assert-count floor, interpreter arguments that run its self-check)``.
 #:
@@ -160,8 +168,22 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
     # check does.  Its floor was 1 -- the value this file's own comment calls vacuous, and
     # flagged to its author rather than papered over.  Its author has since restructured the
     # block into plain ``assert`` statements; the floor is the measured count, now 9.
+    # 9 -> 12 on 2026-08-14: §8.3's "one evaluation IC set, shared by every method and every
+    # seed" became an assertion. It had been prose only, and `six_axis_report` violated it --
+    # the ICs were forked from `cfg.core.seed`, so seed replicates of one cell were scored on
+    # different inputs. Pinned here because a per-seed evaluation set makes the row
+    # inadmissible, which is what this block exists to catch.
+    # 12 -> 23 on 2026-08-14: axis 1's extrapolation strata. Every IC must land in the band it
+    # is labelled with; the exterior band must exist and actually reach outside the training
+    # support (non-vacuity -- with no measured ceiling the feature degrades silently back to
+    # "unseen ICs inside the box"); one diverged path must cost one path, not the whole
+    # six-axis row; and `cross_basin` must be ABSENT at the registered `ic_region="full"` and
+    # the exact complement of the training region otherwise. That last pair is the one to
+    # keep: with a symmetric box the basin clause is vacuous (measured P(u>0) = 0.4972
+    # unrestricted against 1.0000 restricted), so an empty-but-present cross-basin column
+    # would report a measurement of a region that does not exist.
     "mpinde.experiments.exp1_sanity": (
-        9,
+        23,
         ["-c", "from mpinde.experiments.exp1_sanity import _selfcheck; _selfcheck()"],
     ),
     # 20 -> 24, re-measured 2026-07-29: four asserts added pinning P3's registered
@@ -169,7 +191,16 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
     # suite before they existed -- and survived a FIRST attempt at pinning it too, because
     # asserting the conjunction on a live run is vacuous when one input is constant.  The
     # assert that actually catches it is the truth table over `p3_distinguishable`.
-    "mpinde.experiments.exp2_pilot": (24, ["-m", "mpinde.experiments.exp2_pilot"]),
+    # 24 -> 65 on 2026-08-14. Two causes, and they are different in kind. **41 of the 41 new
+    # assertions were already running**: 26 of them are the pre-existing `_rule_selftest`
+    # body, now counted for the first time because `_rule_selftest` joined `_CHECK_NAMES`
+    # above -- the floor had never protected the decision rule at all. The other 15 are new,
+    # pinning P6: that P2 and P6 DISAGREE on exactly-additive data (P2 sees a clean resolvable
+    # gap, P6 refuses to call it closure), that all four P6 verdicts are reachable, that an
+    # absent `baseline` leaves P6 `unavailable` rather than passing, that P6 sits last in
+    # `_RULE_PRIORITY` so a fired P4 still reports first, and that the verdict never reads a
+    # p-value that cannot clear alpha at these seed counts.
+    "mpinde.experiments.exp2_pilot": (65, ["-m", "mpinde.experiments.exp2_pilot"]),
     # 27 -> 28, re-measured 2026-07-28 by `_discover()` after the block's "the whole grid is
     # blocked" literals were replaced by a derivation over `Cell.impl()` (the counts moved
     # when `em_nll`/`lna` landed, which is exactly the change a literal cannot survive).
@@ -178,7 +209,12 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
     # gained an independent side reproduced from `sde.train._IMPLEMENTED`.
     # 30 -> 31 on 2026-07-29: the independent grid-queue count became per-testbed, and the
     # non-vacuity assert that both branches of `drift_diffusion` admissibility occur is new.
-    "mpinde.experiments.exp3_full": (31, ["-m", "mpinde.experiments.exp3_full"]),
+    # 31 -> 38 on 2026-08-14: band 1 is the extrapolation arm and the later bands shifted down
+    # by one. Pinned: the arm is exactly 20 cells on Tier 1 at the registered region, it comes
+    # second in execution order, band 0 stays UNRESTRICTED (the arm must not preempt the
+    # headline closure result), and every arm cell has a full-support twin in band 0 -- an
+    # extrapolation number with nothing to compare against supports nothing.
+    "mpinde.experiments.exp3_full": (38, ["-m", "mpinde.experiments.exp3_full"]),
     # 11 -> 18, re-measured 2026-07-29 by `_discover()`. `_selfcheck` asserted
     # `all(not c.impl().implemented for c in grid)` -- a statement about the *world*, true
     # only while nothing was implemented, and falsified by two CORRECT changes (`em_nll` +
@@ -198,13 +234,36 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
     # not according to each tier's ground truth, not globally), `n_implemented` is asserted
     # against `Cell.impl()`, and the testbed-geometry block now pins `state_dim`/`noise_dim`
     # and the model `from_config` builds against the instantiated system.
-    "mpinde.experiments.grid": (30, ["-m", "mpinde.experiments.grid"]),
+    # 30 -> 35 on 2026-08-14 with the extrapolation arm: it is counted separately from the
+    # swept grid (it is `kind="grid"` but is Tier 1 / headline-loss / EXTRAP_ANCHORS only, so
+    # folding it into the 1200 pin would turn that pin into a total that absorbs anything),
+    # its size and testbed are pinned, and -- the one that matters -- a restricted cell must
+    # NOT share a config hash with its unrestricted twin, or the arm and the thing it is
+    # compared against would be one training run.
+    "mpinde.experiments.grid": (35, ["-m", "mpinde.experiments.grid"]),
     # 12 -> 25, re-measured 2026-07-27 13:41. The block was thickened at 13:37 by the agent
     # that owns experiments/; caught within minutes by
     # test_no_assert_count_floor_has_drifted_below_its_block, which is the third instance
     # of this drift (after exp3_full 21->27 and costing 13->18) and the first the gate
     # found on its own rather than a human re-running the count.
-    "mpinde.experiments.power": (25, ["-m", "mpinde.experiments.power"]),
+    # 25 -> 49 on 2026-08-14 with the interaction contrast (blocks 15-24). The superseded
+    # closure rule fires on exactly-additive data -- `gap` equals the weaker main effect, so
+    # no threshold on it could have separated closure from additivity -- and block 15 is the
+    # assertion a mutation reverting to that rule must fail. The other new blocks pin what
+    # the maths says and the code must not drift from: the S == -mean(I) identity that lets
+    # this reuse `paired_gap` unchanged, the lower-is-better sign convention, the two-scale
+    # conjunction against both one-scale false verdicts, SD(S)/SD(gap) = sqrt(2), the
+    # 2^(1-n) = 0.0625 > alpha floor at n=5 that keeps `p_signflip` out of every gate, and
+    # the `seed_band(None) == "infeasible"` trap that would otherwise print "under-powered"
+    # for a cleanly resolved additive result.
+    # 48 -> 55 on 2026-08-14 (second amendment): the FLOOR GUARD, block 25. Pinned on the
+    # Experiment-2 pilot's own four cells, which is the data that exposed the hole: the rule
+    # returned ANTAGONISTIC with a tight interval on a contrast whose additive prediction was
+    # 33x BELOW the score's null floor, i.e. unattainable. The block asserts the SAME numbers
+    # now return FLOOR_LIMITED, that the reason names the 33x ratio, and -- both directions --
+    # that a resolved quartet still returns SYNERGY and that null_floor=0 restores the old
+    # behaviour exactly, so the guard is neither dead nor a blanket refusal.
+    "mpinde.experiments.power": (55, ["-m", "mpinde.experiments.power"]),
     "mpinde.metrics": (4, ["-c", "from mpinde.metrics import _selfcheck; _selfcheck()"]),
     "mpinde.metrics.deterministic": (10, ["-m", "mpinde.metrics.deterministic"]),
     # 8 -> 9 in v0.7: the entropic-estimator section of the block was replaced by an

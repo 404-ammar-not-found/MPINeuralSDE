@@ -1,0 +1,198 @@
+#!/usr/bin/env python
+r"""Does MPINeuralSDE extrapolate better?  Axis 1, resolved by distance from training support.
+
+Paper section: §6 axis 1, §8.1 (every number traces to a committed run directory), §8.7.
+
+    python scripts/run_extrapolation.py --epochs 1000 --seeds 0 1 2
+    python scripts/run_extrapolation.py --ic-region upper_basin     # the cross-basin arm
+
+WHY A SEPARATE RUNNER AND NOT ``six_axis_report``
+=================================================
+The six-axis report answers six questions and costs ~56 min per cell at pilot settings,
+almost all of it in axis 2's and axis 3a's ``t_long`` rollouts (512 paths x 4,000 steps).
+**The extrapolation question lives entirely in axis 1**, whose ICs are already stratified by
+distance from the training support (``evaluation.EXTRAP_STRATA``).  This runner evaluates
+exactly that stratification, on the same rollout and through the same helpers
+(:func:`~mpinde.experiments.evaluation._stratified_ics`, ``_finite_paths``, ``_relative_mse``),
+so a number here is the same number the graded pipeline would report -- it is a *subset* of
+the six axes, never a substitute, and it is labelled as such in the artefact.
+
+WHAT IS COMPARED, AND ON WHICH NUMBER
+=====================================
+Four cells: ``NeuralSDE`` / ``+phys`` / ``+MIC`` / ``MPINeuralSDE``, matched seeds (CRN).
+
+* **Cross-cell, at a fixed stratum** -- the raw ``oos_mse``.  The ground truth is identical
+  across cells there, so the state scale divides out of the difference.  This is the
+  comparison the headline claim rests on.
+* **Cross-stratum, within one cell** -- ``rel_mse = MSE / E||z_true||^2`` and nothing else.
+  Exterior ICs sit at several times the radius of interior ones, so their trajectories have a
+  larger second moment *before any model error*: on the first stratified run the raw
+  interior->exterior degradation was 15x and the scale-free one 3.5x.
+
+Non-finite paths are censored per stratum and the rate is reported, never allowed to delete
+the row (``evaluation._finite_paths``): a model that diverges outside its training support is
+the interesting case, and losing it to a ``nan`` would be survivorship bias in the ledger.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import torch
+
+from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
+from mpinde.core.ic_samplers import IC_REGIONS, HalfSpaceSampler, MICSampler, UniformSampler
+from mpinde.core.ledger import LEDGER_PATH, RUNS_ROOT, open_run
+from mpinde.core.seeding import split_context, split_stream
+from mpinde.experiments.evaluation import (
+    _finite_paths,
+    _relative_mse,
+    _stratified_ics,
+    _stratum_bounds,
+)
+from mpinde.metrics import deterministic
+from mpinde.sde.brownian import BrownianSpec
+from mpinde.sde.model import MPINeuralSDE
+from mpinde.sde.solvers import SDESolver
+from mpinde.sde.train import train
+from mpinde.systems.sde.double_well_2d import DoubleWell2D
+
+#: The four cells of the 2x2, as (label, physics anchor, MIC).  ``phys=None`` means the
+#: physics term is absent from the objective, not merely down-weighted.
+CELLS: tuple[tuple[str, str | None, bool], ...] = (
+    ("NeuralSDE", None, False),
+    ("NeuralSDE+phys", "drift", False),
+    ("NeuralSDE+MIC", None, True),
+    ("MPINeuralSDE", "drift", True),
+)
+
+
+def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
+              ic_region: str, n_ics: int, n_paths: int, dt_eval: float) -> RunConfig:
+    """One cell's config.  Everything not named by the cell is a dataclass default."""
+    return RunConfig(
+        name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
+        method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
+                else "NeuralSDE+MIC" if mic else "NeuralSDE"),
+        system="double_well_2d",
+        notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
+        core=replace(
+            CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
+            mic=mic, ic_sampler="mic" if mic else "uniform",
+            ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
+        ),
+        sde=replace(
+            SDEConfig(), data_loss="em_nll", continuity_loss="lna",
+            physics_anchor=phys or "drift",
+            lambda_phys=0.0 if phys is None else SDEConfig().lambda_phys,
+            weighting="gradnorm",
+        ),
+        eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
+    )
+
+
+def sampler_for(cfg: RunConfig) -> Any:
+    """The training IC curriculum this cell runs under -- the runner builds it, as elsewhere."""
+    lo, hi = cfg.core.ic_low, cfg.core.ic_high
+    base: Any = None
+    if cfg.core.mic:
+        edge = max(abs(v) for v in (*lo, *hi))
+        base = MICSampler(low=lo, high=hi, log_low=(1e-3,) * cfg.core.state_dim,
+                          log_high=(edge,) * cfg.core.state_dim, signed=True)
+    if cfg.core.ic_region != "full":
+        normal, offset = IC_REGIONS[cfg.core.ic_region]
+        base = HalfSpaceSampler(base or UniformSampler(lo, hi), normal=normal, offset=offset)
+    return base
+
+
+def evaluate_strata(model: MPINeuralSDE, system: DoubleWell2D, cfg: RunConfig) -> dict[str, Any]:
+    """Axis 1 per stratum, on ONE rollout, under common random numbers.
+
+    CRN: a single ``BrownianInterval`` drives the model and the ground truth, so the
+    difference is a strong error rather than two independent samples -- the same declaration
+    ``six_axis_report`` makes, and the reason a pathwise metric is admissible at all (§9).
+    """
+    device, dtype = torch.device(cfg.core.device), getattr(torch, cfg.core.dtype)
+    model = model.to(device=device, dtype=dtype).eval()
+    system = system.to(device=device, dtype=dtype)
+    ev = cfg.eval
+    ics, labels = _stratified_ics(
+        cfg, ev.n_ics, split_context("val").fork(split_stream("val", "held_out_ics")),
+        device, dtype,
+    )
+    z0 = ics.repeat_interleave(ev.n_paths, dim=0)
+    path_strata = [s for s in labels for _ in range(ev.n_paths)]
+    ts = torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs, device=device, dtype=dtype)
+    spec = BrownianSpec(size=(int(z0.shape[0]), system.noise_dim), t0=cfg.core.t0,
+                        t1=cfg.core.t1, stream="eval:extrap", dt=ev.dt_eval)
+    ctx = split_context("val")
+    bm = spec.build(ctx, device=device, dtype=dtype)
+    solver = SDESolver(method=ev.solver, dt=ev.dt_eval)
+    with torch.no_grad():
+        pred = solver.integrate(model, z0, ts, bm=bm)
+        true = solver.integrate(system, z0, ts, bm=bm)
+
+    bands = {n: [lo, hi] for n, lo, hi in _stratum_bounds(cfg)}
+    out: dict[str, Any] = {"strata": {}, "bands": bands}
+    for name in dict.fromkeys(labels):
+        sel = torch.tensor([s == name for s in path_strata], device=pred.device)
+        p, t, drop = _finite_paths(pred[:, sel], true[:, sel])
+        row: dict[str, Any] = {"n_paths": int(sel.sum()), "nonfinite_frac": drop}
+        if p.shape[1]:
+            row["oos_mse"] = deterministic.oos_mse(p, t, comparison="crn").value
+            r = _relative_mse(p, t)
+            row["rel_mse"], row["rel_mse_mc"] = r.value, r.mc_stderr
+        out["strata"][name] = row
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--epochs", type=int, default=1000)
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--ic-region", default="full", choices=("full", "upper_basin"))
+    ap.add_argument("--n-ics", type=int, default=32)
+    ap.add_argument("--n-paths", type=int, default=64)
+    ap.add_argument("--dt-eval", type=float, default=0.01)
+    ap.add_argument("--out", default="runs/extrapolation.json")
+    ap.add_argument("--runs-root", default=str(RUNS_ROOT))
+    ap.add_argument("--ledger", default=str(LEDGER_PATH))
+    args = ap.parse_args(argv)
+
+    system = DoubleWell2D(sigma=0.5)
+    rows: list[dict[str, Any]] = []
+    for seed in args.seeds:
+        for label, phys, mic in CELLS:
+            cfg = build_cfg(label, phys, mic, seed, epochs=args.epochs,
+                            ic_region=args.ic_region, n_ics=args.n_ics,
+                            n_paths=args.n_paths, dt_eval=args.dt_eval)
+            t0 = time.perf_counter()
+            with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
+                res = train(cfg.method, system, cfg, run=run, f_phys=system,
+                            ic_sampler=sampler_for(cfg))
+                model = MPINeuralSDE.from_config(cfg)
+                model.load_state_dict(res.best_state)
+                strata = evaluate_strata(model, system, cfg)
+                row = {"cell": label, "seed": seed, "ic_region": args.ic_region,
+                       "epochs": args.epochs, "best_val_mse": res.best_val_mse,
+                       "seconds": time.perf_counter() - t0, **strata}
+                run.log(**{f"extrap_{k}": v for k, v in strata["strata"].items()})
+            rows.append(row)
+            s = strata["strata"]
+            print(f"  seed {seed} {label:16s} val {res.best_val_mse:.5f} | " +
+                  " ".join(f"{n}={s[n].get('oos_mse', float('nan')):.4g}"
+                           f"({s[n]['nonfinite_frac']:.0%}nf)" for n in s) +
+                  f" | {row['seconds']:.0f}s", flush=True)
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    print(f"\nwrote {args.out}  ({len(rows)} rows)")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
