@@ -72,6 +72,7 @@ __all__ = [
     "FixedWeights",
     "GradNormBalancer",
     "NTKBalancer",
+    "PinnedTerms",
     "UncertaintyWeights",
     "Weighting",
 ]
@@ -414,3 +415,76 @@ class UncertaintyWeights(Weighting):
         """``sum_i [ 1/2 e^{-s_i} L_i + 1/2 s_i ]`` -- the weighted sum plus the normaliser."""
         weighted = super().forward(terms, params=params)
         return weighted + 0.5 * self._clamped().sum()
+
+
+class PinnedTerms(Weighting):
+    r"""Wrap an adaptive weighting, holding named terms at **fixed** ``lambda``.
+
+    WHY THIS EXISTS (2026-08-19, measured).  Every adaptive strategy here answers §4 F7: a
+    likelihood in nats and a squared residual in state^2 have no scale-free ratio, so a
+    hand-set :math:`\lambda_{\text{phys}}` cannot transfer.  **That argument does not apply to
+    the L1 penalty.**  ``lambda_reg`` is not a competing objective whose scale must be
+    discovered; it is a deliberately tiny coefficient (:math:`10^{-5}`, inherited from the
+    published ODE recipe) whose entire purpose is to be negligible against the data term.
+    Gradient-balancing it against the data loss *asks the optimiser to make the penalty
+    matter as much as the fit*, which is a category error, and it is not a small one.
+
+    Measured on the plain-NeuralSDE baseline (Tier 1, seed 0, 300 epochs, identical
+    otherwise):
+
+    ============  ==============  ===================  ==========================
+    weighting     best val MSE    ``||theta||_1``      ``lambda_reg``
+    ============  ==============  ===================  ==========================
+    ``gradnorm``  0.6855          2787 -> 178          0.903 -> 0.090
+    **pinned**    **0.0397**      2787 -> 2224         :math:`10^{-5}` throughout
+    ============  ==============  ===================  ==========================
+
+    A **17x** difference in the reported metric, and the mechanism is visible in the terms:
+    under ``gradnorm`` the data loss *stagnates* (-1.073 -> -1.048 over 300 epochs) while
+    :math:`\|\theta\|_1` is driven down by a factor of 16 -- the network is regularised
+    toward zero and never fits.  Pinned, the data loss improves (-1.073 -> -1.200) and the
+    weights survive.  Over 1000 epochs the unpinned baseline drives ``reg`` from 2782 to
+    **0.895** -- a 3100x collapse -- and its validation MSE plateaus at 1.7 while every cell
+    carrying a second physics or continuity term reaches 0.037.  That asymmetry is what made
+    the plain baseline look catastrophically worse than every treatment: **it was not a
+    weaker method, it was a crippled control**, and every contrast measured against it
+    inherited the defect.
+
+    The wrapper is deliberately general rather than an ``if name == "reg"`` branch inside
+    :func:`~mpinde.sde.train._build_weighting`: which terms are regularisers and which are
+    objectives is a property of the *objective*, not of the balancer, and a future penalty
+    term (a spectral norm, a monotonicity barrier) belongs on the same footing.
+
+    Args:
+        inner: the adaptive weighting, constructed over the terms that *should* be balanced.
+        pinned: ``term -> lambda``, held constant.  Must be disjoint from ``inner.names``.
+
+    Raises:
+        ValueError: if ``pinned`` overlaps ``inner.names``, or is empty.
+    """
+
+    name = "pinned"
+
+    def __init__(self, inner: Weighting, pinned: Mapping[str, float]) -> None:
+        if not pinned:
+            raise ValueError("pinned must be non-empty; use the inner weighting directly")
+        overlap = set(pinned) & set(inner.names)
+        if overlap:
+            raise ValueError(
+                f"terms {sorted(overlap)} are both pinned and adaptively balanced; a term "
+                "has one weight or the other, never both"
+            )
+        super().__init__(tuple(inner.names) + tuple(pinned))
+        self.inner = inner
+        self._pinned = dict(pinned)
+
+    def lambdas(self, terms: Mapping[str, Tensor], params: Sequence[Tensor]) -> dict[str, Tensor]:
+        # The inner balancer sees ONLY its own terms: handing it the pinned ones would put
+        # them back into the normalisation it is being kept out of.
+        ref = next(iter(terms.values()))
+        out: dict[str, Tensor] = dict(
+            self.inner.lambdas({k: terms[k] for k in self.inner.names}, params)
+        )
+        for key, value in self._pinned.items():
+            out[key] = torch.as_tensor(value, dtype=ref.dtype, device=ref.device)
+        return out

@@ -119,6 +119,7 @@ from mpinde.core.weighting import (
     FixedWeights,
     GradNormBalancer,
     NTKBalancer,
+    PinnedTerms,
     UncertaintyWeights,
     Weighting,
 )
@@ -565,6 +566,18 @@ def _check_implemented(field_name: str, value: str) -> None:
     )
 
 
+#: Loss terms held at a FIXED lambda even under an adaptive weighting, mapped to the
+#: `SDEConfig` field that supplies it.  A *regulariser* -- a term whose job is to be small
+#: relative to the objective -- must not be gradient-balanced against the objective, because
+#: balancing means "make this matter as much as the data" and that is the opposite of what a
+#: 1e-5 coefficient is for.  See `core.weighting.PinnedTerms` for the 17x measurement.
+#:
+#: `phys`, `cont` and `coupling` are deliberately NOT here: those are genuine objectives whose
+#: scale relative to a likelihood is unknown, which is the whole of §4 F7 and the reason the
+#: adaptive strategies exist at all.
+_PINNED_TERMS: dict[str, str] = {"reg": "lambda_reg"}
+
+
 def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
     """The §4 F7 lambda strategy over the *active* terms only.
 
@@ -594,12 +607,30 @@ def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
                 "is that this term does something, and an inert knob cannot show it."
             )
         return FixedWeights({k: weights[k] for k in names})
+    # The L1 penalty is PINNED at `lambda_reg`, never adaptively balanced -- see
+    # `core.weighting.PinnedTerms` for the measurement that forced this (17x on the baseline's
+    # validation MSE). Adaptive weighting exists for the F7 units problem between a likelihood
+    # and a squared residual; ||theta||_1 has no such problem and is meant to be negligible,
+    # so balancing it against the data term asks the optimiser to make the penalty matter as
+    # much as the fit. `adaptive` is the term list the balancer actually sees.
+    adaptive = tuple(n for n in names if n not in _PINNED_TERMS)
+    pinned = {n: getattr(cfg.sde, _PINNED_TERMS[n]) for n in names if n in _PINNED_TERMS}
+    if not adaptive:
+        # Nothing left to balance (a run carrying only the penalty). Fixed weights are then
+        # the honest description of what is happening, rather than a balancer over one term.
+        return FixedWeights(pinned)
+
+    inner: Weighting
     if name == "gradnorm":
-        return GradNormBalancer(names, ref="data")
-    if name == "ntk":
-        return NTKBalancer(names)
-    if name == "uncertainty":
-        return UncertaintyWeights(names)
+        inner = GradNormBalancer(adaptive, ref="data")
+    elif name == "ntk":
+        inner = NTKBalancer(adaptive)
+    elif name == "uncertainty":
+        inner = UncertaintyWeights(adaptive)
+    else:
+        inner = None  # type: ignore[assignment]
+    if inner is not None:
+        return PinnedTerms(inner, pinned) if pinned else inner
     raise ValueError(
         f"cfg.sde.weighting={name!r} must be one of ('fixed', 'gradnorm', 'ntk', "
         "'uncertainty') -- see core/weighting.py"
