@@ -112,6 +112,7 @@ from torch import Tensor, nn
 __all__ = [
     "BROWNIAN_STREAMS",
     "DIFFUSION_HEADS",
+    "IC_REGION_NAMES",
     "IC_SAMPLERS",
     "NOISE_TYPES",
     "SDE_TYPES",
@@ -123,6 +124,7 @@ __all__ = [
     "HasHamiltonian",
     "HasPotential",
     "HasStationaryLogDensity",
+    "ICRegionName",
     "ICSamplerName",
     "Loss",
     "Metric",
@@ -148,6 +150,15 @@ DiffusionHeadName = Literal["scalar", "diagonal", "cholesky", "rectangular"]
 #: always constructed by the caller.  The vocabulary lives here so config cannot drift
 #: from what ``core.ic_samplers`` actually implements.
 ICSamplerName = Literal["uniform", "mic", "occupation", "annealed"]
+#: Named restrictions of the *training* IC support (§5 Tier 1, §6 axis 1).  ``"full"`` is the
+#: registered default and the whole box.  Any other value names a row of
+#: ``core.ic_samplers.IC_REGIONS`` and makes the training curriculum cover only part of the
+#: state space -- which is what turns the evaluation's out-of-support strata from a
+#: measurement of "unseen ICs" into a measurement of **extrapolation**.  Without a restricted
+#: region the held-out set is drawn from the training distribution's own support and the
+#: cross-basin stratum is empty by construction, because a box symmetric about the separatrix
+#: puts exactly half its mass in each basin.
+ICRegionName = Literal["full", "upper_basin"]
 #: Names a run config may give a Brownian stream (Convention 4).  One per data split, and
 #: closed on purpose: a free-form string lets a typo ("evel") or a copy-paste silently point
 #: evaluation at the training realisation, which is byte-identical, not merely similar.
@@ -160,6 +171,9 @@ NOISE_TYPES: tuple[str, ...] = ("diagonal", "scalar", "additive", "general")
 WRAPPERS: tuple[str, ...] = ("none", "sigmoid", "squared", "clamp", "softclamp")
 DIFFUSION_HEADS: tuple[str, ...] = ("scalar", "diagonal", "cholesky", "rectangular")
 IC_SAMPLERS: tuple[str, ...] = ("uniform", "mic", "occupation", "annealed")
+#: Runtime twin of :data:`ICRegionName`, for ``config._check_in``.  Same reason as
+#: :data:`IC_SAMPLERS`: a typo here would name a run trained on a different support.
+IC_REGION_NAMES: tuple[str, ...] = ("full", "upper_basin")
 BROWNIAN_STREAMS: tuple[str, ...] = ("train", "val", "eval")
 
 

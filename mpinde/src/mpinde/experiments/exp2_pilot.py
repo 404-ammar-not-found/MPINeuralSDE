@@ -30,7 +30,7 @@ Needs Tier 3, where the CLE gives the coupling a hard analytic target.  See
 structural reasons it reports rather than works around, and the pilot downgrades any
 ``GO`` to ``CONDITIONAL`` because the headline claim is untested.
 
-The decision rule is docs/preregistration.md P1-P5, and nothing else
+The decision rule is docs/preregistration.md P1-P6, and nothing else
 ==================================================================
 
 Every branch of :func:`_decide` is one of the five registered rules, named by its ``P``
@@ -143,6 +143,7 @@ from mpinde.experiments.evaluation import six_axis_report
 from mpinde.experiments.exp3_full import run_config
 from mpinde.experiments.grid import HEADLINE_DATA_LOSS, Cell, Testbed, testbed
 from mpinde.experiments.power import (
+    PRIMARY_INTERACTION_SCALE,
     SEEDS_INFEASIBLE,
     SEEDS_REGISTERED,
     GapStat,
@@ -446,14 +447,14 @@ class CellRun:
 
 @dataclass(frozen=True)
 class RuleOutcome:
-    """One registered rule (docs/preregistration.md P1-P5), evaluated.
+    """One registered rule (docs/preregistration.md P1-P6), evaluated.
 
     Exists so that every rule is answered on every run.  A pilot that reports only the rule
     that fired cannot be checked against its registration, and a rule that is never printed
     is a rule that can quietly stop being evaluated.
 
     Attributes:
-        rule: ``"P1"`` ... ``"P5"``.
+        rule: ``"P1"`` ... ``"P6"``.
         status: ``"pass"`` (the threshold was not met), ``"fire"`` (it was, and the
             registered consequence applies), or ``"unavailable"`` (the rule could not be
             evaluated -- which is never a pass and blocks a bare ``GO``).
@@ -486,7 +487,7 @@ class PilotVerdict:
         null_floor: measured truth-vs-truth score and its error -- the score's own
             resolution limit.
         cost: measured wall-clock and the single stated extrapolation.
-        rules: every registered rule's :class:`RuleOutcome`, keyed ``"P1"``..``"P5"``.
+        rules: every registered rule's :class:`RuleOutcome`, keyed ``"P1"``..``"P6"``.
         axes3: the P4 gaps on axes 3a and 3b, keyed by axis, or absent when unavailable.
         caveats: the epistemic limits, carried in the object so they cannot be dropped by a
             reader who only looks at :attr:`verdict`.
@@ -660,7 +661,7 @@ class PilotVerdict:
                 f"{self.coupling['axis5_better']} (won by construction; see "
                 f"_cle_residual_score)",
             ]
-        lines += ["", "REGISTERED DECISION RULES (docs/preregistration.md P1-P5)"]
+        lines += ["", "REGISTERED DECISION RULES (docs/preregistration.md P1-P6)"]
         for key in sorted(self.rules):
             r = self.rules[key]
             lines.append(f"  {r.rule} [{r.status.upper():<11}] {r.detail}")
@@ -1385,7 +1386,14 @@ _CAVEATS = (
 #: the closure comparison a comparison between Neural ODEs (P1), an unmeasurable or
 #: wrong-signed gap makes the seed arithmetic meaningless (P2), and P4 asks whether the
 #: axis-1 *win* is real, so it can only be read once there is one.
-_RULE_PRIORITY = ("P1", "P2", "P4", "P3", "P5")
+#:
+#: **P6 is last, deliberately.**  :func:`_decide` reports the *first* rule here whose status
+#: is ``fire`` or ``unavailable``, and P6 fires on three of its four verdicts -- everything
+#: except a clean synergy.  Placed any earlier it would become the pilot's standing answer
+#: and permanently mask P4 (metric gaming, the §9 falsifier) and P3 (the untested §3
+#: headline), which are findings about whether the numbers mean anything at all.  P6 refines
+#: what a real effect *is*; the rules above it ask whether there is anything to refine.
+_RULE_PRIORITY = ("P1", "P2", "P4", "P3", "P5", "P6")
 
 
 def _p5_cost(spec: PilotSpec, seeds_required: int | None) -> RuleOutcome:
@@ -1514,7 +1522,7 @@ def _evaluate_rules(
     null_floor: dict[str, float],
     axes3: dict[str, GapStat],
 ) -> dict[str, RuleOutcome]:
-    """Evaluate **all five** registered rules, whatever any of them says.
+    """Evaluate **all six** registered rules, whatever any of them says.
 
     Pure: it reads measurements and returns outcomes.  Every branch here is a line of
     docs/preregistration.md §5's table and is named by its ``P`` number, which is what makes
@@ -1580,6 +1588,9 @@ def _evaluate_rules(
 
     # -- P5: does the projected cost fit the money budget? --
     rules["P5"] = _p5_cost(spec, None if power is None else power.seeds_required)
+
+    # -- P6: is the effect a closure, or additive? (2026-08-14 amendment.) --
+    rules["P6"] = _p6(power)
     return rules
 
 
@@ -1706,8 +1717,108 @@ def _p4(power: PowerResult | None, axes3: dict[str, GapStat]) -> RuleOutcome:
     )
 
 
+def _p6(power: PowerResult | None) -> RuleOutcome:
+    """P6: is the closure effect a **closure**, or merely additive? (2026-08-14 amendment.)
+
+    P2 asks whether the combined cell beats the better single ingredient.  It cannot answer
+    §6's actual claim, because under pure additivity that gap equals
+    ``min(|a|, |b|)`` -- the *weaker main effect* -- and is strictly positive by
+    construction.  P2 would therefore report a resolvable, correctly-signed, comfortably
+    powered gap on data containing no interaction at all.  P6 reads the 2x2
+    difference-in-differences instead (:func:`mpinde.experiments.power.closure_interaction`).
+
+    **The gate is the noise floor, never a p-value.**  The exact test for this statistic is
+    the sign-flip permutation on the per-seed contrasts, whose smallest attainable two-sided
+    p-value is ``2^(1-n)``.  At the registered five seeds that is **0.0625 > alpha = 0.05**,
+    so significance is unreachable however large the effect; six seeds is the minimum at
+    which alpha is attainable at all.  Registering a rule that cannot fire would be a rule
+    in name only, so ``p_signflip`` is reported and never read here -- the same treatment
+    :func:`~mpinde.experiments.power.n_req_ci_width` gets.
+
+    **The verdict is read from the interaction, never from the band.**  ``required_seeds``
+    returns ``None`` for a non-positive effect and ``seed_band(None)`` is ``"infeasible"``,
+    so a cleanly resolved *additive* result carries the infeasible band.  Reading the band
+    here would print "the design is under-powered" for a result that is in fact a clean
+    measurement of H0-closure being true.
+
+    ``ADDITIVE`` fires as ``CONDITIONAL``, not ``NO-GO``: the grid is still worth running --
+    two main effects that do not interact are a publishable result, and the preregistration
+    registers H0-closure in advance as exactly that.  What it forbids is the *closure*
+    wording, which is why the rule fires rather than passes.
+    """
+    thr = (
+        "S = (phys + mic) - (both + base) exceeds max(seed spread, MC error) on the "
+        f"{PRIMARY_INTERACTION_SCALE} scale, with the raw scale agreeing in sign"
+    )
+    if power is None or power.interaction is None:
+        return RuleOutcome(
+            "P6", "unavailable", "CONDITIONAL", {}, thr,
+            "stage (b) did not run, or ran without the both-off baseline cell, so the 2x2 is "
+            "incomplete and no interaction could be formed. P2's gap is not a substitute: it "
+            "is positive under pure additivity.",
+        )
+    ci = power.interaction
+    p = ci.primary
+    measured: dict[str, Any] = {
+        "verdict": ci.verdict,
+        "primary_scale": p.scale,
+        "S": p.s,
+        "score_null_floor": p.null_floor,
+        "additive_prediction": p.additive_prediction,
+        "best_cell": p.worst_cell,
+        "floor_limited": p.floor_limited,
+        "S_by_scale": {k: v.s for k, v in ci.by_scale.items()},
+        "noise_floor": p.stat.noise_floor,
+        "seed_sd": p.stat.seed_sd,
+        "mc_stderr": p.stat.mc_stderr,
+        "ci_student_t": list(p.ci),
+        "ci_percentile_bootstrap": list(p.ci_bootstrap),
+        "p_signflip_NOT_A_GATE": p.p_signflip,
+        "min_attainable_p": p.min_attainable_p,
+        "seeds_required": p.seeds_required,
+        "seeds_required_conservative": p.seeds_required_conservative,
+        "n_seeds": p.n,
+    }
+    if ci.verdict == "FLOOR_LIMITED":
+        return RuleOutcome(
+            "P6", "fire", "NO-GO", measured, thr,
+            f"the interaction cannot be read at all: {ci.verdict_reason} This is a NO-GO and "
+            "not a CONDITIONAL, because unlike ADDITIVE it is not a statement about the "
+            "method: it says the measurement could not resolve the cells being compared, so "
+            "spending the grid budget would buy the same unreadable contrast at more seeds. "
+            "Seeds do not fix it -- resolution does.",
+        )
+    if ci.verdict == "SYNERGY":
+        return RuleOutcome(
+            "P6", "pass", "CONDITIONAL", measured, thr,
+            f"closure supported: {ci.verdict_reason}. The combination beats what the two "
+            "ingredients separately predict, which is the §6 claim -- not merely beating "
+            "each ingredient, which additivity alone would produce.",
+        )
+    if ci.verdict == "ANTAGONISTIC":
+        return RuleOutcome(
+            "P6", "fire", "CONDITIONAL", measured, thr,
+            f"the ingredients INTERFERE: {ci.verdict_reason}. The combination is worse than "
+            "the additive prediction, so §6's closure wording is not merely unsupported but "
+            "contradicted; report the interference and rename the contribution.",
+        )
+    if ci.verdict == "NULL":
+        return RuleOutcome(
+            "P6", "fire", "CONDITIONAL", measured, thr,
+            f"no closure claim is admissible: {ci.verdict_reason}. Report the interaction "
+            "with its interval on both scales and make no synergy statement.",
+        )
+    return RuleOutcome(
+        "P6", "fire", "CONDITIONAL", measured, thr,
+        f"ADDITIVE, which is registered null hypothesis H0-closure and is a result, not a "
+        f"failure: {ci.verdict_reason}. Physics and MIC each help and do not interact, so "
+        "the grid is still worth running -- but the paper may not use the word closure, and "
+        "the contribution is renamed to the two main effects it actually has.",
+    )
+
+
 def _decide(rules: dict[str, RuleOutcome]) -> tuple[str, str]:
-    """Choose which fired rule to report.  All five were already evaluated.
+    """Choose which fired rule to report.  All six were already evaluated.
 
     Returns ``("GO", ...)`` only when every rule passed: an ``unavailable`` rule is never a
     pass, because "we could not check" and "we checked and it was fine" are different
@@ -1719,14 +1830,17 @@ def _decide(rules: dict[str, RuleOutcome]) -> tuple[str, str]:
             prefix = "" if r.status == "fire" else "NOT EVALUATED -- "
             return (r.verdict_if_fired, f"{r.rule}: {prefix}{r.detail}")
     p2 = rules["P2"].measured
+    p6 = rules["P6"].measured
     return (
         "GO",
-        f"P1-P5 all pass. No variance collapse; the combined cell beats "
+        f"P1-P6 all pass. No variance collapse; the combined cell beats "
         f"{p2.get('rival')!r} by {p2.get('gap', float('nan')):+.5f}, above both the seed "
         f"spread and the Monte-Carlo error; {p2.get('seeds_required')} seeds resolve it at "
-        f"95%/80%, within §6's {SEEDS_REGISTERED}; the winner does not lose the two axes no "
-        "loss sees; the projected cost fits the budget. This is a weak green light -- see "
-        "caveats.",
+        f"95%/80%, within §6's {SEEDS_REGISTERED}; the interaction contrast is "
+        f"S={p6.get('S', float('nan')):+.5f} on the {p6.get('primary_scale')} scale, so the "
+        "effect is a closure and not two additive main effects; the winner does not lose the "
+        "two axes no loss sees; the projected cost fits the budget. This is a weak green "
+        "light -- see caveats.",
     )
 
 
@@ -1812,9 +1926,16 @@ def run_pilot(
         },
     }
 
+    # Measured BEFORE the comparison, not after: `compare_cells` now needs the score's own
+    # resolution to guard the interaction (a contrast between values the score never resolved
+    # is not a finding). It depends only on (spec, system) -- no trained cell -- so moving it
+    # earlier changes nothing it measures.
+    null_floor = _null_floor(spec, system)
+
     axes3: dict[str, GapStat] = {}
     if not p1_fired:
         power = compare_cells(
+            null_floor=abs(null_floor["value"]) + 2.0 * null_floor["mc_stderr"],
             both=[r.score for r in by_cell["both"]],
             phys_only=[r.score for r in by_cell["phys"]],
             mic_only=[r.score for r in by_cell["mic"]],
@@ -1833,8 +1954,6 @@ def run_pilot(
         }
     else:
         coupling = coupling_probe(spec, root=root, ledger=ledger)
-
-    null_floor = _null_floor(spec, system)
 
     total = sum(r.seconds for r in runs)
     per_epoch = total / (len(runs) * spec.epochs)
@@ -1878,24 +1997,39 @@ def run_pilot(
     return out
 
 
-def _fake_power(gap: float, seed_sd: float, mc: float, n: int = 3) -> PowerResult:
+def _fake_power(
+    gap: float, seed_sd: float, mc: float, n: int = 3, interaction: float | None = None
+) -> PowerResult:
     """A :class:`PowerResult` with a prescribed gap, for exercising the rules as a function.
 
     Built through :func:`~mpinde.experiments.power.compare_cells` rather than by hand so the
     fields stay consistent with the real thing: the ``both`` cell is offset from ``phys`` by
     ``gap`` and jittered by ``seed_sd``.
+
+    ``interaction`` prescribes the **raw-scale** contrast
+    ``S = (phys + mic) - (both + base)``, which P6 reads and P2 cannot see.  With
+    ``base = b`` the three other cells are ``phys = b``, ``mic = b + 1``, ``both = b - gap``,
+    so ``S = 1 + gap - offset`` where ``offset`` is how much worse the baseline is; the
+    offset is solved for the requested ``S``.  Default ``gap`` -- a synergistic quartet, so
+    the all-pass fixture stays a GO.  Pass ``0.0`` for the exactly-additive case, which is
+    the one the superseded rule could not distinguish from closure.
     """
+    s_target = gap if interaction is None else interaction
+    offset = 1.0 + gap - s_target
     base = [1.0 + seed_sd * k for k in range(n)]
     return compare_cells(
         both=[v - gap for v in base],
         phys_only=base,
         mic_only=[v + 1.0 for v in base],
-        mc_stderrs={"both": [mc] * n, "phys": [mc] * n, "mic": [mc] * n},
+        baseline=[v + offset for v in base],
+        mc_stderrs={
+            "both": [mc] * n, "phys": [mc] * n, "mic": [mc] * n, "base": [mc] * n,
+        },
     )
 
 
 def _rule_selftest() -> None:
-    """Exercise every branch of the P1-P5 rules on constructed inputs -- no training.
+    """Exercise every branch of the P1-P6 rules on constructed inputs -- no training.
 
     The decision rule is a pure function of measurements, so it is tested as one.  A pilot
     whose rule is only ever exercised by whatever the training happened to produce is a
@@ -1925,9 +2059,9 @@ def _rule_selftest() -> None:
         rules = _evaluate_rules(spec, **args)
         return _decide(rules)[0], rules
 
-    # 1. All five pass -> GO, and every rule was actually evaluated (none missing).
+    # 1. All six pass -> GO, and every rule was actually evaluated (none missing).
     verdict, rules = decide()
-    assert set(rules) == {"P1", "P2", "P3", "P4", "P5"}, sorted(rules)
+    assert set(rules) == {"P1", "P2", "P3", "P4", "P5", "P6"}, sorted(rules)
     # P5 is the only rule that can be non-passing here: `costing.MEASURED_CPU` may not be
     # measured yet, in which case P5 is `unavailable` and the GO is correctly withheld.
     assert verdict == "GO" or rules["P5"].status != "pass", (verdict, rules["P5"].detail)
@@ -2002,6 +2136,50 @@ def _rule_selftest() -> None:
     bad = _axes_3ab(None, DoubleWell2D(), _tier1_cfg(PilotSpec(epochs=12), CELLS["both"], 0),
                     None, 1.0)
     assert math.isnan(bad[0]) and bad[4] != "ok" and bad[4], bad
+    # 11. P6 -- closure vs additivity (2026-08-14 amendment). THE POINT OF THE RULE: P2 and
+    #     P6 must DISAGREE on exactly-additive data. P2 sees a large, clean, correctly-signed,
+    #     comfortably-powered gap, because under additivity that gap is the weaker main
+    #     effect; P6 must refuse to call it closure. A mutation reverting P6 to any function
+    #     of `power.gap` fails here.
+    additive = _fake_power(0.20, 0.001, 0.001, interaction=0.0)
+    r_add = _evaluate_rules(spec, {"headline_collapsed_seeds": 0, "headline_seeds_measured": 3},
+                            additive, ok_coupling, clean, good3)
+    assert r_add["P2"].status == "pass", r_add["P2"].detail  # P2: a clean, resolvable gap
+    assert r_add["P2"].measured["gap"] > 0.1 and r_add["P2"].measured["band"] == "ok"
+    assert r_add["P6"].status == "fire", r_add["P6"].detail  # P6: but NOT a closure
+    # Non-vacuity: P6 must not be firing merely because S is always zero. The synergy
+    # fixture's S is bounded away from its own floor, on the same code path.
+    assert rules["P6"].measured["S"] > 10.0 * rules["P6"].measured["noise_floor"] > 0.0
+    # 12. P6's four verdicts are reachable and distinct, and only SYNERGY passes.
+    assert rules["P6"].status == "pass" and rules["P6"].measured["verdict"] == "SYNERGY"
+    seen = {r_add["P6"].measured["verdict"], rules["P6"].measured["verdict"]}
+    mult = compare_cells(  # multiplicative truth: log-additive, raw reads as antagonism
+        both=[0.30, 0.30, 0.30], phys_only=[0.5, 0.5, 0.5],
+        mic_only=[0.6, 0.6, 0.6], baseline=[1.0, 1.0, 1.0],
+        mc_stderrs={k: [1e-4] * 3 for k in ("both", "phys", "mic", "base")})
+    r_mult = _evaluate_rules(spec, {"headline_collapsed_seeds": 0, "headline_seeds_measured": 3},
+                             mult, ok_coupling, clean, good3)
+    assert r_mult["P6"].measured["verdict"] == "ADDITIVE", r_mult["P6"].measured
+    assert r_mult["P6"].status == "fire" and r_mult["P6"].verdict_if_fired == "CONDITIONAL"
+    seen.add(r_mult["P6"].measured["verdict"])
+    assert {"SYNERGY", "ADDITIVE", "NULL"} <= seen, seen  # three distinct branches exercised
+    # 13. P6 is UNAVAILABLE, never a pass, when the 2x2 is incomplete -- which is what an
+    #     omitted `baseline` produces, and is the state the whole repo was in before today.
+    no_base = compare_cells(both=[0.8, 0.8, 0.8], phys_only=[1.0, 1.0, 1.0],
+                            mic_only=[1.0, 1.0, 1.0])
+    assert _p6(no_base).status == "unavailable" and _p6(None).status == "unavailable"
+    assert decide(power=no_base)[0] != "GO", "an unevaluated closure test cannot license spend"
+    # 14. P6 is LAST: a fired P4 (metric gaming) must still be the reported verdict even when
+    #     P6 has also fired. Placed earlier, P6 would mask P4 and P3 on almost every real run.
+    v_both, r_both = decide(power=additive, axes3=bad3)
+    assert r_both["P4"].status == "fire" and r_both["P6"].status == "fire"
+    assert (v_both, _decide(r_both)[1][:3]) == ("NO-GO", "P4:"), (v_both, _decide(r_both)[1])
+    assert _RULE_PRIORITY[-1] == "P6", _RULE_PRIORITY
+    # 15. P6 reads the NOISE FLOOR, never `seed_band` and never the p-value. At n=3 the
+    #     sign-flip floor is 0.25, so no p-value could ever clear alpha here -- and the rule
+    #     still returns a verdict, which is only possible if it never consulted one.
+    assert r_add["P6"].measured["min_attainable_p"] > 0.05, r_add["P6"].measured
+    assert r_mult["P6"].measured["p_signflip_NOT_A_GATE"] >= 0.0
     print("OK -- exp2_pilot rule self-test passed")
 
 
@@ -2119,7 +2297,7 @@ def _selftest(root: str | Path | None = None) -> None:  # pragma: no cover - run
                 resid = c["cle_residual_mean"]
                 assert all(math.isfinite(v) for v in resid.values()), resid
                 assert c["axis5_better"] == (resid["drift_diffusion"] < resid["drift"])
-            assert set(out.rules) == {"P1", "P2", "P3", "P4", "P5"}, sorted(out.rules)
+            assert set(out.rules) == {"P1", "P2", "P3", "P4", "P5", "P6"}, sorted(out.rules)
             assert out.reason.startswith(tuple(out.rules)) or out.verdict == "GO", out.reason
             if not out.collapse["short_circuited"]:
                 assert out.power is not None and out.power.n_seeds == 2

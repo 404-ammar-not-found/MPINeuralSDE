@@ -553,12 +553,20 @@ def compare(
     return sorted(quotes, key=lambda q: q.gbp)
 
 
-#: The §6 grid as ``experiments.grid.enumerate_cells`` actually enumerates it: 1,400, not the
+#: The §6 grid as ``experiments.grid.enumerate_cells`` actually enumerates it: 1,420, not the
 #: 1,380 of the specification's arithmetic (5 anchors x 2 MIC x 6 losses + 9 baselines)
 #: x 5 seeds x 4 testbeds.  Written as the number the runner will produce, because that
 #: is the number that gets billed.  Verified against ``enumerate_cells`` in :func:`_selftest`.
-FULL_GRID = 1400
-TIER1_ONLY = FULL_GRID // 4
+#:
+#: 1,400 -> 1,420 on 2026-08-14: the extrapolation arm (``grid.EXTRAP_*``) adds 20 Tier-1
+#: cells -- the closure quartet retrained on a restricted IC support.  They are additional
+#: runs, not a re-labelling: restricting the training support changes ``config_hash``, which
+#: is the point (an arm cell and its full-support twin are different experiments and are
+#: compared against each other), so they are billed.
+FULL_GRID = 1420
+#: Tier 1's share.  No longer ``FULL_GRID // 4``: the arm is Tier 1 only, so the four tiers
+#: are not equal any more and the old division would have under-counted Tier 1 by 15 runs.
+TIER1_ONLY = (FULL_GRID - 1400) + 1400 // 4
 
 
 def report(budget_gbp: float = 50.0, *, basis: Basis = MEASURED_CPU) -> str:

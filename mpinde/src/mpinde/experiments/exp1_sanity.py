@@ -88,6 +88,11 @@ from mpinde.experiments.evaluation import (
     W2_MAX_SAMPLES,
     AdmissibilityError,
     SixAxisReport,
+    _finite_paths,
+    _stratified_ics,
+    _stratum_bounds,
+    _support_box,
+    _uniform_ics,
     check_admissible,
     evaluate_run,
     peak_memory_bytes,
@@ -305,6 +310,7 @@ def _selfcheck() -> None:
     from types import SimpleNamespace
 
     from mpinde.core.config import CoreConfig, RunConfig
+    from mpinde.core.ic_samplers import IC_REGIONS
     from mpinde.core.ledger import GitProvenance
 
     cfg = RunConfig(core=_replace(CoreConfig(), epochs=3))
@@ -365,6 +371,84 @@ def _selfcheck() -> None:
     assert rejects(ok_run, report(), SimpleNamespace(g_norm_trajectory=[]),
                    "mandatory in every run"), "§4 F2: a missing g_norm_trajectory was accepted"
     assert rejects(ok_run, short, train_ok, "['5', '6']"), "§6: two missing axes were accepted"
+
+    # §8.3: the evaluation ICs are ONE set, shared by every method and every seed.  Until
+    # 2026-08-14 `six_axis_report` drew them from `cfg.core.seed`, so each seed replicate was
+    # scored on a different set -- which is not a held-out set in the registered sense, and
+    # which silently de-paired the closure comparison (`experiments.power` is a paired
+    # analysis and part of its "paired" difference was between-IC-set noise).  Asserted here
+    # rather than in the evaluation module because this is the block that proves the pipeline
+    # emits an admissible row, and a per-seed evaluation set makes the row inadmissible.
+    import torch as _torch
+
+    from mpinde.core.seeding import split_context, split_stream
+
+    _dev, _dt = _torch.device("cpu"), _torch.float32
+    _stream = split_stream("val", "held_out_ics")
+    _ics = [
+        _uniform_ics(_replace(cfg, core=_replace(cfg.core, seed=s)), 16,
+                     generator=split_context("val").fork(_stream), device=_dev, dtype=_dt)
+        for s in (0, 1, 4)
+    ]
+    assert all(_torch.equal(_ics[0], other) for other in _ics[1:]), (
+        "§8.3: the evaluation ICs moved with cfg.core.seed, so the seed replicates of one "
+        "cell were scored on different inputs"
+    )
+    # Non-vacuity: the assertion above must not be passing because the draw is degenerate.
+    assert _ics[0].shape == (16, cfg.core.state_dim) and _ics[0].std() > 0.0, _ics[0]
+    # ...and the val split must genuinely be a different stream from the train one, or
+    # "held out" is a comment rather than a property.
+    assert split_context("val").seed != cfg.core.seed, "the val split collides with the run seed"
+
+    # §6 axis 1 stratification (2026-08-14).  The claim this project makes is extrapolation
+    # across initial conditions; before today every axis-1 number was computed on ICs drawn
+    # from the SAME box the training sampler uses, which grades generalisation inside the
+    # support.  These assertions pin the three things that make the distinction real.
+    _grid_cfg = _replace(cfg, system="double_well_2d")
+    _bands = _stratum_bounds(_grid_cfg)
+    _centre, _half = _support_box(_grid_cfg)
+    _ics_s, _labels = _stratified_ics(
+        _grid_cfg, 32, generator=split_context("val").fork(_stream), device=_dev, dtype=_dt
+    )
+    # (a) every IC lands in the band it is labelled with -- otherwise "exterior" is a name,
+    #     not a region, and the extrapolation column would grade the wrong points.
+    _radius = ((_ics_s.double() - _centre) / _half).abs().amax(dim=-1)
+    for _name, _lo, _hi in _bands:
+        _sel = [i for i, s in enumerate(_labels) if s == _name]
+        assert _sel, f"stratum {_name} is empty; a stratum present in the bands must be drawn"
+        _r = _radius[_sel]
+        assert bool(((_r > _lo - 1e-9) & (_r <= _hi + 1e-9)).all()), (_name, _lo, _hi, _r)
+    # (b) the exterior stratum exists and reaches genuinely outside the training support --
+    #     non-vacuity: with `EXTRAP_ABS_MAX` empty this whole feature degrades to "unseen ICs
+    #     inside the box", which is the state being fixed.
+    assert "exterior" in {b[0] for b in _bands}, _bands
+    assert float(_radius.max()) > 1.0, "no evaluation IC lies outside the training support"
+    # (c) the cross-basin stratum exists IFF training was restricted, and is the exact
+    #     complement of the training region.  Under the registered `ic_region="full"` it must
+    #     be ABSENT, not empty: the box is symmetric about the separatrix, so "a basin no
+    #     training IC came from" names a region that does not exist and reporting an empty
+    #     column would dress that vacuity up as a measurement.  Measured on the real
+    #     samplers: P(u > 0) = 0.4972 unrestricted, 1.0000 restricted.
+    assert "cross_basin" not in _labels, "cross_basin is vacuous at ic_region='full'"
+    _restricted = _replace(_grid_cfg, core=_replace(_grid_cfg.core, ic_region="upper_basin"))
+    _ics_r, _labels_r = _stratified_ics(
+        _restricted, 32, generator=split_context("val").fork(_stream), device=_dev, dtype=_dt
+    )
+    assert "cross_basin" in _labels_r, _labels_r
+    _normal, _offset = IC_REGIONS["upper_basin"]
+    _u = (_ics_r.double() * torch.tensor(_normal, dtype=torch.float64)).sum(-1)
+    _cross = [i for i, s in enumerate(_labels_r) if s == "cross_basin"]
+    _inside = [i for i, s in enumerate(_labels_r) if s in ("interior", "boundary")]
+    assert bool((_u[_cross] <= _offset).all()), "cross_basin leaked into the training region"
+    assert bool((_u[_inside] > _offset).all()), "in-support strata left the training region"
+    # ...and a restricted run must not collide with its unrestricted twin in the ledger.
+    assert _restricted.config_hash() != _grid_cfg.config_hash()
+    # (d) censoring keeps the row alive: one diverged path must cost one path, not six axes.
+    _p, _t = torch.zeros(4, 3, 2), torch.zeros(4, 3, 2)
+    _p[1, 0, 0] = float("inf")
+    _kept_p, _kept_t, _dropped = _finite_paths(_p, _t)
+    assert _kept_p.shape[1] == 2 and abs(_dropped - 1 / 3) < 1e-9, (_kept_p.shape, _dropped)
+    assert bool(torch.isfinite(_kept_p).all()), _kept_p
 
     print("OK -- check_admissible rejects all 8 injected §8 violations and accepts the clean run")
 

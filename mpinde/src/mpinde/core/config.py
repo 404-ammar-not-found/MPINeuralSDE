@@ -33,12 +33,14 @@ from typing import Any
 from mpinde.core.protocols import (
     BROWNIAN_STREAMS,
     DIFFUSION_HEADS,
+    IC_REGION_NAMES,
     IC_SAMPLERS,
     NOISE_TYPES,
     SDE_TYPES,
     WRAPPERS,
     BrownianStreamName,
     DiffusionHeadName,
+    ICRegionName,
     ICSamplerName,
     NoiseType,
     SDEType,
@@ -143,12 +145,26 @@ class CoreConfig(Config):
     # ``core.ic_samplers`` deliberately has no name -> object factory ("occupation" needs a
     # path bank, "annealed" needs two sub-samplers), so this field *names* the sampler for
     # the ledger; the object itself is constructed by the caller and passed in.
+    ic_region: ICRegionName = "full"
+    # Restricts the TRAINING IC support to a named half-space (``core.ic_samplers.IC_REGIONS``),
+    # applied on top of ``ic_sampler`` by the runner, exactly as ``ic_sampler`` itself is.
+    #
+    # WHY IT IS A CONFIG FIELD AND NOT AN EVALUATION SETTING.  §6 axis 1 is reported as
+    # evidence about extrapolation across initial conditions.  With ``"full"`` it cannot be:
+    # the box is symmetric about the double well's separatrix, so every training run already
+    # sees both basins densely and "an IC in a basin no training IC came from" describes an
+    # IC that does not exist.  Only narrowing the training support makes that region real,
+    # which makes this a property of the run and therefore of its hash -- a restricted-support
+    # run and its unrestricted twin are different experiments and must not collide in the
+    # ledger.  ``"full"`` reproduces the pre-2026-08-14 behaviour exactly.
+
     ic_low: tuple[float, ...] = (-2.0, -2.0)
     ic_high: tuple[float, ...] = (2.0, 2.0)
 
     def __post_init__(self) -> None:
         _check_in("out_wrapper", self.out_wrapper, WRAPPERS)
         _check_in("ic_sampler", self.ic_sampler, IC_SAMPLERS)
+        _check_in("ic_region", self.ic_region, IC_REGION_NAMES)
         for name in ("hidden", "state_dim", "mic_batch", "epochs", "mic_num_segments"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} must be >= 1, got {getattr(self, name)}")

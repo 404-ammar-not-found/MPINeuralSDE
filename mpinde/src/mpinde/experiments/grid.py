@@ -112,7 +112,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
-from mpinde.core.protocols import BaseSystem, DiffusionHeadName, NoiseType
+from mpinde.core.protocols import BaseSystem, DiffusionHeadName, ICRegionName, NoiseType
 
 __all__ = [
     "BASELINES",
@@ -169,6 +169,25 @@ DATA_LOSSES: tuple[str, ...] = (
 #: closure claim will be stated at.  Registered here so the priority ordering is a committed
 #: decision rather than a runtime argument.
 HEADLINE_DATA_LOSS = "em_nll"
+
+#: The §6 extrapolation arm: the closure quartet retrained on a restricted IC support.
+#:
+#: WHY IT IS AN ARM AND NOT A GRID AXIS.  It is not a fifth thing to sweep -- it is the *same*
+#: closure comparison asked of a training distribution that has been narrowed so the question
+#: has an answer.  Under the registered ``"full"`` support every run already sees both basins
+#: (measured ``P(u > 0) = 0.4972`` on the shipped samplers), so "an IC in a basin no training
+#: IC came from" names a region that does not exist and the ``cross_basin`` evaluation stratum
+#: is empty by construction.  Restricting the support is what makes the word *extrapolation*
+#: measurable, and it is a change to **training**, so these cells carry their own config hash
+#: and are different experiments from their unrestricted twins -- which is the point: the arm
+#: is run *beside* the full grid, never instead of it, or there is nothing to compare against.
+#:
+#: Tier 1 only, at :data:`HEADLINE_DATA_LOSS`, over the closure quartet -- 2 anchors x 2 MIC
+#: levels x ``len(SEEDS)``.  Registered in ``PREREGISTRATION.md`` (amendment 2026-08-14 §B) and
+#: ``DECISIONS.md`` D21.
+EXTRAP_REGION: ICRegionName = "upper_basin"
+EXTRAP_TESTBED = "double_well_2d"
+EXTRAP_ANCHORS: tuple[str, ...] = ("none", "drift")
 
 #: §8.4.  Five is the floor, not a target.
 SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
@@ -498,6 +517,13 @@ class Cell:
     mic: bool
     data_loss: str
     baseline: str = ""  # Baseline.tag, "" for grid cells
+    ic_region: ICRegionName = "full"
+    # The §6 extrapolation arm.  ``"full"`` is the registered default and every pre-2026-08-14
+    # call site keeps it, so no existing cell's label or config hash moves.  A non-default
+    # value restricts the TRAINING IC support (`core.ic_samplers.IC_REGIONS`), which is what
+    # makes the evaluation's `cross_basin` stratum non-empty -- with a box symmetric about the
+    # separatrix, every unrestricted run already sees both basins (measured P(u>0) = 0.4972),
+    # so cross-basin extrapolation cannot be measured without an arm that holds one out.
 
     # -- identity ----------------------------------------------------------
 
@@ -507,7 +533,8 @@ class Cell:
         if self.kind == "baseline":
             return f"{self.testbed}.{self.baseline}"
         mic = "MIC" if self.mic else "noMIC"
-        return f"{self.testbed}.{self.physics}.{mic}.{self.data_loss}"
+        stem = f"{self.testbed}.{self.physics}.{mic}.{self.data_loss}"
+        return stem if self.ic_region == "full" else f"{stem}.{self.ic_region}"
 
     @property
     def method(self) -> str:
@@ -572,7 +599,8 @@ class Cell:
         base = _baseline(self.baseline) if self.kind == "baseline" else None
         if base is not None and base.grid_equivalent is not None:
             physics, mic = base.grid_equivalent
-            return Cell("grid", self.testbed, self.seed, physics, mic, self.data_loss).config()
+            return Cell("grid", self.testbed, self.seed, physics, mic, self.data_loss,
+                        ic_region=self.ic_region).config()
         tb = testbed(self.testbed)
         core = CoreConfig(
             seed=self.seed,
@@ -582,6 +610,7 @@ class Cell:
             ic_sampler="mic" if self.mic else "uniform",
             ic_low=tb.ic_low,
             ic_high=tb.ic_high,
+            ic_region=self.ic_region,
         )
         sde = SDEConfig(
             noise_type=tb.noise_type,
@@ -684,6 +713,18 @@ def enumerate_cells(
                 Cell("baseline", tb.name, seed, physics, mic, HEADLINE_DATA_LOSS, base.tag)
                 for seed in seeds
             ]
+        # The extrapolation arm, Tier 1 only.  Appended per testbed so enumeration stays
+        # testbed-major, and guarded on the name so the arm does not silently appear on a
+        # tier whose geometry `IC_REGIONS` was never derived for (`upper_basin`'s half-space
+        # is Tier 1's separatrix and is wrong at `circulation != 0`).
+        if tb.name == EXTRAP_TESTBED:
+            cells += [
+                Cell("grid", tb.name, seed, physics, mic, HEADLINE_DATA_LOSS,
+                     ic_region=EXTRAP_REGION)
+                for physics in EXTRAP_ANCHORS
+                for mic in MIC_LEVELS
+                for seed in seeds
+            ]
     return cells
 
 
@@ -725,17 +766,34 @@ def _selfcheck() -> None:
     grid = [c for c in cells if c.kind == "grid"]
     base = [c for c in cells if c.kind == "baseline"]
 
+    # The extrapolation arm (2026-08-14) is `kind="grid"` but is NOT part of the swept grid:
+    # it is the closure quartet re-asked of a restricted training support, so it is counted
+    # separately here and every pin below stays a pin on the registered sweep.
+    extrap = [c for c in grid if c.ic_region != "full"]
+    grid = [c for c in grid if c.ic_region == "full"]
+
     expected_grid = len(PHYSICS_ANCHORS) * len(MIC_LEVELS) * len(DATA_LOSSES) * len(SEEDS)
     assert expected_grid == 300, expected_grid
     assert len(grid) == expected_grid * len(TESTBEDS) == 1200, len(grid)
     assert len(base) == len(BASELINES) * len(SEEDS) * len(TESTBEDS) == 200, len(base)
+    # Tier 1 only, closure quartet, headline data loss: 2 anchors x 2 MIC x 5 seeds.
+    assert len(extrap) == len(EXTRAP_ANCHORS) * len(MIC_LEVELS) * len(SEEDS) == 20, len(extrap)
+    assert {c.testbed for c in extrap} == {EXTRAP_TESTBED}, {c.testbed for c in extrap}
+    assert {c.ic_region for c in extrap} == {EXTRAP_REGION}
+    # Non-vacuity, and the whole reason the arm exists: a restricted cell must NOT collide
+    # with its unrestricted twin, or the two would be one training run and there would be
+    # nothing to compare. Restricting training changes the run, so it must change the hash.
+    twin = Cell("grid", EXTRAP_TESTBED, 0, "drift", True, HEADLINE_DATA_LOSS)
+    arm = replace(twin, ic_region=EXTRAP_REGION)
+    assert arm.config().config_hash() != twin.config().config_hash()
+    assert arm.label.endswith(EXTRAP_REGION) and not twin.label.endswith(EXTRAP_REGION)
 
     cov = coverage(cells)
     # B1-B4 are grid cells at the headline data loss: 4 baselines x 5 seeds x 4 testbeds
     # share a config hash with their twin and are trained once.
-    assert cov["n_cells"] == 1400, cov
+    assert cov["n_cells"] == 1400 + len(extrap) == 1420, cov
     assert cov["n_duplicated"] == 80, cov
-    assert cov["n_distinct"] == 1200 + 6 * len(SEEDS) * len(TESTBEDS) == 1320, cov
+    assert cov["n_distinct"] == 1320 + len(extrap) == 1340, cov
     # `n_implemented` is the number this module PRINTS and `exp3_full.dry_run_report` renders
     # as "implemented today", and it was the one number below reached by a separate
     # accumulator inside `coverage`.  Measured 2026-07-29 in a shadowed copy: two one-line

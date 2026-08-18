@@ -22,10 +22,20 @@ So :func:`plan` orders by :func:`priority`:
 
     P0  Tier 1, closure quartet, all seeds     physics in (none, drift, drift_diffusion)
                                                  x MIC in (off, on), at HEADLINE_DATA_LOSS
-    P1  Tier 1, remaining physics anchors       Fokker-Planck, martingale (the F11 comparison)
-    P2  Tier 1, baselines B5-B10                the related work + the ceiling
-    P3  Tier 1, the wide data-loss sweep        the other five F1 families
-    P4+ Tiers 3, 2, 4, in that same internal order
+    P1  Tier 1, the extrapolation arm           the same quartet on a RESTRICTED training
+                                                 support (`ic_region`), all seeds
+    P2  Tier 1, remaining physics anchors       Fokker-Planck, martingale (the F11 comparison)
+    P3  Tier 1, baselines B5-B10                the related work + the ceiling
+    P4  Tier 1, the wide data-loss sweep        the other five F1 families
+    P5+ Tiers 3, 2, 4, in that same internal order
+
+P1 was inserted 2026-08-14 and the later bands shifted down by one.  It sits immediately
+behind the headline because the contribution is stated as extrapolation across initial
+conditions and, until the training support is narrowed, **no cell in any other band measures
+that**: with a box symmetric about the separatrix every run sees both basins, so the
+cross-basin evaluation stratum is empty by construction (measured ``P(u > 0) = 0.4972``).  It
+is behind rather than ahead of P0 because the unrestricted quartet is what the restricted one
+is compared *against* -- an extrapolation arm with no full-support twin supports nothing.
 
 **If the budget runs out at 60%, the user still has the paper's headline result** -- the
 closure claim on the primary testbed at full seed count -- rather than a uniformly
@@ -152,6 +162,9 @@ from mpinde.experiments.grid import (
     BASELINES,
     CLOSURE_ANCHORS,
     DATA_LOSSES,
+    EXTRAP_ANCHORS,
+    EXTRAP_REGION,
+    EXTRAP_TESTBED,
     HEADLINE_DATA_LOSS,
     MIC_LEVELS,
     PHYSICS_ANCHORS,
@@ -448,14 +461,20 @@ def priority(cell: Cell) -> tuple[int, int, int, str]:
     everything is not (§8.4).
     """
     tb = testbed(cell.testbed)
-    if cell.kind == "baseline":
-        band = 2
-    elif cell.data_loss != HEADLINE_DATA_LOSS:
+    # Checked FIRST: a restricted-support cell is the extrapolation arm whatever its anchor,
+    # and it must not join band 0 -- band 0 is the headline closure result and the arm is a
+    # different claim that is *compared against* it, so preempting it with the arm would mean
+    # a budget that runs out mid-band leaves neither complete.
+    if cell.ic_region != "full":
+        band = 1
+    elif cell.kind == "baseline":
         band = 3
+    elif cell.data_loss != HEADLINE_DATA_LOSS:
+        band = 4
     elif cell.physics in CLOSURE_ANCHORS:
         band = 0
     else:
-        band = 1
+        band = 2
     return (tb.priority, band, cell.seed, cell.label)
 
 
@@ -668,7 +687,13 @@ def train_cell(
     """
     import torch
 
-    from mpinde.core.ic_samplers import MICSampler
+    from mpinde.core.ic_samplers import (
+        IC_REGIONS,
+        HalfSpaceSampler,
+        ICSampler,
+        MICSampler,
+        UniformSampler,
+    )
     from mpinde.core.ledger import open_run
     from mpinde.experiments.evaluation import evaluate_run
     from mpinde.experiments.grid import build_system
@@ -689,7 +714,7 @@ def train_cell(
     tb = testbed(cell.testbed)
     system = build_system(tb)
 
-    sampler = None
+    sampler: ICSampler | None = None
     if cell.mic:
         # The log-uniform half spans four decades down from the box edge, so the IC batch
         # constrains the field near the origin (Tier 1's saddle, Tier 3's extinction edge)
@@ -702,6 +727,21 @@ def train_cell(
             log_low=(1e-3,) * tb.state_dim,
             log_high=(edge,) * tb.state_dim,
             signed=tb.signed_log_ics,
+        )
+
+    if cfg.core.ic_region != "full":
+        # Narrow the training support to the registered region, on top of whatever sampler
+        # the cell uses.  This is what makes §6 axis 1's out-of-support strata a measurement
+        # of extrapolation rather than of "unseen ICs inside the training box": with the
+        # default `"full"` the box straddles the separatrix and every run already sees both
+        # basins, so there is no held-out region to score.  Applied here and not inside
+        # `train` for the same reason `MICSampler` is: the config *names* the curriculum and
+        # the runner builds it (`core.ic_samplers` has no name -> object factory on purpose).
+        normal, offset = IC_REGIONS[cfg.core.ic_region]
+        sampler = HalfSpaceSampler(
+            sampler if sampler is not None else UniformSampler(tb.ic_low, tb.ic_high),
+            normal=normal,
+            offset=offset,
         )
 
     resume_from = _unevaluated_checkpoint(Path(runs_root), cfg.config_hash())
@@ -1083,7 +1123,13 @@ def dry_run_report(work: Plan, cost: CostModel, *, workers: int | None, gbp_per_
         add("")
 
     add("EXECUTION ORDER (decisive cells first; see module docstring)")
-    bands = {0: "P0 closure quartet", 1: "P1 other anchors", 2: "P2 baselines", 3: "P3 data-loss"}
+    bands = {
+        0: "P0 closure quartet",
+        1: "P1 extrapolation arm",
+        2: "P2 other anchors",
+        3: "P3 baselines",
+        4: "P4 data-loss",
+    }
     per_band: dict[tuple[int, int], list[Cell]] = {}
     for cell in work.pending:
         tb_rank, band, _, _ = priority(cell)
@@ -1161,6 +1207,19 @@ def _selfcheck() -> None:
     assert ordered[: len(head)] == head, "the closure cells are not first in execution order"
     # ...and all five seeds of the quartet precede any band-1 cell.
     assert {c.seed for c in head} == {0, 1, 2, 3, 4}
+    # Band 0 is the UNRESTRICTED quartet: the extrapolation arm must not preempt the headline.
+    assert {c.ic_region for c in head} == {"full"}, {c.ic_region for c in head}
+
+    # 1b. Band 1 is the extrapolation arm, immediately behind it and before everything else.
+    arm = [c for c in ordered if priority(c)[:2] == (0, 1)]
+    assert len(arm) == len(EXTRAP_ANCHORS) * 2 * 5 == 20, len(arm)
+    assert {c.ic_region for c in arm} == {EXTRAP_REGION}, {c.ic_region for c in arm}
+    assert {c.testbed for c in arm} == {EXTRAP_TESTBED} and {c.seed for c in arm} == {0,1,2,3,4}
+    assert ordered[len(head): len(head) + len(arm)] == arm, "the arm is not second in order"
+    # Every arm cell has a full-support twin in band 0 -- an extrapolation number with nothing
+    # to compare against supports nothing, so the pairing is asserted, not assumed.
+    twins = {(c.physics, c.mic, c.seed) for c in head}
+    assert all((c.physics, c.mic, c.seed) in twins for c in arm), "an arm cell has no twin"
 
     # 2. Tier ordering: primary testbed first, Tier 3 (required for the §3 claim) second.
     tiers = [testbed(c.testbed).tier for c in ordered]
@@ -1171,7 +1230,7 @@ def _selfcheck() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         empty = plan(runs_root=Path(tmp), include_unimplemented=True)
         hashes = [c.config().config_hash() for c in empty.pending]
-        assert len(hashes) == len(set(hashes)) == 1320, (len(hashes), len(set(hashes)))
+        assert len(hashes) == len(set(hashes)) == 1340, (len(hashes), len(set(hashes)))
         assert len(empty.duplicates) == 80, len(empty.duplicates)
 
         # 4. `blocked` and the default work list partition the grid on ONE predicate --
@@ -1220,17 +1279,24 @@ def _selfcheck() -> None:
         want = len(ok_loss) * len(ok_mic) * len(SEEDS) * sum(
             p != "drift_diffusion" or tb in couples for tb in TESTBEDS for p in ok_phys
         )
+        # The extrapolation arm is `kind="grid"` but is not part of the swept product above:
+        # Tier 1 only, headline data loss only, `EXTRAP_ANCHORS` only.  Counted separately so
+        # this stays a pin on the registered sweep rather than a total that would absorb
+        # whatever else happened to be enumerated as a grid cell.
+        want_arm = len([p for p in EXTRAP_ANCHORS if p in ok_phys]) * len(ok_mic) * len(SEEDS)
         n_grid_queued = sum(c.kind == "grid" for c in default.pending)
         # Non-vacuity: neither branch of the flag may be empty, or `want` is satisfiable by
         # a plan that queues everything or nothing.  Likewise for the admissibility branch:
         # if every testbed coupled, or none did, the per-testbed sum proves nothing.
         assert 0 < want < 1200, want
+        assert want_arm == 20, want_arm
         assert 0 < len(couples) < len(TESTBEDS), [tb.name for tb in couples]
-        assert n_grid_queued == want, (
+        assert n_grid_queued == want + want_arm, (
             f"the default plan queues {n_grid_queued} grid cells; sde.train._IMPLEMENTED "
             f"supports {ok_loss} x {ok_phys} x mic {list(ok_mic)} over {len(SEEDS)} seeds "
             f"and {len(TESTBEDS)} testbeds, with drift_diffusion admissible only on "
-            f"{[tb.name for tb in couples]} = {want}")
+            f"{[tb.name for tb in couples]} = {want}, plus {want_arm} extrapolation-arm "
+            f"cells = {want + want_arm}")
 
         # 5. Resume: a terminal meta.json removes exactly its config from the work list.
         #    "Terminal" means status ok AND the evaluation artefact, so the fixture writes
@@ -1243,7 +1309,7 @@ def _selfcheck() -> None:
             json.dumps({"config_hash": target.config().config_hash(), "status": "ok"})
         )
         resumed = plan(runs_root=Path(tmp), include_unimplemented=True)
-        assert len(resumed.pending) == 1319, len(resumed.pending)
+        assert len(resumed.pending) == 1339, len(resumed.pending)
         assert len(resumed.done) == 1, len(resumed.done)
         assert resumed.pending[0] != target
 
@@ -1251,7 +1317,7 @@ def _selfcheck() -> None:
         (rd / "meta.json").write_text(
             json.dumps({"config_hash": target.config().config_hash(), "status": "running"})
         )
-        assert len(plan(runs_root=Path(tmp), include_unimplemented=True).pending) == 1320
+        assert len(plan(runs_root=Path(tmp), include_unimplemented=True).pending) == 1340
 
         # 6b. Regression: the resume filter must hash the config that will *run*, not the
         #     cell default. Before run_config existed, a --device cuda sweep skipped nothing
@@ -1313,7 +1379,7 @@ def _selfcheck() -> None:
         # 8. With a measured model the arithmetic is exactly runs x seconds / workers.
         model = CostModel(seconds=120.0, workers=8, source="operator-supplied")
         priced = dry_run_report(empty, model, workers=None, gbp_per_hour=2.5)
-        expect_h = 1320 * 120.0 / 3600.0 / 8
+        expect_h = 1340 * 120.0 / 3600.0 / 8
         assert f"{expect_h:.2f} h" in priced, priced
         assert f"£{expect_h * 2.5:.2f}" in priced, priced
 

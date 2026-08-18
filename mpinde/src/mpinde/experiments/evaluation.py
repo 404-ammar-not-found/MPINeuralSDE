@@ -68,21 +68,23 @@ another.  Measurements at both budgets, with the commands, are in the
 
 from __future__ import annotations
 
+import math
 import platform
 import resource
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 import torch
 from torch import Tensor
 
 from mpinde.core.config import RunConfig
+from mpinde.core.ic_samplers import IC_REGIONS
 from mpinde.core.ledger import Run
-from mpinde.core.protocols import BaseSystem, MetricResult
-from mpinde.core.seeding import SeedContext
+from mpinde.core.protocols import BaseSystem, DynamicalSystem, MetricResult
+from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.metrics import calibration, deterministic, distributional, rare_events, thermo
 from mpinde.sde.brownian import BrownianSpec
 from mpinde.sde.model import MPINeuralSDE
@@ -107,6 +109,7 @@ __all__ = [
     "W2_MAX_SAMPLES",
     "AdmissibilityError",
     "SixAxisReport",
+    "SixAxisSystem",
     "check_admissible",
     "evaluate_run",
     "missing_capabilities",
@@ -254,6 +257,108 @@ REQUIRED_CAPABILITIES: dict[str, str] = {
     "sample_stationary": "axis 2: exact rho_inf draws (no discretisation bias in the ref)",
     "entropy_production_rate": "axis 3b: the exact target (0 for the gradient case)",
 }
+
+
+class SixAxisSystem(DynamicalSystem, Protocol):
+    """A ground-truth system :func:`six_axis_report` can grade: integrable **and** exactly
+    solvable in the seven senses of :data:`REQUIRED_CAPABILITIES`.
+
+    This is :class:`~mpinde.core.protocols.DynamicalSystem` (which is what the rollouts need:
+    ``drift`` / ``diffusion`` / ``noise_type`` / ``noise_dim``) plus one member per
+    :data:`REQUIRED_CAPABILITIES` key, and **nothing else** -- deliberately narrower than
+    :class:`~mpinde.core.protocols.BaseSystem`, which every system in ``systems/`` satisfies
+    including the four tiers that cannot be graded at all.
+
+    It exists because the annotation here used to name
+    :class:`~mpinde.systems.sde.double_well_2d.DoubleWell2D` concretely, which said "Tier 1 or
+    nothing" in the type system while :func:`missing_capabilities` said "any system with these
+    seven attributes" at runtime.  The two disagreed, and the runtime check is the one §5 and
+    §9 are written against, so the annotation is now that check spelled as a type.  Keeping
+    them in sync is the point: a new capability added to :data:`REQUIRED_CAPABILITIES` must be
+    added here too, or a system that ``missing_capabilities`` refuses will still type-check.
+
+    ``to`` is declared because :func:`six_axis_report` moves the ground truth onto the run's
+    device/dtype.  It is the one member here that is *not* a §6 capability; it is the
+    ``nn.Module`` surface the function actually uses, and declaring it is what keeps the
+    signature honest rather than requiring a cast at the one call site.
+
+    **``isinstance`` against this protocol is always False.  Never use it as a guard.**
+    Measured on 3.12.13: ``isinstance(DoubleWell2D(), SixAxisSystem)`` is ``False``, and so is
+    every other conforming system.  Two facts combine.  (1) ``sigma`` is a registered buffer,
+    and ``nn.Module`` serves buffers through ``__getattr__``, which CPython's protocol
+    ``__instancecheck__`` does not consult (it uses ``inspect.getattr_static``), so the check
+    fails on the one attribute every system here does have.  (2) This class is **not**
+    decorated ``@runtime_checkable``, but that does not make ``isinstance`` raise: it inherits
+    ``_is_runtime_protocol = True`` from its base :class:`~mpinde.core.protocols.
+    DynamicalSystem`, which *is* decorated, so the check runs and quietly returns ``False``
+    rather than erroring.  A guard written against it would reject everything, and neither
+    mypy nor ruff flags that.  :func:`missing_capabilities` uses ``hasattr``, which *does*
+    consult ``__getattr__``, and is the **only** runtime gate.
+
+    WHAT THIS PROTOCOL DOES **NOT** BUY, stated because the annotation now looks general:
+    several blocks of :func:`six_axis_report` are still written against ``DoubleWell2D``'s
+    *geometry and conventions*, none of which is expressible as an attribute and none of which
+    a capability check can see --
+
+    * axis 1 sizes its ``BrownianSpec`` from ``system.noise_dim`` and drives the model with the
+      same path, which is only meaningful when the two ``noise_dim`` agree.  That one *is*
+      mechanically checkable and :func:`six_axis_report` now refuses it up front;
+    * axis 2 feeds both ``kl_to_log_density`` and ``w2_rho_inf`` the raw rollout, which is wrong
+      for any system with a periodic coordinate (the k-NN entropy is then the unwrapped
+      cloud's, and ``w2`` compares an unwrapped cloud against a wrapped reference);
+    * axis 3a hardcodes the reaction coordinate ``u = x1 + x2``, ``level = 0`` and the
+      coordinate noise ``sqrt(2) * sigma`` -- and if ``wells[0]`` happens to sit *on* that
+      level, ``first_passage_times`` raises a bare ``ValueError`` that :func:`evaluate_run`
+      does not catch, discarding the whole report;
+    * axis 3b's ``d_model`` is an isotropic scalar and neither ``thermo`` estimator is
+      parity-aware, so an equilibrium system with a non-gradient drift is graded as maximally
+      irreversible;
+    * axis 5 hardcodes the overdamped FDT convention ``gamma = 1``, ``T = sigma^2 / 2``,
+      subtracts a ``(B, D)`` diagonal ``g_hat`` from whatever shape the system's ``g`` has, and
+      divides by ``g_ref.norm(dim=-1)``, which is zero on any structurally-noiseless row.
+
+    Satisfying this protocol is therefore necessary and **not sufficient** for an admissible
+    six-axis row.  :class:`~mpinde.systems.sde.langevin_pendulum.LangevinPendulum` is the
+    first system to satisfy it and hit all of them; its module docstring enumerates them as
+    gaps A-G with the measured wrong number each one produces.
+    """
+
+    sigma: Tensor
+
+    def diffusion(self, t: Tensor, z: Tensor) -> Tensor:
+        """``g(t, z)``, narrowed from ``Tensor | None``: axis 5 compares the model's ``g_phi``
+        against this one, so a system whose diffusion is ``None`` is a deterministic system
+        and has no axis 5 to be graded on.  Shape follows ``noise_type`` (Convention 1)."""
+        ...
+
+    @property
+    def wells(self) -> Tensor:
+        """``(K, D)``; row 0 is the axis-3a source state."""
+        ...
+
+    def stationary_log_density(self, z: Tensor) -> Tensor:
+        """``log rho_inf(z) + const``.  ``(..., D) -> (...)``."""
+        ...
+
+    def log_partition(self) -> float:
+        """``log Z``, so axis 2's KL is an absolute number."""
+        ...
+
+    def log_partition_abs_error(self) -> float:
+        """Reported error on :meth:`log_partition`."""
+        ...
+
+    def sample_stationary(self, n: int, *, generator: torch.Generator | None = None) -> Tensor:
+        """``(n, D)`` exact ``rho_inf`` draws, free of solver discretisation bias."""
+        ...
+
+    def entropy_production_rate(self) -> float:
+        """The exact axis-3b target."""
+        ...
+
+    def to(self, *args: Any, **kwargs: Any) -> SixAxisSystem:
+        """``nn.Module.to``; the ground truth is moved onto the run's device and dtype."""
+        ...
 
 
 class AdmissibilityError(RuntimeError):
@@ -509,7 +614,7 @@ def _chunks(total: int, size: int) -> list[tuple[int, int]]:
 
 def six_axis_report(
     model: MPINeuralSDE,
-    system: DoubleWell2D,
+    system: SixAxisSystem,
     cfg: RunConfig,
     train_result: SDETrainResult,
     *,
@@ -525,10 +630,15 @@ def six_axis_report(
     Args:
         model: the trained model.  Loaded with ``best_state`` by the caller before this is
             called, so what is evaluated is the checkpoint, not the last epoch.
-        system: the ground-truth Tier-1 system.  Supplies the exact ``rho_inf``, the exact
-            entropy production target and the true ``g``, which is what makes five of the six
-            axes exact comparisons rather than model-to-model ones.  Call
-            :func:`missing_capabilities` first for anything that is not Tier 1.
+        system: the ground-truth system.  Supplies the exact ``rho_inf``, the exact entropy
+            production target and the true ``g``, which is what makes five of the six axes
+            exact comparisons rather than model-to-model ones.  Typed as
+            :class:`SixAxisSystem` -- the seven :data:`REQUIRED_CAPABILITIES` plus the
+            integration contract, i.e. exactly what :func:`missing_capabilities` enforces at
+            runtime.  Call that first: the protocol is structural, so a system can satisfy it
+            statically and still be refused (and read :class:`SixAxisSystem`'s docstring for
+            the three blocks below that remain written against Tier 1's *geometry*, which no
+            protocol can express).
         cfg: the run config; ``cfg.eval`` sets every Monte-Carlo budget.
         train_result: for the mandatory axis-5 ``g_norm_trajectory`` and its collapse verdict.
         train_wall_clock_s: axis 6.
@@ -538,7 +648,9 @@ def six_axis_report(
         owns the run directory.
 
     Raises:
-        AdmissibilityError: on a non-finite rollout, carrying the partial report.
+        AdmissibilityError: if ``system.noise_dim != model.noise_dim`` (axis 1's CRN
+            comparison has no shared Brownian path to build), or on a non-finite rollout.
+            Carries the partial report either way.
     """
     device = torch.device(cfg.core.device)
     dtype = getattr(torch, cfg.core.dtype)
@@ -552,16 +664,58 @@ def six_axis_report(
     stream = ev.brownian_stream  # disjoint from sde.brownian_stream: RunConfig checks it
     gen = ctx.fork(f"{stream}:subsample")
 
+    # Evaluation ICs come from the registered `val` split, NOT from `ctx` above.  The
+    # distinction is the whole of §8.3 and it was missing until 2026-08-14: `ctx` is seeded
+    # from `cfg.core.seed`, so every IC in this report -- axis 1's held-out set and axis 2's
+    # long-rollout set -- **moved with the seed replicate**.  Five seeds of one cell were
+    # therefore scored on five *different* evaluation sets, which breaks two things at once:
+    #
+    # * §8.3 registers the evaluation ICs as "identical across every method and every seed",
+    #   which `seeding.SeedContext.fork` states in as many words and nothing enforced here;
+    # * the closure comparison in `experiments.power` is a **paired** analysis whose pairing
+    #   is common random numbers.  Cells at the same seed shared weight init and Brownian
+    #   paths but not the ICs they were scored on, so part of the "paired" difference was
+    #   between-IC-set noise -- variance the pairing is supposed to cancel.
+    #
+    # `split_context` refuses `run_seed` for `val` precisely so this cannot be re-introduced,
+    # and it is left on its **default CPU generator**: `_uniform_ics` calls `torch.rand`
+    # without a `device=`, so a cuda/mps generator would raise there rather than here.
+    # Brownian streams stay on `ctx`: those are Monte-Carlo replicates and *should* differ by
+    # seed.  Only the ICs are a fixed, shared, held-out set.
+    ic_ctx = split_context("val")
+
     solver = SDESolver(method=ev.solver, dt=ev.dt_eval)
     sigma = float(system.sigma)
     n_dim = cfg.core.state_dim
+
+    # Axis 1 is CRN: ONE BrownianInterval drives the model and the ground truth, so that
+    # `oos_mse(..., comparison="crn")` is a strong error rather than two independent samples.
+    # That requires the two SDEs to consume the same driving noise, and torchsde sizes a
+    # `bm` once. When the dimensions differ there is no shared path to build -- this is not a
+    # sizing bug with a one-line fix, it is CRN being undefined for the pair -- so refuse here,
+    # named. Left to torchsde it surfaces as "Noise sizes not consistent." from inside
+    # `check_contract`, which names neither the system nor the reason, and `missing_capabilities`
+    # cannot see it (it is `hasattr`-based, and both objects *have* a `noise_dim`).
+    if system.noise_dim != model.noise_dim:
+        raise AdmissibilityError(
+            f"axis 1 requires common random numbers, which needs one Brownian path shared by "
+            f"the model and the ground truth, but {type(system).__name__} has noise_dim="
+            f"{system.noise_dim} and the model has noise_dim={model.noise_dim}. No such path "
+            f"exists. Train a model whose noise_dim matches the system, or drop the CRN "
+            f"comparison -- this is a real refusal, not a pipeline defect.",
+            report=report,
+        )
 
     counter = _NFECounter(model)
 
     # -- axis 1: out-of-sample distribution on unseen ICs -------------------
     with timed(timings, "axis1_s", device):
-        ics = _uniform_ics(cfg, ev.n_ics, ctx.fork(f"{stream}:held_out_ics"), device, dtype)
+        ics, ic_strata = _stratified_ics(
+            cfg, ev.n_ics, ic_ctx.fork(split_stream("val", "held_out_ics")), device, dtype
+        )
         z0 = ics.repeat_interleave(ev.n_paths, dim=0)
+        # Path-level stratum labels, aligned with the batch axis of the rollout below.
+        path_strata = [s for s in ic_strata for _ in range(ev.n_paths)]
         ts_short = torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs, device=device,
                                   dtype=dtype)
         blocks = _chunks(int(z0.shape[0]), AXIS1_CHUNK_PATHS)
@@ -600,25 +754,65 @@ def six_axis_report(
         # caps, so a cost model that cannot separate them mis-extrapolates whichever one the
         # next experiment changes.  `axis1_rollout_s = axis1_s - axis1_metrics_s`.
         with timed(timings, "axis1_metrics_s", device):
-            report.add("1", "oos_mse", deterministic.oos_mse(pred, true, comparison="crn"))
-            p_end, t_end = pred[-1], true[-1]
-            report.add("1", "w2", distributional.w2(
-                _subsample(p_end, W2_MAX_SAMPLES, gen), _subsample(t_end, W2_MAX_SAMPLES, gen),
-                n_bootstrap=N_BOOTSTRAP_MC, generator=gen))
-            report.add("1", "mmd2", distributional.mmd2(
-                _subsample(p_end, MMD_MAX_SAMPLES, gen),
-                _subsample(t_end, MMD_MAX_SAMPLES, gen),
-                n_bootstrap=N_BOOTSTRAP_MC, generator=gen))
+            in_box = torch.tensor(
+                [s in IN_SUPPORT_STRATA for s in path_strata], device=pred.device
+            )
+
+            def _axis1_block(p: Tensor, t: Tensor, suffix: str) -> None:
+                """The three axis-1 estimators on one population.  ``suffix`` keys them."""
+                report.add(
+                    "1", f"oos_mse{suffix}", deterministic.oos_mse(p, t, comparison="crn")
+                )
+                report.add("1", f"rel_mse{suffix}", _relative_mse(p, t))
+                p_e, t_e = p[-1], t[-1]
+                report.add("1", f"w2{suffix}", distributional.w2(
+                    _subsample(p_e, W2_MAX_SAMPLES, gen), _subsample(t_e, W2_MAX_SAMPLES, gen),
+                    n_bootstrap=N_BOOTSTRAP_MC, generator=gen))
+                report.add("1", f"mmd2{suffix}", distributional.mmd2(
+                    _subsample(p_e, MMD_MAX_SAMPLES, gen),
+                    _subsample(t_e, MMD_MAX_SAMPLES, gen),
+                    n_bootstrap=N_BOOTSTRAP_MC, generator=gen))
+
+            # The unsuffixed keys keep their registered meaning: ICs drawn from **inside the
+            # training support**, which is what every axis-1 number in this project has always
+            # been.  The exterior stratum is deliberately excluded from them -- folding
+            # out-of-support ICs into `oos_mse` would move the headline number for a reason
+            # that has nothing to do with the model, and would silently redefine a metric that
+            # earlier runs are already in the ledger under.
+            pred_in, true_in, drop_in = _finite_paths(pred[:, in_box], true[:, in_box])
+            _axis1_block(pred_in, true_in, "")
+            report.scalars["axis1_nonfinite_frac"] = drop_in
+
+            # Per-stratum, on the same rollout: no extra integration, only estimator calls.
+            for name in dict.fromkeys(ic_strata):
+                sel = torch.tensor([s == name for s in path_strata], device=pred.device)
+                p_s, t_s, drop = _finite_paths(pred[:, sel], true[:, sel])
+                report.scalars[f"axis1_{name}_nonfinite_frac"] = drop
+                report.scalars[f"axis1_{name}_n_paths"] = int(sel.sum())
+                if p_s.shape[1] == 0:
+                    # Every path in this stratum diverged. That is a real outcome and it is
+                    # recorded above as a rate; emitting a metric here would mean inventing a
+                    # value, and emitting `nan` would take the whole six-axis row down with it.
+                    continue
+                _axis1_block(p_s, t_s, f"_{name}")
+
         report.scalars["axis1_n_paths_total"] = int(z0.shape[0])
         report.scalars["axis1_n_chunks"] = len(blocks)
         report.scalars["axis1_w2_capped_at"] = W2_MAX_SAMPLES
         report.scalars["axis1_mmd_capped_at"] = MMD_MAX_SAMPLES
+        # The band edges are reported so a reader can tell what "exterior" meant on this run:
+        # it is a measured, per-system quantity (`EXTRAP_ABS_MAX`), not a constant.
+        for band_name, band_lo, band_hi in _stratum_bounds(cfg):
+            report.scalars[f"axis1_stratum_{band_name}_lo_boxwidths"] = band_lo
+            report.scalars[f"axis1_stratum_{band_name}_hi_boxwidths"] = band_hi
 
     # -- axis 2: long horizon -> invariant measure --------------------------
     with timed(timings, "axis2_s", device):
         ts_long = torch.arange(0.0, ev.t_long + 0.5 * cfg.core.dt_obs, cfg.core.dt_obs,
                                device=device, dtype=dtype)
-        z0_long = _uniform_ics(cfg, N_LONG_PATHS, ctx.fork(f"{stream}:long_ics"), device, dtype)
+        z0_long = _uniform_ics(
+            cfg, N_LONG_PATHS, ic_ctx.fork(split_stream("val", "long_ics")), device, dtype
+        )
         long_paths = _integrate(solver, model, z0_long, ts_long,
                                 generator=ctx.fork(f"{stream}:axis2"))
         diverged = not bool(torch.isfinite(long_paths).all())
@@ -692,9 +886,24 @@ def six_axis_report(
 
     # -- axis 4: calibration ------------------------------------------------
     with timed(timings, "axis4_s", device):
+        # In-support ICs only, selected by an explicit index rather than by a contiguous
+        # slice: `_stratified_ics` is stratum-major, but which stratum is last depends on
+        # whether `cross_basin` exists, and a slice that silently assumed an order would feed
+        # out-of-support ICs to the calibration metrics the day that order changed.
+        # Two reasons the restriction is load-bearing:
+        #   * calibration pooled across strata is not a calibration statement about either --
+        #     a model can be well calibrated inside its support and badly outside, and the
+        #     pooled rank histogram would hide exactly that;
+        #   * axis 4 has no finite-path censoring, so one diverged out-of-support path would
+        #     make `crps` non-finite and `check_admissible` would then delete all six axes for
+        #     the cell (see `_finite_paths`: that is survivorship bias, not strictness).
+        keep_ics = [i for i, s in enumerate(ic_strata) if s in IN_SUPPORT_STRATA]
+        n_in_box = len(keep_ics)
+        report.scalars["axis4_n_ics_in_box"] = n_in_box
+        idx = torch.tensor(keep_ics, device=pred.device)
         # (n_ics, n_paths, D) -> members from the model, verifying observations from truth.
-        members = pred[-1].reshape(ev.n_ics, ev.n_paths, n_dim)[:, :N_CALIB_MEMBERS]
-        obs = true[-1].reshape(ev.n_ics, ev.n_paths, n_dim)[:, -N_CALIB_OBS:]
+        members = pred[-1].reshape(len(ic_strata), ev.n_paths, n_dim)[idx][:, :N_CALIB_MEMBERS]
+        obs = true[-1].reshape(len(ic_strata), ev.n_paths, n_dim)[idx][:, -N_CALIB_OBS:]
         # One verification case per (IC, observation): the ensemble is repeated so each true
         # draw is scored against the full predictive ensemble, which is what CRPS and rank
         # uniformity are defined on.
@@ -747,15 +956,291 @@ def six_axis_report(
     return report
 
 
+#: Largest sup-norm radius, in **absolute state units**, at which each ground-truth system
+#: still integrates finitely over ``EvalConfig.t_long`` at ``EvalConfig.dt_eval``.  Past this
+#: the *reference* blows up, so a metric computed there describes the solver, not the model.
+#:
+#: **Measured**, not chosen: ``scripts/probe_extrapolation_ceiling.py``, artefact at
+#: ``runs/extrapolation_ceiling.json`` (§8.1).  Tier 1 on 2026-08-14: every path finite at
+#: r = 4.0 and 80.7% finite at r = 5.0, over 192 paths per rung at ``euler``/``dt_eval=1e-3``/
+#: ``t_long=30``.  The ceiling is a property of all four of those, not of the system alone --
+#: a coarser ``dt`` blows up sooner -- which is why the artefact records them beside it.
+#:
+#: **Absolute units, deliberately.**  ``cfg.system == "double_well_2d"`` holds for the graded
+#: grid (``ic_high = 1.0``) *and* for exp 1 (``configs/exp1_sanity.py``, ``ic_high = 0.6``)
+#: and for ``configs/a2_decision.py``.  A box-normalised constant would name two different
+#: physical regions in two configs that share a system name, and the value measured against
+#: one box would be applied silently to the other.  :func:`_stratum_bounds` converts.
+#:
+#: A system absent from this table has no measured ceiling, and :func:`_stratum_bounds`
+#: refuses to invent one: it drops the exterior stratum and says so.  Add a row only by
+#: running the probe.
+EXTRAP_ABS_MAX: dict[str, float] = {
+    "double_well_2d": 4.0,
+}
+
+#: The ``dt_eval`` each :data:`EXTRAP_ABS_MAX` entry was measured at.  **The ceiling is not a
+#: property of the system alone** -- it is a property of ``(system, solver, dt_eval, t_long)``,
+#: because what blows up first is the *integrator*, on a drift that grows like ``u^3``.  A run
+#: evaluating at a coarser step than the probe used has no measured ceiling and gets **no
+#: exterior stratum**, rather than one certified at a step it is not using.
+#:
+#: Measured 2026-08-19, Tier 1, true system only, 10-unit horizon, sup-radius 2.8 / 1.0 / 0.3:
+#: ``dt=1e-3`` all finite; ``dt=1e-2`` diverges at 2.8; ``dt=2e-2`` diverges at 1.0 as well.
+#: So at ``dt=2e-2`` even the *boundary* stratum is past what the reference can integrate --
+#: which is why this is a refusal and not a warning.
+EXTRAP_CEILING_DT: dict[str, float] = {
+    "double_well_2d": 1e-3,
+}
+
+#: Evaluation strata, by sup-norm radius from the **centre of the training box**, as a
+#: multiple of that box's half-width.  ``(lo, hi]`` in box half-widths; the exterior's ``hi``
+#: is replaced at call time by the measured :data:`EXTRAP_ABS_MAX` for the system.
+#:
+#: WHY THIS EXISTS.  Until 2026-08-14 the §6 evaluation drew its held-out ICs uniformly on
+#: ``cfg.core.ic_low/ic_high`` -- the same box the training sampler draws from -- so the
+#: reported axis-1 numbers graded **generalisation to unseen ICs inside the training
+#: support**, which is not extrapolation.  Reporting them under the word "extrapolation"
+#: would have been a claim no number in the grid supported.  These strata are what make the
+#: distinction measurable: same rollout, partitioned by distance from the support.
+#:
+#: The bands are defined against the **union** support box (:func:`_support_box`), not
+#: against any one cell's sampler, so a stratum means the same region for every method in
+#: the grid.  A stratum whose definition moved with the treatment would confound the
+#: extrapolation contrast with the treatment itself.
+EXTRAP_STRATA: tuple[tuple[str, float, float], ...] = (
+    ("interior", 0.0, 0.5),
+    ("boundary", 0.5, 1.0),
+    ("exterior", 1.0, math.inf),  # `inf` -> the measured ceiling, per system
+)
+
+#: Share of ``EvalConfig.n_ics`` given to each stratum, in :data:`EXTRAP_STRATA` order.
+#:
+#: The IC budget is **partitioned, not multiplied**.  Axis 1 is 84% of the measured
+#: evaluation cost (``eval_total_s = 439.7 s``, of which axis 1 = 367.4 s and its rollout
+#: alone = 357.8 s), so drawing a fresh full-size ensemble per stratum would roughly triple
+#: the whole evaluation.  Partitioning re-uses one rollout and costs only the extra estimator
+#: calls -- the 9.6 s estimator block, run once more per stratum.
+#:
+#: The price is paid in resolution, and it is real: each stratum's metrics rest on a third of
+#: the ICs, so their Monte-Carlo error is larger than the aggregate's by roughly sqrt(3).
+#: That is reported per stratum in `mc_stderr` rather than hidden -- and it is the reason
+#: `n_ics` is a config field: a study that needs per-stratum resolution raises it and pays.
+STRATUM_SHARES: tuple[float, ...] = (0.375, 0.375, 0.25)
+
+#: Strata that lie **inside the training support**.  The unsuffixed axis-1 keys and the whole
+#: of axis 4 are computed over exactly these, which is what keeps their registered meaning:
+#: every axis-1 number this project has ever reported was in-support, and silently folding
+#: out-of-support ICs into them would move the headline for a reason unrelated to the model.
+IN_SUPPORT_STRATA: tuple[str, ...] = ("interior", "boundary")
+
+#: Extra ICs drawn for ``cross_basin``, as a fraction of ``EvalConfig.n_ics``.  *Additional*
+#: to the partition above rather than carved out of it: the stratum exists only on restricted
+#: -support runs, and taking its ICs from the other strata would make a restricted run's
+#: in-support numbers rest on fewer samples than its unrestricted twin's -- so the two arms
+#: would no longer be comparable, which is the entire point of running both.
+_CROSS_BASIN_SHARE = 0.25
+
+
+def _support_box(cfg: RunConfig) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(centre, half_width)`` of the **union** training support, per component.
+
+    The union over the samplers any cell in the grid may use, so one stratum definition
+    serves every method.  ``MICSampler``'s log-uniform half draws magnitudes in
+    ``[1e-3, edge]`` with ``edge = max|box|`` (``exp3_full.py``), i.e. **inside** the box: MIC
+    re-weights the support toward the origin, it does not widen it.  So today the union is
+    the box itself and this function is an identity -- which is exactly why it is written as
+    a union rather than as ``cfg.core.ic_low/ic_high`` directly.  The day a sampler reaches
+    outside the box, a fixed box-based stratum would silently mean "outside the support" for
+    one arm and "inside it" for another, and the extrapolation contrast would be confounded
+    with the treatment.
+    """
+    low = torch.tensor(cfg.core.ic_low, dtype=torch.float64)
+    high = torch.tensor(cfg.core.ic_high, dtype=torch.float64)
+    return (low + high) / 2.0, (high - low) / 2.0
+
+
+def _stratum_bounds(cfg: RunConfig) -> tuple[tuple[str, float, float], ...]:
+    """:data:`EXTRAP_STRATA` with the exterior's open end resolved to a measured ceiling.
+
+    Returns bands in **box half-widths**.  The exterior band is dropped entirely when the
+    system has no row in :data:`EXTRAP_ABS_MAX`, or when its measured ceiling does not reach
+    past the box -- an unmeasured ceiling is not a licence to guess one (§8.1), and a stratum
+    that cannot be populated must be absent from the report rather than present and empty.
+    """
+    half = float(max(_support_box(cfg)[1].max(), torch.tensor(1e-12)))
+    ceiling = EXTRAP_ABS_MAX.get(cfg.system)
+    # The ceiling certifies the *reference* integrates finitely at the step it was measured
+    # at. Evaluating at a coarser step invalidates it, and silently keeping the band would
+    # censor the entire exterior stratum as non-finite -- which reads in the artefact as "the
+    # model diverged" when what diverged was the ground truth. Measured: at dt=1e-2 the true
+    # Tier-1 system already blows up from sup-radius 2.8.
+    dt_measured = EXTRAP_CEILING_DT.get(cfg.system)
+    if ceiling is not None and dt_measured is not None and cfg.eval.dt_eval > dt_measured:
+        ceiling = None
+    out = []
+    for name, lo, hi in EXTRAP_STRATA:
+        if math.isinf(hi):
+            if ceiling is None:
+                continue
+            hi = ceiling / half
+            if hi <= lo:
+                continue
+        out.append((name, lo, hi))
+    return tuple(out)
+
+
+def _stratified_ics(
+    cfg: RunConfig, n: int, generator: torch.Generator, device: torch.device,
+    dtype: torch.dtype,
+) -> tuple[Tensor, tuple[str, ...]]:
+    """``n`` evaluation ICs labelled by extrapolation stratum, from the ``val`` split.
+
+    Each stratum is filled with ICs uniform in **sup-norm radius** on its band, about the
+    training box's centre, with a uniformly random direction.  Uniform in radius rather than
+    uniform in volume: in 2-D a volume-uniform draw on ``(1, 4]`` puts 94% of its points past
+    ``r = 2``, so the near-boundary part of the exterior -- the part a model has any chance of
+    getting right, and therefore the part that discriminates between models -- would be
+    almost unsampled.
+
+    Counts come from :data:`STRATUM_SHARES`, with the remainder given to the first stratum so
+    the total is exactly ``n``.  ``generator`` must be a **CPU** generator (see
+    :func:`_uniform_ics`).
+
+    Returns:
+        ``(ics, labels)`` with ``ics`` of shape ``(n, D)`` and ``labels`` a length-``n``
+        tuple of stratum names, aligned row for row.  Order is stratum-major and stable, so
+        the labels index the axis-1 rollout directly.
+    """
+    bands = _stratum_bounds(cfg)
+    centre, half = _support_box(cfg)
+    dim = centre.numel()
+
+    shares = [s for (name, _, _), s in zip(EXTRAP_STRATA, STRATUM_SHARES, strict=True)
+              if name in {b[0] for b in bands}]
+    total = sum(shares)
+    counts = [int(n * s / total) for s in shares]
+    counts[0] += n - sum(counts)
+
+    # `cross_basin` exists only when training was restricted to a region: it is the exact
+    # complement of that region, so it is the set of ICs no training IC could have come from.
+    # Under `ic_region="full"` it is deliberately absent rather than empty -- a box symmetric
+    # about the separatrix puts half its mass in each basin, so "a basin no training IC came
+    # from" would name a region that does not exist, and reporting an empty stratum would
+    # dress that vacuity up as a measurement.
+    region = IC_REGIONS.get(cfg.core.ic_region)
+
+    parts: list[Tensor] = []
+    labels: list[str] = []
+    for (name, lo, hi), count in zip(bands, counts, strict=True):
+        if count <= 0:
+            continue
+        # Direction: uniform in the cube then normalised to the sup-norm sphere, so the
+        # sampled shell is the boundary of the same box geometry the bands are defined in.
+        u = torch.rand((count, dim), generator=generator, dtype=torch.float64) * 2.0 - 1.0
+        u = u / u.abs().amax(dim=-1, keepdim=True).clamp_min(1e-12)
+        radius = lo + (hi - lo) * torch.rand((count, 1), generator=generator,
+                                             dtype=torch.float64)
+        pts = centre + u * radius * half
+        if region is not None:
+            # Keep the in-support strata on the trained side of the boundary, so `interior`
+            # and `boundary` mean "inside the training support" under a restricted region
+            # too. Reflection, not rejection: it is exact, it costs no extra draws, and --
+            # because it reflects through the box centre -- it leaves the sup-norm radius
+            # unchanged, so the band each point was drawn for still holds.
+            #
+            # Points exactly ON the boundary are not handled and do not need to be: the
+            # reflection fixes them, so one would be labelled in-support while sitting on the
+            # separatrix, where the basin is undefined. It requires `normal . z == offset`
+            # exactly in float64 from a continuous draw -- probability ~1e-16 per IC, i.e.
+            # never over this project. `HalfSpaceSampler` takes the same open-half-space
+            # convention on the training side, so the two agree.
+            normal = torch.tensor(region[0], dtype=torch.float64)
+            wrong = (pts * normal).sum(dim=-1) <= region[1]
+            pts = torch.where(wrong.unsqueeze(-1), 2.0 * centre - pts, pts)
+        parts.append(pts)
+        labels.extend([name] * count)
+
+    if region is not None:
+        # ...and the complement, at in-box radii, is the cross-basin stratum.
+        normal_t = torch.tensor(region[0], dtype=torch.float64)
+        n_cross = max(1, int(n * _CROSS_BASIN_SHARE))
+        u = torch.rand((n_cross, dim), generator=generator, dtype=torch.float64) * 2.0 - 1.0
+        u = u / u.abs().amax(dim=-1, keepdim=True).clamp_min(1e-12)
+        radius = torch.rand((n_cross, 1), generator=generator, dtype=torch.float64)
+        pts = centre + u * radius * half
+        right = (pts * normal_t).sum(dim=-1) > region[1]
+        pts = torch.where(right.unsqueeze(-1), 2.0 * centre - pts, pts)
+        parts.append(pts)
+        labels.extend(["cross_basin"] * n_cross)
+
+    return torch.cat(parts, dim=0).to(device=device, dtype=dtype), tuple(labels)
+
+
+def _finite_paths(pred: Tensor, true: Tensor) -> tuple[Tensor, Tensor, float]:
+    """Drop paths that went non-finite in **either** rollout.  Returns the survivors + rate.
+
+    **Censor at the metric, never at the run.**  ``check_admissible`` rejects any non-finite
+    metric value, ``evaluate_run`` calls it after the artefact is written, and
+    ``exp3_full.terminal_hashes`` treats a ``raised:*`` status as terminal and never retries.
+    So a single diverged path in one stratum would turn that cell's ``oos_mse`` into ``nan``
+    and delete **all six axes** for it -- and it would do so precisely for the models that
+    extrapolate worst, which is survivorship bias in the ledger and would make the
+    extrapolation axes look better than the truth the further out they went.
+
+    The divergence *rate* is the finding, so it is returned and reported as a scalar rather
+    than being allowed to destroy the row.  A stratum in which nothing survived yields no
+    metric at all (the caller skips it), which is a different and honest statement.
+
+    Shapes are time-first ``(T, B, D)`` (Convention 1); the batch axis is 1.
+    """
+    ok = torch.isfinite(pred).all(dim=-1).all(dim=0) & torch.isfinite(true).all(dim=-1).all(dim=0)
+    return pred[:, ok], true[:, ok], 1.0 - float(ok.sum()) / max(int(ok.numel()), 1)
+
+
+def _relative_mse(pred: Tensor, true: Tensor) -> MetricResult:
+    r"""Trajectory MSE divided by the truth's own second moment -- **scale-free**.
+
+    The one number a cross-stratum comparison may use.  ``oos_mse`` is an unnormalised path
+    MSE, and exterior ICs sit at several times the radius of interior ones, so the true
+    trajectories there have a larger second moment *before any model error*: reading
+    "interior 0.01 vs exterior 0.4" off the raw metric would be reading mostly the fact that
+    the states got bigger.  Dividing by :math:`\mathbb E\|z_{\text{true}}\|^2` removes it.
+
+    Cross-**cell** contrasts at a *fixed* stratum -- which is what the §6 closure comparison
+    consumes -- are unaffected by this and may use the raw ``oos_mse``: the truth is identical
+    across cells there, so the scale divides out of the difference.
+    """
+    err = ((pred - true) ** 2).sum(dim=-1)
+    scale = (true**2).sum(dim=-1).mean().clamp_min(torch.finfo(true.dtype).tiny)
+    per_path = (err.mean(dim=0) / scale).to(torch.float64)
+    n = int(per_path.numel())
+    return MetricResult(
+        float(per_path.mean()),
+        float(per_path.std(unbiased=True) / math.sqrt(n)) if n > 1 else float("inf"),
+        n,
+    )
+
+
 def _uniform_ics(
     cfg: RunConfig, n: int, generator: torch.Generator, device: torch.device,
     dtype: torch.dtype,
 ) -> Tensor:
     """``n`` ICs uniform on the config box, from a **held-out** entropy stream.
 
-    Drawn from an ``eval``-derived stream, never the ``train`` stream that
-    ``sde.train._sample_ics`` used, so §6's "unseen ICs" is a property of the entropy and not
-    of a comment (§8.3).
+    Drawn from the registered ``val`` split (:func:`mpinde.core.seeding.split_context`),
+    never the ``train`` stream that ``sde.train._sample_ics`` used, so §6's "unseen ICs" is a
+    property of the entropy and not of a comment (§8.3).  The split is addressed by
+    :data:`mpinde.core.seeding.SPLIT_SEEDS` rather than by ``cfg.core.seed``, so the set is
+    identical across every method and every seed replicate -- see the note at the top of
+    :func:`six_axis_report` for what depended on that and was silently broken before.
+
+    ``generator`` must be a **CPU** generator: ``torch.rand`` is called without a ``device=``
+    argument and would raise on a device-bound one.  The result is moved afterwards.
+
+    Note what this is **not**: the box is ``cfg.core.ic_low/ic_high``, the same box the
+    training sampler draws from, so these ICs are *unseen* but *inside the training support*.
+    They measure generalisation, not extrapolation.
     """
     low = torch.tensor(cfg.core.ic_low, dtype=torch.float32)
     high = torch.tensor(cfg.core.ic_high, dtype=torch.float32)
@@ -938,9 +1423,11 @@ def evaluate_run(
     try:
         report = six_axis_report(
             model,
-            # Guarded by `missing_capabilities` immediately above: the six axes are written
-            # against Tier 1's exact reference quantities, and this is where that is stated.
-            cast(DoubleWell2D, system),
+            # Guarded by `missing_capabilities` immediately above, which checks exactly the
+            # members `SixAxisSystem` declares -- so this cast is the runtime check restated,
+            # not a widening. `BaseSystem` alone cannot carry them: they are §5 Tier-1
+            # capabilities, not properties of being a system.
+            cast(SixAxisSystem, system),
             cfg,
             train_result,
             train_wall_clock_s=train_wall_clock_s,

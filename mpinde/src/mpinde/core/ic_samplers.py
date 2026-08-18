@@ -68,12 +68,36 @@ import torch
 from torch import Tensor
 
 __all__ = [
+    "IC_REGIONS",
     "AnnealedSampler",
+    "HalfSpaceSampler",
     "ICSampler",
     "MICSampler",
     "OccupationMeasureSampler",
     "UniformSampler",
 ]
+
+#: ``region name -> (half-space normal, offset)`` for :class:`HalfSpaceSampler`.
+#:
+#: **One definition, read by training and by evaluation.**  ``sde.train`` builds the training
+#: sampler from it and ``experiments.evaluation`` derives the ``cross_basin`` stratum as its
+#: exact complement.  Two definitions would let the held-out region drift away from the
+#: region actually held out, which is the failure this table exists to prevent -- and it is
+#: not hypothetical, since the two live in different packages.
+#:
+#: ``"upper_basin"`` is Tier 1's: :math:`x_1 + x_2 > 0`, the basin of the well at
+#: :math:`(\tfrac14, \tfrac14)`.  The separatrix of ``DoubleWell2D``'s gradient flow is
+#: **exactly** the line :math:`x_1 + x_2 = 0` -- at ``circulation = 0`` the flow decouples in
+#: :math:`u = x_1 + x_2`, :math:`v = x_1 - x_2` as :math:`\dot u = -8u(2u-1)(2u+1)`,
+#: :math:`\dot v = -4v`, so :math:`u` never changes sign and basin membership is
+#: :math:`\operatorname{sign}(u)`, verified against a deterministic lattice integration at
+#: 100.00% agreement.  It is **not** the separatrix at ``circulation != 0`` (measured 94.4% at
+#: :math:`\kappa = 0.4`, 89.6% at 0.8, where the stable-manifold tangent tilts to
+#: :math:`u = -0.2368 v`); every registered config has ``circulation = 0``, and a config that
+#: does not must not use this region.
+IC_REGIONS: dict[str, tuple[tuple[float, ...], float]] = {
+    "upper_basin": ((1.0, 1.0), 0.0),
+}
 
 
 def _as_bounds(
@@ -388,3 +412,103 @@ class AnnealedSampler(ICSampler):
         out = torch.cat(parts, dim=0)
         # Same reason as MICSampler: unshuffled, any slice of the batch is one component.
         return out[torch.randperm(n, generator=generator, device=out.device)]
+
+
+class HalfSpaceSampler(ICSampler):
+    r"""Restrict any sampler to the half-space :math:`\{z : n^\top z > c\}` by rejection.
+
+    **Why this exists: without it the extrapolation claim cannot be tested at all.**
+
+    The §6 evaluation asks whether a model is faithful on initial conditions the training
+    curriculum did not cover -- and the reviewer's sharpest form of that question is an IC in
+    a *different basin* from any training IC.  Under the registered Tier-1 setup that
+    question is **vacuous**: the training box is symmetric about the origin
+    (``ic_low = -ic_high``), the double well's separatrix is the line :math:`x_1 + x_2 = 0`,
+    and both the uniform and the MIC sampler are symmetric under :math:`z \mapsto -z`, so
+    ``P(u > 0) = 1/2`` exactly and *every* training run already sees both basins densely.
+    There is no such IC to hold out.  "Extrapolation" could not be measured because the
+    training support was never restricted.
+
+    This sampler restricts it.  With ``normal = (1, 1)`` and ``offset = 0`` on Tier 1 the
+    training ICs occupy exactly one basin, and the evaluation's ``cross_basin`` stratum --
+    the reflected half -- becomes a region no training IC ever came from.  The *evaluation*
+    stratification alone cannot create that; only narrowing the training support can, which
+    is why this is a change to training and not only to measurement.
+
+    **Rejection, not projection.**  Projecting rejected draws onto the boundary would pile
+    mass on the separatrix -- the saddle, the least representative state in the domain -- and
+    the resulting curriculum would be about the barrier rather than about the well.
+    Rejection preserves the base sampler's shape exactly, conditioned on the half-space,
+    which is what makes a restricted arm comparable with its unrestricted twin.
+
+    Args:
+        base: the sampler to restrict.  Its own semantics (MIC's mixture, an annealed
+            schedule) are preserved, conditioned on the constraint.
+        normal: :math:`n`, the half-space normal.  Need not be unit.
+        offset: :math:`c`.  The kept set is the **open** half-space :math:`n^\top z > c`, so
+            the boundary itself is never drawn -- on Tier 1 that is the separatrix, where the
+            basin label is undefined.
+        max_tries: rejection rounds before giving up.  A guard against a constraint that
+            keeps (almost) nothing, which would otherwise hang: better a named failure than
+            a run that never starts.
+
+    Raises:
+        ValueError: on an empty ``normal``, or a non-positive ``max_tries``.
+        RuntimeError: from :meth:`sample`, when ``max_tries`` rounds did not fill the batch.
+    """
+
+    name = "half_space"
+
+    def __init__(
+        self,
+        base: ICSampler,
+        normal: tuple[float, ...] | Tensor,
+        offset: float = 0.0,
+        *,
+        max_tries: int = 64,
+    ) -> None:
+        dtype = torch.get_default_dtype()
+        self.normal = torch.as_tensor(normal, dtype=dtype).reshape(-1)
+        if self.normal.numel() == 0:
+            raise ValueError("normal must be non-empty")
+        if not bool((self.normal != 0).any()):
+            raise ValueError("normal must have a non-zero component, else it keeps nothing")
+        if max_tries < 1:
+            raise ValueError(f"max_tries must be >= 1, got {max_tries}")
+        self.base = base
+        self.offset = float(offset)
+        self.max_tries = int(max_tries)
+
+    @property
+    def state_dim(self) -> int:
+        return int(self.normal.numel())
+
+    def keeps(self, z: Tensor) -> Tensor:
+        """Boolean mask of the rows of ``z`` inside the half-space.  ``(..., D) -> (...)``."""
+        return (z * self.normal.to(z.device, z.dtype)).sum(dim=-1) > self.offset
+
+    def sample(self, n: int, *, generator: torch.Generator, progress: float = 0.0) -> Tensor:
+        _check_n(n)
+        kept: list[Tensor] = []
+        have = 0
+        for _ in range(self.max_tries):
+            # Over-draw: at an acceptance rate of ~1/2 (the symmetric Tier-1 case) asking for
+            # exactly the shortfall each round would need ~log2(n) rounds to converge.
+            draw = self.base.sample(
+                max(2 * (n - have), 8), generator=generator, progress=progress
+            )
+            good = draw[self.keeps(draw)]
+            if good.numel():
+                kept.append(good)
+                have += int(good.shape[0])
+            if have >= n:
+                out = torch.cat(kept, dim=0)[:n]
+                # Shuffle for the same reason MICSampler does: the concatenation is
+                # round-major, so any caller slicing the batch would get one round.
+                return out[torch.randperm(n, generator=generator, device=out.device)]
+        raise RuntimeError(
+            f"{type(self).__name__} drew {self.max_tries} rounds and filled only {have} of "
+            f"{n} ICs inside {{z : n.z > {self.offset}}} with n={self.normal.tolist()}. The "
+            "constraint and the base sampler's support are (nearly) disjoint -- check the "
+            "half-space against the IC box rather than raising max_tries."
+        )
