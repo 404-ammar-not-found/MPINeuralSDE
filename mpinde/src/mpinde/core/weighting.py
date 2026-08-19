@@ -69,6 +69,7 @@ import torch
 from torch import Tensor, nn
 
 __all__ = [
+    "LAMBDA_CEILING",
     "FixedWeights",
     "GradNormBalancer",
     "NTKBalancer",
@@ -190,6 +191,46 @@ class FixedWeights(Weighting):
         return {name: self.weight[i] for i, name in enumerate(self.names)}
 
 
+#: Upper bound on any adaptively-computed ``lambda``.  **Not a tuning knob -- a guard against
+#: a divergence that is structural in every ratio-based scheme here.**
+#:
+#: Both gradient strategies put the term being weighted in the *denominator*
+#: (:math:`\lambda_i = \max|\nabla L_{\text{ref}}| / \overline{|\nabla L_i|}` for GradNorm,
+#: :math:`\operatorname{tr}K / \operatorname{tr}K_i` for NTK), so a term the model is fitting
+#: **well** drives its own weight toward infinity.  The physics residual is exactly such a
+#: term: it is a squared residual against a known field, so a model that learns the drift
+#: sends it to zero, and the balancer responds by amplifying it without limit.
+#:
+#: Measured on ``extrap.NeuralSDE+phys`` (Tier 1, seed 0, 300 epochs, 2026-08-19), immediately
+#: after the L1 penalty stopped being balanced (see :class:`PinnedTerms`):
+#:
+#: ======  ===========  ===========  ==========
+#: epoch   lambda_phys  data loss    val MSE
+#: ======  ===========  ===========  ==========
+#: 50      83.9         -1.137       0.0375
+#: 150     596.4        -0.946       0.0370
+#: 200     **8,717**    **+7.51**    0.0517
+#: 299     **53,146**   **+26.66**   0.0561
+#: ======  ===========  ===========  ==========
+#:
+#: The data likelihood is *destroyed* -- it crosses from -1.14 to +26.7 -- while the reported
+#: ``best_val_mse`` stays at the value captured near epoch 150, before the blow-up.  A shorter
+#: run therefore looks healthy and a longer one is worse, which is the most dangerous shape a
+#: defect can take.
+#:
+#: **This was previously masked.** With ``reg`` in the balancer the L1 collapse kept the
+#: weights small enough that the physics residual never became small enough to uncork
+#: ``lambda_phys``; the first fix removed that accidental damping and exposed this.  The same
+#: degeneracy is already on record for the coupling term at ``lambda_coupling = 1.6e7``
+#: (``HANDOFF.md`` §9.3), so it is a property of the scheme, not of one term.
+#:
+#: ``1e3`` is the bound, not an optimum: a term weighted a thousand times the reference is
+#: already saturated, and beyond that the balancer is amplifying the noise of a satisfied
+#: residual.  :meth:`_GradBasedWeighting.at_ceiling` reports when it binds, because a silent
+#: clamp would replace one hidden failure with another.
+LAMBDA_CEILING = 1e3
+
+
 class _GradBasedWeighting(Weighting):
     """Shared machinery for the two strategies that inspect per-term gradients.
 
@@ -210,14 +251,18 @@ class _GradBasedWeighting(Weighting):
         alpha: float = 0.1,
         update_every: int = 1,
         init: float = 1.0,
+        lam_max: float = LAMBDA_CEILING,
     ) -> None:
         super().__init__(names)
         if not 0.0 < alpha <= 1.0:
             raise ValueError(f"alpha must be in (0,1], got {alpha}")
         if update_every < 1:
             raise ValueError(f"update_every must be >= 1, got {update_every}")
+        if lam_max <= 0.0:
+            raise ValueError(f"lam_max must be > 0, got {lam_max}")
         self.alpha = alpha
         self.update_every = update_every
+        self.lam_max = float(lam_max)
         # Buffers, not plain attributes: they must survive a checkpoint round trip and move
         # with .to(device), or a resumed run silently restarts the weight schedule.
         self.register_buffer("lam", torch.full((len(self.names),), float(init)))
@@ -238,8 +283,22 @@ class _GradBasedWeighting(Weighting):
             # Detached by construction: the weights are constants of the gradient flow, not
             # quantities the optimiser is allowed to minimise the loss by shrinking.
             self.lam.mul_(1.0 - self.alpha).add_(self.alpha * hat.detach())
+            # CEILING.  Every ratio here has the *satisfied* term in its denominator, so a
+            # term the model is fitting well drives its own weight to infinity: GradNorm's
+            # lambda_i = max|grad L_ref| / mean|grad L_i| diverges as mean|grad L_i| -> 0.
+            # That is not a hypothetical -- see LAMBDA_CEILING for the measured blow-up.
+            self.lam.clamp_(max=self.lam_max)
         self.steps += 1
         return {name: self.lam[i] for i, name in enumerate(self.names)}
+
+    def at_ceiling(self) -> dict[str, bool]:
+        """Which weights are sitting on :attr:`lam_max`, for logging.
+
+        A clamp that is never reported is a second silent failure mode replacing the first:
+        a term pinned at the ceiling is one the balancer has stopped balancing, and §4 F7
+        asks for the *measured* weights precisely so that is visible.
+        """
+        return {n: bool(self.lam[i] >= self.lam_max) for i, n in enumerate(self.names)}
 
 
 class GradNormBalancer(_GradBasedWeighting):
@@ -441,14 +500,31 @@ class PinnedTerms(Weighting):
 
     A **17x** difference in the reported metric, and the mechanism is visible in the terms:
     under ``gradnorm`` the data loss *stagnates* (-1.073 -> -1.048 over 300 epochs) while
-    :math:`\|\theta\|_1` is driven down by a factor of 16 -- the network is regularised
-    toward zero and never fits.  Pinned, the data loss improves (-1.073 -> -1.200) and the
-    weights survive.  Over 1000 epochs the unpinned baseline drives ``reg`` from 2782 to
-    **0.895** -- a 3100x collapse -- and its validation MSE plateaus at 1.7 while every cell
-    carrying a second physics or continuity term reaches 0.037.  That asymmetry is what made
-    the plain baseline look catastrophically worse than every treatment: **it was not a
-    weaker method, it was a crippled control**, and every contrast measured against it
-    inherited the defect.
+    :math:`\|\theta\|_1` is driven down -- the network is regularised toward zero and never
+    fits.  Pinned, the data loss improves (-1.073 -> -1.200) and the weights survive.
+
+    **THE PRESSURE IS COMMON-MODE, NOT SPECIFIC TO THE CONTROL.**  An earlier version of this
+    docstring said the baseline "was not a weaker method, it was a crippled control", implying
+    the treatments were unaffected.  That is **wrong**, and the arithmetic says so:
+    :math:`\partial\|\theta\|_1/\partial\theta = \operatorname{sign}\theta`, so
+    :math:`\overline{|\nabla L_{\text{reg}}|} \equiv 1` *exactly*, independent of
+    :math:`\|\theta\|_1` and of which other terms exist.  Hence
+    :math:`\lambda_{\text{reg}} = \max|\nabla L_{\text{data}}|` is **bit-identical in every
+    cell**.  Measured over the real 1000-epoch runs:
+
+    ==================  ==================  ====================
+    cell                ``reg`` 0 -> end    data 0 -> end
+    ==================  ==================  ====================
+    ``NeuralSDE``       2786.6 -> **0.87**  -1.073 -> -1.052 (flat)
+    ``NeuralSDE+MIC``   2786.6 -> 158.5     -1.084 -> -1.194
+    ``NeuralSDE+phys``  2786.6 -> 166.8     -1.073 -> -1.111
+    ``MPINeuralSDE``    2786.6 -> 170.5     -1.084 -> -1.159
+    ==================  ==================  ====================
+
+    Every arm lost ~17x of its weight norm; the baseline's 3100x is the extreme, not the
+    exception.  Only the *outcome* differed, because the treatments had other gradients
+    holding the weights up.  **No pre-2026-08-19 gradnorm number in any arm survives**, and a
+    re-run must cover all four cells rather than only the control.
 
     The wrapper is deliberately general rather than an ``if name == "reg"`` branch inside
     :func:`~mpinde.sde.train._build_weighting`: which terms are regularisers and which are
@@ -488,3 +564,24 @@ class PinnedTerms(Weighting):
         for key, value in self._pinned.items():
             out[key] = torch.as_tensor(value, dtype=ref.dtype, device=ref.device)
         return out
+
+    def forward(self, terms: Mapping[str, Tensor], *, params: Iterable[Tensor] = ()) -> Tensor:
+        """Delegate to ``inner.forward``, then add the pinned terms.
+
+        **Not** the inherited ``sum_i lambda_i L_i``.  :class:`UncertaintyWeights` *overrides*
+        ``forward`` to add its ``+ 1/2 sum_i s_i`` log-variance normaliser -- the term its own
+        docstring identifies as what stops ``s -> -inf`` when a loss term can go negative, and
+        ``em_nll`` is routinely negative.  Reconstructing the total from :meth:`lambdas` here
+        would silently drop that normaliser and re-introduce the exact unbounded-below
+        pathology the class exists to prevent.  Measured on ``L_data=12, L_phys=2, L_reg=4``
+        at ``s=2``: reconstructing gives 0.9474 where delegation gives 2.9474.
+
+        So the rule is: a wrapper composes *objectives*, and only the class that owns an
+        objective knows how to total it.
+        """
+        self._check(terms)
+        total = self.inner({k: terms[k] for k in self.inner.names}, params=params)
+        for key, value in self._pinned.items():
+            total = total + value * terms[key]
+        self._effective = {**self.inner.effective(), **self._pinned}
+        return total

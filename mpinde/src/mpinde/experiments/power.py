@@ -1039,10 +1039,19 @@ def closure_interaction(
     # unreadable for exactly the reason the floor guard exists. Detected here so the log scale
     # is never requested on it: the alternative is an exception that would take down a pilot
     # whose only fault is that two cells were indistinguishable.
-    means = {k: float(np.asarray(v, dtype=np.float64).mean())
-             for k, v in (("both", both), ("phys", phys_only),
-                          ("mic", mic_only), ("base", baseline))}
-    saturated = {k: v for k, v in means.items() if v <= 0.0}
+    # The predicate must be EXACTLY the one `_log_scores` applies, or the two disagree and
+    # the guard lets through cases that then raise. It tests **every seed**, not the mean:
+    # a quartet can have a positive mean with one negative seed, and under this project's own
+    # floor law N(0.0011, 0.0019) at n=5 that is the common case -- P(mean <= 0) = 0.097 but
+    # P(any seed <= 0) = 0.808, so a mean-based guard misses **71%** of the cases it exists
+    # for. `not np.all(x > 0)` rather than `min(x) <= 0` because NaN fails the former and
+    # slips silently through the latter.
+    cell_values = {"both": both, "phys": phys_only, "mic": mic_only, "base": baseline}
+    saturated = {
+        k: float(np.nanmin(np.asarray(v, dtype=np.float64)))
+        for k, v in cell_values.items()
+        if not np.all(np.asarray(v, dtype=np.float64) > 0.0)
+    }
     scales = INTERACTION_SCALES if not saturated else ("raw",)
 
     by_scale = {
@@ -1069,8 +1078,8 @@ def closure_interaction(
         return ClosureInteraction(
             primary=primary, by_scale=by_scale, verdict="FLOOR_LIMITED",
             verdict_reason=(
-                f"no closure verdict is admissible: cell {worst[0]!r} scored "
-                f"{worst[1]:.5g}, at or below zero. The energy distance is unbiased, so a "
+                f"no closure verdict is admissible: cell {worst[0]!r} has a seed scoring "
+                f"{worst[1]:.5g}, at or below zero (or non-finite). The energy distance is unbiased, so a "
                 "non-positive value means that cell is indistinguishable from the truth at "
                 "this sample size -- its score is a bound, not a measurement, and every "
                 "contrast formed from it inherits that. The log scale is undefined here and "

@@ -39,6 +39,7 @@ from mpinde.core.ledger import (
 from mpinde.core.protocols import BROWNIAN_STREAMS, MetricResult
 from mpinde.core.seeding import entropy_for, seed_everything
 from mpinde.core.weighting import (
+    LAMBDA_CEILING,
     FixedWeights,
     GradNormBalancer,
     NTKBalancer,
@@ -605,6 +606,58 @@ def test_pinned_terms_hold_lambda_and_keep_it_out_of_the_balancer() -> None:
     assert set(eff) == {"a", "b", "reg"}
     expected = 1.0 * 3.0 * 4 + 6.0 * 0.5 * 4 + 1e-5 * 100.0 * 4
     assert float(total.detach()) == pytest.approx(expected)
+
+
+def test_pinned_terms_delegates_forward_and_keeps_the_uncertainty_normaliser() -> None:
+    r"""Wrapping must not silently change the inner objective (FINDINGS E17).
+
+    ``UncertaintyWeights`` OVERRIDES ``forward`` to add ``+ 1/2 sum s_i``, the normaliser that
+    stops ``s -> -inf`` when a loss term can be negative -- and ``em_nll`` routinely is.
+    Reconstructing the total from ``lambdas()`` drops it, re-introducing the unbounded-below
+    pathology the class exists to prevent: 0.9474 reconstructed against 2.9474 delegated.
+    """
+    p = torch.ones(4, requires_grad=True)
+    terms = {"data": 3.0 * p.sum(), "phys": 0.5 * p.sum(), "reg": 100.0 * p.sum()}
+    inner = UncertaintyWeights(["data", "phys"])
+    # Away from the s = 0 init: the normaliser is 1/2 sum(s), which is exactly zero there, so
+    # a test at the default would be vacuous in the direction it is trying to guard.
+    with torch.no_grad():
+        for q in inner.parameters():
+            q.fill_(2.0)
+    w = PinnedTerms(inner, {"reg": 1e-5})
+
+    total = float(w(terms, params=[p]).detach())
+    expected = float(
+        inner({"data": terms["data"], "phys": terms["phys"]}, params=[p]).detach()
+    ) + 1e-5 * float(terms["reg"].detach())
+    assert total == pytest.approx(expected)
+    # Non-vacuity: the normaliser must actually be a nonzero part of that total, or the
+    # assertion above would hold for the broken reconstruction too.
+    naive = sum(float(v) * float(terms[k].detach()) for k, v in w.effective().items())
+    assert abs(total - naive) > 1e-6, "the normaliser contributes nothing; test is vacuous"
+    # The inner strategy's learnable log-variances must still reach the optimiser.
+    assert list(w.parameters())
+
+
+def test_adaptive_lambda_is_capped_so_a_satisfied_term_cannot_run_away() -> None:
+    r"""Every ratio here has the weighted term in its DENOMINATOR (FINDINGS E18).
+
+    ``lambda_i = max|grad L_ref| / mean|grad L_i|``, so a term the model fits well drives its
+    own weight to infinity. Measured on a real run before the cap: lambda_phys reached 53,146
+    by epoch 299 and the data likelihood crossed from -1.14 to +26.7 while `best_val_mse`,
+    captured before the blow-up, still looked healthy.
+    """
+    p = torch.ones(4, requires_grad=True)
+    nearly_satisfied = {"data": 3.0 * p.sum(), "phys": 1e-9 * p.sum()}
+    w = GradNormBalancer(["data", "phys"], ref="data", alpha=1.0)
+    w(nearly_satisfied, params=[p])
+    assert w.effective()["phys"] == pytest.approx(LAMBDA_CEILING)
+    assert w.at_ceiling() == {"data": False, "phys": True}
+    # Non-vacuity: an UNsatisfied term must be nowhere near the cap, or the assertion above
+    # would pass on a balancer that simply pinned everything.
+    w2 = GradNormBalancer(["data", "phys"], ref="data", alpha=1.0)
+    w2({"data": 3.0 * p.sum(), "phys": 0.5 * p.sum()}, params=[p])
+    assert w2.effective()["phys"] == pytest.approx(6.0) and not any(w2.at_ceiling().values())
 
 
 def test_pinned_terms_refuses_a_term_that_is_both_pinned_and_balanced() -> None:

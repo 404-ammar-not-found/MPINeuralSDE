@@ -48,8 +48,10 @@ import torch
 from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
 from mpinde.core.ic_samplers import IC_REGIONS, HalfSpaceSampler, MICSampler, UniformSampler
 from mpinde.core.ledger import LEDGER_PATH, RUNS_ROOT, open_run
-from mpinde.core.seeding import split_context, split_stream
+from mpinde.core.protocols import ICRegionName
+from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.experiments.evaluation import (
+    EXTRAP_CEILING_DT,
     _finite_paths,
     _relative_mse,
     _stratified_ics,
@@ -73,7 +75,8 @@ CELLS: tuple[tuple[str, str | None, bool], ...] = (
 
 
 def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
-              ic_region: str, n_ics: int, n_paths: int, dt_eval: float) -> RunConfig:
+              ic_region: ICRegionName, n_ics: int, n_paths: int,
+              dt_eval: float) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default."""
     return RunConfig(
         name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
@@ -130,8 +133,15 @@ def evaluate_strata(model: MPINeuralSDE, system: DoubleWell2D, cfg: RunConfig) -
     ts = torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs, device=device, dtype=dtype)
     spec = BrownianSpec(size=(int(z0.shape[0]), system.noise_dim), t0=cfg.core.t0,
                         t1=cfg.core.t1, stream="eval:extrap", dt=ev.dt_eval)
-    ctx = split_context("val")
-    bm = spec.build(ctx, device=device, dtype=dtype)
+    # The ICs are a fixed held-out set (above, from the `val` split); the **Brownian is not**.
+    # `split_context("val")` is seeded from SPLIT_SEEDS and refuses a run_seed, so building the
+    # noise from it would give every seed of every cell one frozen realisation -- the three
+    # "seeds" would be three models scored on a single noise draw, and the seed spread would
+    # omit the Monte-Carlo component entirely, biasing §8.4's null-result bar downward. This
+    # is the convention `six_axis_report` states in as many words: streams are Monte-Carlo
+    # replicates and SHOULD differ by seed; only the ICs are shared.
+    bm = spec.build(SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed)),
+                    device=device, dtype=dtype)
     solver = SDESolver(method=ev.solver, dt=ev.dt_eval)
     with torch.no_grad():
         pred = solver.integrate(model, z0, ts, bm=bm)
@@ -144,7 +154,14 @@ def evaluate_strata(model: MPINeuralSDE, system: DoubleWell2D, cfg: RunConfig) -
         p, t, drop = _finite_paths(pred[:, sel], true[:, sel])
         row: dict[str, Any] = {"n_paths": int(sel.sum()), "nonfinite_frac": drop}
         if p.shape[1]:
-            row["oos_mse"] = deterministic.oos_mse(p, t, comparison="crn").value
+            # Both error bars are recorded, not just the values. Under the CRN here (one
+            # Brownian path and one IC set shared by every cell and seed) most of the
+            # Monte-Carlo error is common-mode and cancels in a cross-cell difference -- but
+            # "it cancels" is a claim a reader should be able to check, and they cannot check
+            # a number that was never written down.
+            o = deterministic.oos_mse(p, t, comparison="crn")
+            row["oos_mse"], row["oos_mse_mc"] = o.value, o.mc_stderr
+            row["n_samples"] = o.n_samples
             r = _relative_mse(p, t)
             row["rel_mse"], row["rel_mse_mc"] = r.value, r.mc_stderr
         out["strata"][name] = row
@@ -158,13 +175,31 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ic-region", default="full", choices=("full", "upper_basin"))
     ap.add_argument("--n-ics", type=int, default=32)
     ap.add_argument("--n-paths", type=int, default=64)
-    ap.add_argument("--dt-eval", type=float, default=0.01)
+    ap.add_argument("--dt-eval", type=float, default=1e-3,
+                    help="MUST be <= the dt the extrapolation ceiling was "
+                         "measured at, or the exterior stratum is dropped")
     ap.add_argument("--out", default="runs/extrapolation.json")
     ap.add_argument("--runs-root", default=str(RUNS_ROOT))
     ap.add_argument("--ledger", default=str(LEDGER_PATH))
     args = ap.parse_args(argv)
 
     system = DoubleWell2D(sigma=0.5)
+
+    # Refuse rather than silently grade generalisation. When `dt_eval` is coarser than the
+    # ceiling's measured step, `_stratum_bounds` drops the exterior band and STRATUM_SHARES
+    # renormalises over the in-support strata -- the run then measures exactly the thing the
+    # strata exist to distinguish itself from, with no warning in the artefact.
+    probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
+                      n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval)
+    if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
+        raise SystemExit(
+            f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
+            f"{probe.system!r}: the extrapolation ceiling is only certified at "
+            f"dt <= {EXTRAP_CEILING_DT.get(probe.system)}, and past it the TRUE system stops "
+            "integrating, so every exterior path would be censored as non-finite and the run "
+            "would grade in-support generalisation while being labelled extrapolation."
+        )
+
     rows: list[dict[str, Any]] = []
     for seed in args.seeds:
         for label, phys, mic in CELLS:
@@ -175,6 +210,11 @@ def main(argv: list[str] | None = None) -> int:
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,
                             ic_sampler=sampler_for(cfg))
+                # Checkpointed before evaluating, for the same reason `exp3_full` does it:
+                # without it a re-evaluation -- a finer dt, an added stratum, a metric that
+                # turns out to be wrong -- costs the whole training again. The evaluation is
+                # minutes; the training is not.
+                torch.save(res.best_state, run.path("best.pt"))
                 model = MPINeuralSDE.from_config(cfg)
                 model.load_state_dict(res.best_state)
                 strata = evaluate_strata(model, system, cfg)
