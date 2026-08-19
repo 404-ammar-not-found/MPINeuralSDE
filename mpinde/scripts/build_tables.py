@@ -134,15 +134,26 @@ def load_run(run_dir: str | Path) -> dict[str, Any]:
 
 
 def config_hash_without_seed(config: dict[str, Any]) -> str:
-    """SHA-256 of the config with ``core.seed`` dropped -- Table 3's grouping key.
+    """SHA-256 of the config with every seed field dropped -- Table 3's grouping key.
 
     ``RunConfig.config_hash`` includes the seed by design (two seeds are two runs), so it
     cannot key an aggregate *over* seeds.  Same canonical form as ``Config.config_hash``:
     sorted keys, no whitespace.
+
+    **``eval.seeds`` is stripped as well as ``core.seed``, and both are load-bearing.**
+    Dropping only ``core.seed`` was not enough: ``scripts/run_extrapolation.py`` sets
+    ``eval=replace(EvalConfig(), ..., seeds=(seed,))``, so the evaluation seed tuple varies
+    per run exactly as ``core.seed`` does.  Measured on the 20-run ``runs/conv3000`` grid,
+    the five seeds of every cell produced **five distinct grouping keys instead of one**,
+    which is the failure mode this function exists to prevent: an aggregate over seeds would
+    have reported five groups of n=1 rather than one group of n=5, and §8.4's ">= 5 seeds"
+    bar reads the group size.
     """
     stripped = {k: dict(v) if isinstance(v, dict) else v for k, v in config.items()}
     if isinstance(stripped.get("core"), dict):
         stripped["core"].pop("seed", None)
+    if isinstance(stripped.get("eval"), dict):
+        stripped["eval"].pop("seeds", None)
     payload = json.dumps(stripped, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

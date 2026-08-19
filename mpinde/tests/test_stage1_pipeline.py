@@ -573,17 +573,35 @@ def test_config_hash_without_seed_ignores_only_the_seed() -> None:
     empty; without the second, ``config_hash_without_seed`` could return a constant and
     every cell in the grid would aggregate into one row.
     """
-    base = {"core": {"seed": 0, "dt": 0.02}, "method": "MPINeuralSDE"}
-    other_seed = {"core": {"seed": 7, "dt": 0.02}, "method": "MPINeuralSDE"}
-    other_dt = {"core": {"seed": 0, "dt": 0.01}, "method": "MPINeuralSDE"}
-    other_method = {"core": {"seed": 0, "dt": 0.02}, "method": "NeuralSDE"}
+    base = {"core": {"seed": 0, "dt": 0.02}, "eval": {"seeds": [0], "n_ics": 32},
+            "method": "MPINeuralSDE"}
+    other_seed = {"core": {"seed": 7, "dt": 0.02}, "eval": {"seeds": [0], "n_ics": 32},
+                  "method": "MPINeuralSDE"}
+    other_dt = {"core": {"seed": 0, "dt": 0.01}, "eval": {"seeds": [0], "n_ics": 32},
+                "method": "MPINeuralSDE"}
+    other_method = {"core": {"seed": 0, "dt": 0.02}, "eval": {"seeds": [0], "n_ics": 32},
+                    "method": "NeuralSDE"}
+    # THE BUG, found on the 20-run `runs/conv3000` grid: `run_extrapolation.build_cfg` sets
+    # `eval=replace(EvalConfig(), ..., seeds=(seed,))`, so the evaluation seed tuple varies
+    # per run exactly as `core.seed` does. Stripping only `core.seed` left five distinct
+    # grouping keys per cell instead of one -- Table 3 would have shown five groups of n=1,
+    # and §8.4's ">= 5 seeds" bar reads the group size. This case was absent from the
+    # fixtures below, which had no `eval` key at all, which is why it survived.
+    other_eval_seed = {"core": {"seed": 7, "dt": 0.02}, "eval": {"seeds": [7], "n_ics": 32},
+                       "method": "MPINeuralSDE"}
+    # ...but a genuine evaluation change must still split the group.
+    other_n_ics = {"core": {"seed": 0, "dt": 0.02}, "eval": {"seeds": [0], "n_ics": 64},
+                   "method": "MPINeuralSDE"}
 
     h = build_tables.config_hash_without_seed
     assert h(base) == h(other_seed)
+    assert h(base) == h(other_eval_seed)
     assert h(base) != h(other_dt)
     assert h(base) != h(other_method)
+    assert h(base) != h(other_n_ics)
     # The input must not be mutated: `build` hashes the same config dict it then renders.
     assert base["core"]["seed"] == 0
+    assert base["eval"]["seeds"] == [0]
 
 
 def test_run_id_distinguishes_runs_with_the_same_directory_name(tmp_path: Path) -> None:
