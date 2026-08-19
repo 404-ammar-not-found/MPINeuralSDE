@@ -76,7 +76,7 @@ CELLS: tuple[tuple[str, str | None, bool], ...] = (
 
 def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
               ic_region: ICRegionName, n_ics: int, n_paths: int,
-              dt_eval: float) -> RunConfig:
+              dt_eval: float, weighting: str = "gradnorm") -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default."""
     return RunConfig(
         name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
@@ -93,7 +93,7 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             SDEConfig(), data_loss="em_nll", continuity_loss="lna",
             physics_anchor=phys or "drift",
             lambda_phys=0.0 if phys is None else SDEConfig().lambda_phys,
-            weighting="gradnorm",
+            weighting=weighting,
         ),
         eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
     )
@@ -178,6 +178,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dt-eval", type=float, default=1e-3,
                     help="MUST be <= the dt the extrapolation ceiling was "
                          "measured at, or the exterior stratum is dropped")
+    ap.add_argument("--weighting", default="gradnorm",
+                    choices=("gradnorm", "fixed", "ntk", "uncertainty"),
+                    help="`fixed` is the control: under `gradnorm` the physics residual "
+                         "shrinks as it is satisfied, so its lambda is amplified (measured "
+                         "247-295 on MPINeuralSDE against a data term of order 1) and the "
+                         "term dominates the objective. Any physics-vs-no-physics comparison "
+                         "run adaptively measures the weighting, not the inductive bias.")
     ap.add_argument("--out", default="runs/extrapolation.json")
     ap.add_argument("--runs-root", default=str(RUNS_ROOT))
     ap.add_argument("--ledger", default=str(LEDGER_PATH))
@@ -190,7 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     # renormalises over the in-support strata -- the run then measures exactly the thing the
     # strata exist to distinguish itself from, with no warning in the artefact.
     probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
-                      n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval)
+                      n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
+                      weighting=args.weighting)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -205,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         for label, phys, mic in CELLS:
             cfg = build_cfg(label, phys, mic, seed, epochs=args.epochs,
                             ic_region=args.ic_region, n_ics=args.n_ics,
-                            n_paths=args.n_paths, dt_eval=args.dt_eval)
+                            n_paths=args.n_paths, dt_eval=args.dt_eval,
+                            weighting=args.weighting)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,
