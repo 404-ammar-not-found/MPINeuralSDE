@@ -20,13 +20,20 @@ EPOCHS=${EPOCHS:-3000}
 SEEDS=${SEEDS:-"0 1 2 3 4"}
 SLOTS=${SLOTS:-7}
 TAG=${TAG:-conv3000}
+# LAMBDA_PHYS: empty means "the SDEConfig default" (1.0). Set it to replicate the published
+# ODE value -- arXiv:2605.13305 Table II swept lambda_phys over [0.1, 100], found 10 optimal,
+# and rated it the HIGHEST-sensitivity hyperparameter in the study (+/-42%). The SDE port has
+# never swept it. Only the two physics cells respond: `NeuralSDE` and `NeuralSDE+MIC` carry no
+# physics term (lambda_phys=0 by construction), so their rows are reusable across values.
+LAMBDA_PHYS=${LAMBDA_PHYS:-}
+CELLS=${CELLS:-"MPINeuralSDE NeuralSDE+phys NeuralSDE+MIC NeuralSDE"}
 OUT=runs/$TAG
 mkdir -p "$OUT/ledgers" "$OUT/logs"
 
 # Longest cell first: LPT scheduling, or the 6.2 h MPINeuralSDE jobs start last and the
 # makespan becomes (everything else) + 6.2 h.
 JOBS="$OUT/jobs.txt"; : > "$JOBS"
-for c in MPINeuralSDE NeuralSDE+phys NeuralSDE+MIC NeuralSDE; do
+for c in $CELLS; do
   for s in $SEEDS; do echo "$c $s"; done
 done >> "$JOBS"
 
@@ -35,14 +42,16 @@ run_one() {
   slug=$(echo "$cell" | tr '+' '_')
   base="$OUT/${slug}.s${seed}"
   [ -f "$base.json" ] && { echo "SKIP $cell s$seed (already done)"; return 0; }
+  lp=""; [ -n "${LAMBDA_PHYS:-}" ] && lp="--lambda-phys $LAMBDA_PHYS"
+  # shellcheck disable=SC2086  # $lp is deliberately word-split: empty means "omit the flag".
   OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python3 scripts/run_extrapolation.py \
-    --epochs "$EPOCHS" --seeds "$seed" --cells "$cell" \
+    --epochs "$EPOCHS" --seeds "$seed" --cells "$cell" $lp \
     --weighting pinned_phys --n-ics 32 --n-paths 32 \
     --out "$base.json" --ledger "$OUT/ledgers/${slug}.s${seed}.md" \
     > "$OUT/logs/${slug}.s${seed}.log" 2>&1
   echo "EXIT=$? $cell s$seed" | tee -a "$OUT/status.txt"
 }
-export -f run_one; export OUT EPOCHS
+export -f run_one; export OUT EPOCHS LAMBDA_PHYS
 
 # `xargs -P` and not `wait`: a fixed pool keeps all seven slots busy as jobs finish, where a
 # barrier per batch would idle every slot until the slowest of the batch returned.
