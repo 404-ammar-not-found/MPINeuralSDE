@@ -44,6 +44,7 @@ four, because it is not a property of the system alone: a coarser ``dt`` blows u
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import time
@@ -221,7 +222,7 @@ def _selfcheck() -> None:
     assert torch.allclose((off - torch.tensor([2.1, 2.1])).abs().amax(dim=-1),
                           torch.ones(256), atol=1e-5), off
     # The ladder must be strictly increasing, or "stop at the first failure" is unsound.
-    assert all(a < b for a, b in zip(RADII, RADII[1:], strict=False)), RADII
+    assert all(a < b for a, b in itertools.pairwise(RADII)), RADII
     print("OK -- probe_extrapolation_ceiling self-check passed")
 
 

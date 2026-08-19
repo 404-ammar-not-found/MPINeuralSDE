@@ -280,6 +280,18 @@ class SDEConfig(Config):
     lambda_phys: float = 1.0  # NOT the ODE's 10.0; units differ (§4 F7)
     lambda_cont: float = 1.0
     lambda_reg: float = 1e-5
+    pinned_terms: tuple[str, ...] = ("reg",)
+    # Loss terms held at their fixed `lambda_*` even under an adaptive weighting
+    # (`core.weighting.PinnedTerms`). Default `("reg",)`: an L1 penalty is not an objective
+    # whose scale must be discovered, and balancing it against the data likelihood collapsed
+    # every arm's weights by ~17x (FINDINGS E14).
+    #
+    # `"phys"` is supported and is deliberately NOT the default, because the choice is not
+    # free. The two auxiliary terms have measured, OPPOSITE requirements (E26): a large lambda
+    # inverts the physics arm's likelihood on 3/3 seeds, while a small one stops the MIC
+    # escape on 3/3. Pinning `phys` while leaving `cont` adaptive is the only composition that
+    # is correct for both -- and it changes the registered objective, so it belongs in a dated
+    # preregistration amendment rather than in a default.
     lambda_diff_coupling: float = 0.0  # FDT / CLE drift-diffusion residual (§3)
 
     # -- sigma -> 0 gate (§2 Gate 2)
@@ -447,10 +459,13 @@ class RunConfig(Config):
         ev = dict(data.pop("eval", {}))
         if "seeds" in ev:
             ev["seeds"] = tuple(ev["seeds"])
+        sde = dict(data.pop("sde", {}))
+        if "pinned_terms" in sde:
+            sde["pinned_terms"] = tuple(sde["pinned_terms"])
         return cls(
             core=CoreConfig(**core),
             ode=ODEConfig(**data.pop("ode", {})),
-            sde=SDEConfig(**data.pop("sde", {})),
+            sde=SDEConfig(**sde),
             eval=EvalConfig(**ev),
             **data,
         )

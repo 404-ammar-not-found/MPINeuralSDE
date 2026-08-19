@@ -1079,7 +1079,8 @@ def closure_interaction(
             primary=primary, by_scale=by_scale, verdict="FLOOR_LIMITED",
             verdict_reason=(
                 f"no closure verdict is admissible: cell {worst[0]!r} has a seed scoring "
-                f"{worst[1]:.5g}, at or below zero (or non-finite). The energy distance is unbiased, so a "
+                f"{worst[1]:.5g}, at or below zero (or non-finite). The energy distance "
+                "is unbiased, so a "
                 "non-positive value means that cell is indistinguishable from the truth at "
                 "this sample size -- its score is a bound, not a measurement, and every "
                 "contrast formed from it inherits that. The log scale is undefined here and "

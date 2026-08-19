@@ -93,7 +93,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             SDEConfig(), data_loss="em_nll", continuity_loss="lna",
             physics_anchor=phys or "drift",
             lambda_phys=0.0 if phys is None else SDEConfig().lambda_phys,
-            weighting=weighting,
+            weighting="gradnorm" if weighting == "pinned_phys" else weighting,
+            pinned_terms=(("reg", "phys") if weighting == "pinned_phys" else ("reg",)),
         ),
         eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
     )
@@ -179,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="MUST be <= the dt the extrapolation ceiling was "
                          "measured at, or the exterior stratum is dropped")
     ap.add_argument("--weighting", default="gradnorm",
-                    choices=("gradnorm", "fixed", "ntk", "uncertainty"),
+                    choices=("gradnorm", "fixed", "ntk", "uncertainty", "pinned_phys"),
                     help="`fixed` is the control: under `gradnorm` the physics residual "
                          "shrinks as it is satisfied, so its lambda is amplified (measured "
                          "247-295 on MPINeuralSDE against a data term of order 1) and the "

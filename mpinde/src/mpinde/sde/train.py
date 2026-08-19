@@ -575,7 +575,12 @@ def _check_implemented(field_name: str, value: str) -> None:
 #: `phys`, `cont` and `coupling` are deliberately NOT here: those are genuine objectives whose
 #: scale relative to a likelihood is unknown, which is the whole of §4 F7 and the reason the
 #: adaptive strategies exist at all.
-_PINNED_TERMS: dict[str, str] = {"reg": "lambda_reg"}
+_PINNED_TERMS: dict[str, str] = {
+    "reg": "lambda_reg",
+    "phys": "lambda_phys",
+    "cont": "lambda_cont",
+    "coupling": "lambda_diff_coupling",
+}
 
 
 def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
@@ -613,8 +618,15 @@ def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
     # and a squared residual; ||theta||_1 has no such problem and is meant to be negligible,
     # so balancing it against the data term asks the optimiser to make the penalty matter as
     # much as the fit. `adaptive` is the term list the balancer actually sees.
-    adaptive = tuple(n for n in names if n not in _PINNED_TERMS)
-    pinned = {n: getattr(cfg.sde, _PINNED_TERMS[n]) for n in names if n in _PINNED_TERMS}
+    want = set(cfg.sde.pinned_terms)
+    unknown = want - set(_PINNED_TERMS)
+    if unknown:
+        raise ValueError(
+            f"cfg.sde.pinned_terms names {sorted(unknown)}, which have no lambda field in "
+            f"SDEConfig; pinnable terms are {sorted(_PINNED_TERMS)}"
+        )
+    adaptive = tuple(n for n in names if n not in want)
+    pinned = {n: getattr(cfg.sde, _PINNED_TERMS[n]) for n in names if n in want}
     if not adaptive:
         # Nothing left to balance (a run carrying only the penalty). Fixed weights are then
         # the honest description of what is happening, rather than a balancer over one term.
