@@ -76,7 +76,8 @@ CELLS: tuple[tuple[str, str | None, bool], ...] = (
 
 def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
               ic_region: ICRegionName, n_ics: int, n_paths: int,
-              dt_eval: float, weighting: str = "gradnorm") -> RunConfig:
+              dt_eval: float, weighting: str = "gradnorm",
+              device: str = "cpu", lambda_phys: float | None = None) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default."""
     return RunConfig(
         name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
@@ -88,11 +89,13 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
             mic=mic, ic_sampler="mic" if mic else "uniform",
             ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
+            device=device,
         ),
         sde=replace(
             SDEConfig(), data_loss="em_nll", continuity_loss="lna",
             physics_anchor=phys or "drift",
-            lambda_phys=0.0 if phys is None else SDEConfig().lambda_phys,
+            lambda_phys=0.0 if phys is None else (
+                SDEConfig().lambda_phys if lambda_phys is None else lambda_phys),
             weighting="gradnorm" if weighting == "pinned_phys" else weighting,
             pinned_terms=(("reg", "phys") if weighting == "pinned_phys" else ("reg",)),
         ),
@@ -186,6 +189,23 @@ def main(argv: list[str] | None = None) -> int:
                          "247-295 on MPINeuralSDE against a data term of order 1) and the "
                          "term dominates the objective. Any physics-vs-no-physics comparison "
                          "run adaptively measures the weighting, not the inductive bias.")
+    ap.add_argument("--cells", nargs="+", default=None,
+                    choices=[c[0] for c in CELLS],
+                    help="subset of the 2x2 to run. Exists so one (cell, seed) can be a "
+                         "process: the cells cost very different wall-clock (measured "
+                         "1.1 / 4.8 / 3.8 / 7.4 s per epoch), so running them serially "
+                         "inside one process leaves cores idle. Shard, then merge the "
+                         "per-shard artefacts -- every row carries its own cell and seed.")
+    ap.add_argument("--device", default="cpu",
+                    help="cpu|cuda. The Brownian entropy is device-independent but the "
+                         "torch RNG backend is not, so a cuda run is a DIFFERENT noise "
+                         "realisation than a cpu run at the same seed -- a fresh "
+                         "Monte-Carlo replicate, never a reproduction of one.")
+    ap.add_argument("--lambda-phys", type=float, default=None,
+                    help="override SDEConfig.lambda_phys on the physics cells. The ODE "
+                         "paper (arXiv:2605.13305 Table II) swept this over [0.1, 100] "
+                         "and found 10 optimal with the HIGHEST sensitivity of any "
+                         "hyperparameter; the SDE port has never swept it.")
     ap.add_argument("--out", default="runs/extrapolation.json")
     ap.add_argument("--runs-root", default=str(RUNS_ROOT))
     ap.add_argument("--ledger", default=str(LEDGER_PATH))
@@ -199,7 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     # strata exist to distinguish itself from, with no warning in the artefact.
     probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
                       n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
-                      weighting=args.weighting)
+                      weighting=args.weighting, device=args.device,
+                      lambda_phys=args.lambda_phys)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -209,13 +230,15 @@ def main(argv: list[str] | None = None) -> int:
             "would grade in-support generalisation while being labelled extrapolation."
         )
 
+    cells = CELLS if args.cells is None else tuple(c for c in CELLS if c[0] in args.cells)
     rows: list[dict[str, Any]] = []
     for seed in args.seeds:
-        for label, phys, mic in CELLS:
+        for label, phys, mic in cells:
             cfg = build_cfg(label, phys, mic, seed, epochs=args.epochs,
                             ic_region=args.ic_region, n_ics=args.n_ics,
                             n_paths=args.n_paths, dt_eval=args.dt_eval,
-                            weighting=args.weighting)
+                            weighting=args.weighting, device=args.device,
+                            lambda_phys=args.lambda_phys)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,

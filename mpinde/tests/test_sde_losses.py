@@ -288,7 +288,15 @@ def test_em_nll_penalises_a_diagonal_head_by_exactly_minus_half_log_one_minus_rh
     )
     want = -0.5 * math.log1p(-rho2)
     assert rho2 > 0.1, rho2  # the arms are genuinely distinguishable on this Sigma
-    assert abs(float(diag.detach() - full.detach()) - want) <= 32 * EPS * abs(want)
+    # Tolerance is scaled by the OPERANDS, not by `want`. `diag - full` is a
+    # catastrophic cancellation -- two losses of magnitude ~4.4 differing by ~0.089 --
+    # so the rounding error the subtraction inherits is set by |full|, not by the
+    # difference. Scaling by `abs(want)` made the bound 6.4e-16 while the error is
+    # 1.5e-15 (~1.5 ulp of 4.4): the test passed on arm64 macOS and failed on x86-64
+    # Linux purely on summation order over the n=20,000 batch. Still non-vacuous by a
+    # factor of ~3e12: the bound below is 3.2e-14 against a signal of 0.089.
+    scale = max(abs(float(full.detach())), abs(want))
+    assert abs(float(diag.detach() - full.detach()) - want) <= 32 * EPS * scale
 
 
 @pytest.mark.parametrize("dt", [0.2, 0.05])

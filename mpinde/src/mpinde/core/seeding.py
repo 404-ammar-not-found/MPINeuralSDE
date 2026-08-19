@@ -117,8 +117,25 @@ class SeedContext:
         other parts of the program consumed -- held-out IC sampling is the important case,
         since §8.3 requires the evaluation ICs to be identical across every method and
         every seed of the comparison.
+
+        **Always a CPU generator, whatever device this context lives on.** Every consumer
+        of a forked stream draws *indices* or *initial conditions* -- ``torch.randperm`` for
+        the physics collocation subsample and the g-norm state set, ``ic_sampler.sample``
+        for the IC batches -- and each moves its result with ``.to(device)`` afterwards.
+        None of them wants a device tensor out of the generator itself.
+
+        Inheriting the context's device instead made a ``device="cuda"`` run raise
+        ``Expected a 'cpu' device type for generator but found 'cuda'`` at the first
+        ``randperm`` (``sde/losses/physics.py::_subsample``, ``sde/train.py`` g-norm set),
+        so the CUDA path did not run at all.  Pinning to CPU also preserves the property
+        ``_subsample`` documents in as many words: the subsample must not depend on where
+        the run happens to execute, or a CPU/CUDA pair stops being comparable for reasons
+        that have nothing to do with the model.
+
+        The Brownian path is unaffected -- :meth:`brownian` takes its own ``device`` and is
+        seeded from ``entropy(stream)``, an integer, not from this generator.
         """
-        gen = torch.Generator(device=self.generator.device)
+        gen = torch.Generator()
         gen.manual_seed(self.entropy(stream))
         return gen
 

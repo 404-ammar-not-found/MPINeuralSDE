@@ -148,6 +148,36 @@ def test_fork_is_independent_of_consumption_order() -> None:
     assert torch.equal(first, second)
 
 
+def test_fork_is_a_cpu_generator_on_every_device() -> None:
+    """A forked stream is CPU-bound whatever device the context lives on.
+
+    Every consumer of ``fork`` draws indices or ICs and moves the result with ``.to()``:
+    ``torch.randperm`` in ``sde/losses/physics.py::_subsample`` and in ``sde/train.py``'s
+    g-norm state set, ``ic_sampler.sample`` for the IC batches.  When ``fork`` inherited the
+    context's device, ``device="cuda"`` raised ``Expected a 'cpu' device type for generator
+    but found 'cuda'`` at the first of them, so the CUDA path did not run at all -- and no
+    test caught it, because every test ran on CPU where the two are the same object.
+
+    It also pins the device-independence ``_subsample`` documents: the same ``(seed,
+    stream)`` must give the same indices wherever the run executes, or a CPU/CUDA pair stops
+    being comparable for reasons unrelated to the model.
+
+    NON-VACUITY: the ``randperm`` below is exactly the call that raised, and it is executed
+    here, not merely constructed.
+    """
+    for device in ("cpu", "cuda"):
+        if device == "cuda" and not torch.cuda.is_available():
+            continue
+        gen = seed_everything(42, device=device).fork("phys_colloc")
+        assert gen.device.type == "cpu", (device, gen.device)
+        # The call that used to raise.  Its result is a CPU index tensor by construction.
+        idx = torch.randperm(64, generator=gen)[:8]
+        assert idx.device.type == "cpu"
+        # Device-independent: identical indices from a cpu- and a cuda-seeded context.
+        assert torch.equal(idx, torch.randperm(
+            64, generator=seed_everything(42, device="cpu").fork("phys_colloc"))[:8])
+
+
 def test_entropy_is_deterministic_across_processes() -> None:
     out = subprocess.run(
         [sys.executable, "-c",
