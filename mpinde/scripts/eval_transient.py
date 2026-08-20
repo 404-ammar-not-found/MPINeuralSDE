@@ -51,6 +51,13 @@ from mpinde.systems.sde.double_well_2d import DoubleWell2D
 #: the full-rollout number as the in-support recovery is readmitted.
 WINDOWS: tuple[float, ...] = (0.02, 0.05, 0.10, 0.25, 1.00)
 
+#: The only cells `--reuse-tag` may supply, and the restriction is load-bearing. Both carry
+#: ``lambda_phys = 0`` by construction, so their checkpoints are identical at every lambda and
+#: reusing them imports the SAME runs. Supplying the lambda-DEPENDENT cells from another tag
+#: would silently score one lambda's physics cells against another lambda's -- the same
+#: contamination that had to be fixed in ``sweep_report.py``.
+REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
+
 
 def load_runs(runs_root: Path, tag: str) -> list[tuple[str, int, Path]]:
     out = []
@@ -110,10 +117,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runs-root", type=Path, default=Path("runs"))
     ap.add_argument("--tag", default="conv3000")
     ap.add_argument("--lam-label", default="1.0")
+    ap.add_argument("--reuse-tag", default=None,
+                    help="tag supplying NeuralSDE / NeuralSDE+MIC checkpoints for an arm that "
+                         "only trained the two physics cells. Restricted to those two cells: "
+                         "they carry lambda_phys=0 so their checkpoints are the SAME runs.")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
 
     runs = load_runs(args.runs_root, args.tag)
+    if args.reuse_tag:
+        have = {(c, s) for c, s, _ in runs}
+        runs += [(c, s, d) for c, s, d in load_runs(args.runs_root, args.reuse_tag)
+                 if c in REUSABLE_CELLS and (c, s) not in have]
     if not runs:
         raise SystemExit(f"no checkpoints under {args.runs_root} for tag {args.tag!r}")
     print(f"{len(runs)} checkpoints, tag={args.tag}, lambda={args.lam_label}")
