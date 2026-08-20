@@ -1047,7 +1047,11 @@ def train(
         else:
             cont_loss = LNAContinuity(dt=core.dt)
     phys_loss = (
-        DriftResidual(phys.drift, n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("phys_colloc"))
+        DriftResidual(
+            phys.drift, n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("phys_colloc"),
+            norm_floor=sde.physics_floor if sde.physics_norm == "floored" else None,
+            mask_above=(sde.physics_mask * core.wrapper_limit) if sde.physics_mask > 0 else None,
+        )
         if use_phys
         else None
     )

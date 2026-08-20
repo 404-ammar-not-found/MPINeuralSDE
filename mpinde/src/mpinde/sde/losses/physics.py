@@ -206,12 +206,21 @@ class DriftResidual:
         *,
         n_sample: int | None = _DEFAULT_N_SAMPLE,
         generator: torch.Generator | None = None,
+        norm_floor: float | None = None,
+        mask_above: float | None = None,
     ) -> None:
         if n_sample is not None and n_sample < 1:
             raise ValueError(f"n_sample must be >= 1 or None, got {n_sample}")
         self.f_phys = f_phys
         self.n_sample = n_sample
         self.generator = generator
+        #: Residual v2 (post-review).  ``norm_floor = c`` weights each state's squared
+        #: residual by ``1 / (||f_phys|| + c)^2`` (a soft floor, so states where the true
+        #: drift vanishes -- the wells and the saddle -- are weighted by ``1/c^2`` rather than
+        #: by ``1/eps``); ``mask_above = a`` drops states with ``||f_phys|| > a``.  Both
+        #: ``None`` reproduce the original squared residual in state units.
+        self.norm_floor = norm_floor
+        self.mask_above = mask_above
         self._terms: dict[str, Tensor] = {}
 
     def _residual(self, drift: Callable[[Tensor, Tensor], Tensor], states: Tensor) -> Tensor:
@@ -219,7 +228,19 @@ class DriftResidual:
         t0 = torch.zeros((), dtype=flat.dtype, device=flat.device)
         with torch.no_grad():
             target = self.f_phys(t0, flat)
-        return F.mse_loss(drift(t0, flat), target)
+        if self.norm_floor is None and self.mask_above is None:
+            return F.mse_loss(drift(t0, flat), target)
+        sq = ((drift(t0, flat) - target) ** 2).mean(dim=-1)  # per-state squared residual
+        with torch.no_grad():
+            mag = target.norm(dim=-1)
+            w = (1.0 / (mag + self.norm_floor) ** 2 if self.norm_floor is not None
+                 else torch.ones_like(mag))
+            if self.mask_above is not None:
+                w = w * (mag <= self.mask_above).to(w.dtype)
+        denom = w.sum()
+        if float(denom) == 0.0:
+            return sq.sum() * 0.0
+        return (w * sq).sum() / denom
 
     def __call__(
         self,

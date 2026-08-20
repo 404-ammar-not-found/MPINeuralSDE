@@ -43,8 +43,9 @@ def contrast(rows: list, a: str, b: str, st: str) -> dict | None:
     g = paired_gap(va, vb, float(ma.mean()), float(mb.mean()))
     d = va - vb
     p, _ = exact_permutation_p(va, vb, paired=True)
+    verdict = "ahead" if g.wins else ("behind" if g.loses else "within")
     return {"n": int(d.size), "gap": g.gap, "rel": g.gap / float(va.mean()),
-            "floor": g.noise_floor, "clears": bool(g.wins),
+            "floor": g.noise_floor, "clears": bool(g.wins), "verdict": verdict,
             "dz": float(d.mean() / d.std(ddof=1)) if d.std(ddof=1) > 0 else 0.0,
             "wins": int((d > 0).sum()), "p": float(p)}
 
@@ -82,20 +83,20 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 for key, val in (("Rel", f"{100*k['rel']:+.0f}\\%"), ("Dz", f"{k['dz']:.2f}"),
                                  ("Wins", f"{k['wins']}/{k['n']}"), ("P", f"{k['p']:.3f}"),
-                                 ("Clears", "clears" if k["clears"] else "within")):
+                                 ("Clears", k["verdict"])):
                     macros[f"Fix{label}{TAG[c]}{STAG[st]}{key}"] = val
                 rel = f"${100*k['rel']:+.0f}\\%$"
-                if k["clears"]:
+                if k["verdict"] != "within":
                     rel = rf"$\mathbf{{{100*k['rel']:+.0f}\%}}^\dagger$"
                 blocks.append(f"{rel} & {k['wins']}/{k['n']}")
             h = contrast(rows, "NeuralSDE+MIC", "MPINeuralSDE", st)
             if h:
                 for key, val in (("Rel", f"{100*h['rel']:+.0f}\\%"), ("Dz", f"{h['dz']:.2f}"),
                                  ("Wins", f"{h['wins']}/{h['n']}"), ("P", f"{h['p']:.3f}"),
-                                 ("Clears", "clears" if h["clears"] else "within")):
+                                 ("Clears", h["verdict"])):
                     macros[f"Fix{label}HtoH{STAG[st]}{key}"] = val
                 rel = f"${100*h['rel']:+.0f}\\%$"
-                if h["clears"]:
+                if h["verdict"] != "within":
                     rel = rf"$\mathbf{{{100*h['rel']:+.0f}\%}}^\dagger$"
                 blocks.append(f"{rel} & {h['wins']}/{h['n']}")
             else:
@@ -125,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
   ($\lambda_{{\mathrm{{phys}}}} = 0.01$; $n = \FixEightNSeeds$ seeds per cell). Held-out MSE
   ($\times 10^{{-2}}$) per stratum (bold: best), each treated cell against \base{{}} and
   \mpinsde{{}} against \mic{{}}, paired by seed (relative reduction, seeds in favour;
-  $\dagger$ = clears the preregistered floor), and the registered interaction verdict.}}
+  $\dagger$ = the paired gap clears the preregistered floor, in either direction), and the
+  registered interaction verdict.}}
   \label{{{args.label}}}
   \begin{{tabular}}{{llrrrrrrrrrrrl}}
     \toprule

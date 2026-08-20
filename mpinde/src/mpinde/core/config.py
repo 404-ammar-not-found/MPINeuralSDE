@@ -105,7 +105,9 @@ class Config:
 
 
 #: (path in the config dict, default) pairs hashed only when non-default -- see Config.config_hash.
-_HASH_OMIT_AT_DEFAULT: tuple[tuple[tuple[str, ...], object], ...] = ((("core", "fixed_data"), False),)
+_HASH_OMIT_AT_DEFAULT: tuple[tuple[tuple[str, ...], object], ...] = (
+    (("core", "fixed_data"), False), (("sde", "physics_norm"), "none"),
+    (("sde", "physics_floor"), 3.0), (("sde", "physics_mask"), 0.0))
 
 
 @dataclass(frozen=True)
@@ -298,6 +300,14 @@ class SDEConfig(Config):
     physics_anchor: str = "drift"  # §4 F11 (i)-(v); "drift_diffusion" is the §3 novelty
     weighting: str = "fixed"  # fixed | gradnorm | ntk | uncertainty (§4 F7)
     lambda_phys: float = 1.0  # NOT the ODE's 10.0; units differ (§4 F7)
+    #: Residual v2 (post-review): ``physics_norm="floored"`` divides each state's squared
+    #: drift residual by ``(||f_phys|| + physics_floor)^2`` so the wells and the saddle are not
+    #: out-weighted ~10^4:1 by the box corners; ``physics_mask`` > 0 drops collocation states
+    #: with ``||f_phys|| > physics_mask * wrapper_limit``, the region the clamped head cannot
+    #: represent.  Defaults reproduce the original squared residual in state units.
+    physics_norm: str = "none"
+    physics_floor: float = 3.0
+    physics_mask: float = 0.0
     lambda_cont: float = 1.0
     lambda_reg: float = 1e-5
     pinned_terms: tuple[str, ...] = ("reg",)

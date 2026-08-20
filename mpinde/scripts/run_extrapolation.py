@@ -180,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
                          "trajectories every epoch")
     ap.add_argument("--n-traj", type=int, default=None,
                     help="size of the fixed dataset (requires --fixed-data)")
+    ap.add_argument("--physics-norm", default="none", choices=["none", "floored"],
+                    help="residual v2: weight each collocation state by 1/(|f_phys|+3)^2")
+    ap.add_argument("--physics-mask", type=float, default=0.0,
+                    help="residual v2: drop collocation states with |f_phys| > mask * L")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -198,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
                       n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
                       weighting=args.weighting, device=args.device,
                       lambda_phys=args.lambda_phys, t1=args.t1,
-                      fixed_data=args.fixed_data, n_traj=args.n_traj)
+                      fixed_data=args.fixed_data, n_traj=args.n_traj,
+                      physics_norm=args.physics_norm, physics_mask=args.physics_mask)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -217,7 +222,8 @@ def main(argv: list[str] | None = None) -> int:
                             n_paths=args.n_paths, dt_eval=args.dt_eval,
                             weighting=args.weighting, device=args.device,
                             lambda_phys=args.lambda_phys, t1=args.t1,
-                            fixed_data=args.fixed_data, n_traj=args.n_traj)
+                            fixed_data=args.fixed_data, n_traj=args.n_traj,
+                            physics_norm=args.physics_norm, physics_mask=args.physics_mask)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,
