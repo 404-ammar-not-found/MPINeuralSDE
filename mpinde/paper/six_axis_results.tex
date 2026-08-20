@@ -6,7 +6,7 @@ Three findings, each paired by seed at $n=10$ (Table~\ref{tab:sixaxis}); on the 
 measurements \mpinsde{} is worse than the baseline by mean on exactly one, and carries the
 best point value of the four cells on the two noise-recovery measures. \emph{First, the
 noise is recovered per state, not just in norm:} the plain baseline's diffusion is wrong by
-\SixGerrBase{} relative (FDT residual \SixFdtBase), \mpinsde's by \SixGerrMpinsde{}
+\SixGerrBase{} relative (fluctuation--dissipation (FDT) residual \SixFdtBase), \mpinsde's by \SixGerrMpinsde{}
 (\SixGerrMpinsdeRed, $d_z = \SixGerrMpinsdeDz$, \SixGerrMpinsdeWins{} seeds; FDT residual
 \SixFdtMpinsde), \mic{} alone \SixGerrMic, and \phys{} alone \SixGerrPhys{}: the MIC
 curriculum recovers the diffusion and the physics term does not touch it. \emph{Second, the
@@ -17,13 +17,12 @@ the collapsed noise made visible as too-narrow prediction bands: while \mpinsde{
 covers \SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (coverage error
 \SixCovFiftyMpinsdeRed{}/\SixCovNinetyMpinsdeRed, \SixCovNinetyMpinsdeWins{} seeds), and its
 rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull) where the
-baseline's (\SixRankBase) does not. CRPS does
-not separate the cells (\SixCrpsBase{} vs \SixCrpsMpinsde): it is dominated by the
-ensemble's centre, so coverage, not a proper score alone, is what sees the width. The MIC cells are also closer to the invariant law (KL to the exact $\rho_\infty$:
+baseline's (\SixRankBase) does not. CRPS does not separate the cells (\SixCrpsBase{} vs \SixCrpsMpinsde); coverage is what
+sees the width. The MIC cells are also closer to the invariant law (Kullback--Leibler (KL) divergence to the exact $\rho_\infty$:
 \SixKlBase{} $\to$ \SixKlMpinsde, \SixKlMpinsdeRed, \SixKlMpinsdeWins{} seeds), though
 not by $W_2$.
 \emph{Third, the one axis on which every treated cell is worse is the rare-event axis:} the
-true mean first-passage time between wells is \SixMfptTrue; the baseline's is
+true mean first-passage time (MFPT) between wells is \SixMfptTrue; the baseline's is
 \SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's \SixMfptModelMpinsde{}
 (\SixMfptMpinsde; $d_z = \SixMfptMpinsdeDz$, \SixMfptMpinsdeWins{} seeds), \mic{} and
 \phys{} alike (\SixMfptMic, \SixMfptPhys). The Kramers
@@ -32,7 +31,7 @@ escapes slightly too fast, so its effective barrier must be too low; the MIC cel
 the noise, and the same soft barrier then shows as a \SixMfptMpinsde{} too-fast escape. We
 have not measured the barrier directly, so this is the consistent reading, not a
 demonstrated mechanism.
-Terminal-time weak error ($W_2$, MMD$^2$), entropy production and detailed balance do not
+Terminal-time weak error ($W_2$ and the squared maximum mean discrepancy, MMD$^2$), entropy production and detailed balance do not
 separate the cells (every $|d_z| < 0.5$): by then all four have relaxed into the wells. Two cautions apply. The family is \SixFamilySize{} tests at $n=10$, so the
 smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the \SixWinCountMpinsde{}
 measurements on which \mpinsde{} beats the baseline by mean, ten with every seed in

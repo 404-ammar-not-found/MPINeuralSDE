@@ -18,22 +18,18 @@ Held-out initial conditions come from a fixed validation split shared by every c
 seed, stratified by sup-norm distance from the \emph{training support}: interior
 ($(0, 0.5]$ box half-widths), boundary ($(0.5, 1]$), exterior ($(1, 4]$; the outer edge is
 the measured radius past which the reference integrator itself stops returning finite paths
-at the evaluation step $10^{-3}$). Each stratum is scored on $32$ Monte-Carlo paths per IC
-under common random numbers: one Brownian realisation drives model and truth, so the MSE
+at the evaluation step $10^{-3}$). Each stratum is scored on $32$ Monte-Carlo (MC) paths per IC
+under common random numbers (CRN): one Brownian realisation drives model and truth, so the MSE
 is a strong (pathwise) error \citep{kloeden1992,vaisband2025}, with its Monte-Carlo error
-bar reported beside the seed spread. The strata make generalisation inside versus outside the support measurable;
-Section~\ref{sec:results} reports how much of an ``exterior'' window is in fact out of
-support.
+bar reported beside the seed spread.
 
 \paragraph{Decision rules, registered in advance.}
 Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
 against a noise floor, $\max(\text{seed spread}, \text{MC error})$; the spread term is a
 standard \emph{deviation}, so the rule is a fixed effect-size gate ($d_z > 1$, a paired $t$
-of $\sqrt{n}$: a $p \approx 0.089$ gate at $n=5$, $0.012$ at $n=10$). Adding seeds sharpens
-$d_z$ without lowering the bar, so a stratum near it may legitimately fall below it. A
+of $\sqrt{n}$: a $p \approx 0.089$ gate at $n=5$, $0.012$ at $n=10$). Adding seeds sharpens $d_z$ without lowering the bar. A
 paired $t$-test is reported beside it, and exact sign-flip permutation $p$-values are Holm-corrected over the
-\FamilySize{} distinct hypotheses of Table~\ref{tab:sweep} (the $\lambda$-independent
-contrast is one hypothesis however many arms display it). Closure is tested by the interaction
+\FamilySize{} distinct hypotheses of Table~\ref{tab:sweep}. Closure is tested by the interaction
 contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) - (s_{\mathrm{both}} +
 s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a registered null outcome
 (Lemma~\ref{lem:additive}). We never write ``significant'': the smallest
@@ -51,7 +47,7 @@ reviews them): \emph{weak} error: distances between the law of the model's ensem
 the truth's \citep{issa2023,kidger2021gan,bischoff2024}; the \emph{invariant law}
 \citep{callaham2021,zhu2023}; \emph{first-passage times} between metastable states, with
 exponential sensitivity to coefficient errors \citep{fabiani2023}; \emph{calibration}:
-CRPS, coverage, rank histograms \citep{gneiting2007scoring,gneiting2007calibration};
+the continuous ranked probability score (CRPS), coverage, rank histograms \citep{gneiting2007scoring,gneiting2007calibration};
 \emph{coefficient recovery}, with the diffusion identifiable only through the quadratic
 variation and only up to the discretisation bias
 \citep{florenszmirou1993,pilipovic2024}; and \emph{physics consistency}: the

@@ -13,7 +13,7 @@ Ablating the second and third terms yields the $2{\times}2$ of
 Section~\ref{sec:results}: \base{} (neither), \phys{}, \mic{}, \mpinsde{} (both).
 
 \paragraph{Model, well-posed by construction.}
-$f_\theta$ is an MLP with a soft output clamp $L\tanh(\cdot/L) + 0.01\,(\cdot)$;
+$f_\theta$ is a multilayer perceptron (MLP) with a soft output clamp $L\tanh(\cdot/L) + 0.01\,(\cdot)$;
 $g_\phi$ is a diagonal head $g_{\min} + \mathrm{softplus}(\cdot)$ whose trunk ends in
 $\tanh$, so every entry obeys $\lvert g_{ij}(z)\rvert \le g_{\min} +
 \mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ uniformly in $z$, and
@@ -36,7 +36,7 @@ attains $\mathbb{E}\lVert X - \mu\rVert^2 = V$.
 \end{proposition}
 \noindent (Proof in Appendix~\ref{app:proofs}.) A rollout MSE therefore charges a
 calibrated model exactly the variance it represents correctly, and gradient descent shrinks
-$g_\phi$; the same holds for any pointwise shooting-continuity penalty. We therefore use the Euler--Maruyama transition pseudo-likelihood, scoring
+$g_\phi$; the same holds for any pointwise shooting-continuity penalty. We therefore use the Euler--Maruyama (EM) transition pseudo-likelihood, scoring
 consecutive observation pairs under
 $\mathcal{N}\!\big(z_k + f_\theta(z_k)\Delta,\; g_\phi g_\phi^\top(z_k)\,\Delta\big)$:
 it identifies drift and diffusion jointly and needs no rollout. Its $O(\Delta)$ bias in
@@ -62,7 +62,7 @@ the training box, half log-uniform reaching small magnitudes, and split each
 trajectory into $K=4$ shooting segments. A segment ends at a \emph{random variable}, so
 stitching it pointwise to one observed state reproduces the collapse pathology of
 Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
-scores the segment endpoint under a linear-noise-approximation transition density, the
+scores the segment endpoint under a linear-noise-approximation (LNA) transition density, the
 established stochastic multiple-shooting treatment \citep{mss}. What is new relative to
 \citet{mss} is not the continuity term but what surrounds it: there the LNA stitches
 segments of a \emph{known} mechanistic model with a handful of rate parameters; here both

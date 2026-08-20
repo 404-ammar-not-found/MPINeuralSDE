@@ -45,16 +45,15 @@ a \TransientFullExt{} reduction; on the leading windows, where trajectories are 
 out of support, it falls to \TransientShortExt{} against \TransientShortInt{} in-support on
 the same window, shrinking monotonically as the window becomes more out-of-support. The
 reason is occupancy: over the full horizon only \ExtOccupancyPct{} of (time $\times$ path)
-samples from exterior ICs are out of support (median \ExtMedianStepsOut{} of \ExtNObs{}
-observation steps per path; interior ICs never leave the box), because the cubic drift
+samples from exterior ICs are out of support (median \ExtMedianStepsOut{} of \ExtNObs{} steps per path; interior ICs never leave
+the box), because the cubic drift
 returns a distant state to the wells within about one observation interval
 (Figure~\ref{fig:setup}, right): so the full-horizon ``exterior'' number is almost
 entirely the in-support advantage leaking into a stratum labelled exterior. Nor could any
 cell do much better out there: the true drift's sup-norm is \DriftAtBoxEdge{}--\DriftAtCeiling{}
 across the exterior band against a drift head soft-clamped at \DriftClampLimit{}, so all
-four cells saturate on this system. The exterior comparison is therefore compressed by
-saturation, and a difference that shows \emph{despite} compression is evidence about graceful
-degradation, not about extrapolation capacity. A held-out-IC study on a mean-reverting system can thus report an ``extrapolation''
+four cells saturate: the exterior comparison is compressed, and a difference that shows
+\emph{despite} compression is evidence of graceful degradation, not of extrapolation capacity. A held-out-IC study on a mean-reverting system can thus report an ``extrapolation''
 improvement that is, on measurement, an in-support one; the fix is to report the
 out-of-support occupancy beside the metric, as Table~\ref{tab:transient} does by construction. One pattern
 there is \mpinsde-specific: on every out-of-support-dominated window \mic{} alone is
@@ -91,7 +90,7 @@ also carry the worst noise; the one quantity specific to being an SDE confirms i
 (Table~\ref{tab:gnorm}, Appendix~\ref{app:perseed}; per-state in Table~\ref{tab:sixaxis}): at
 the evaluated checkpoint the plain
 baseline \emph{under-estimates} the true diffusion magnitude by \GnormBaseRelErr{},
-partially collapsing towards an ODE: while \mpinsde{} carries the \emph{largest} learned
+partially collapsing towards an ordinary differential equation (ODE): while \mpinsde{} carries the \emph{largest} learned
 diffusion of the four cells (\GnormRatio$\times$ the baseline's) and recovers the true
 value to \GnormMpinsdeRelErr{} ($d_z = \GnormMpinsdeDz$, $p_t = \GnormMpinsdeP$, $10/10$
 seeds). The attribution is clear: \mic{} alone recovers the diffusion to
@@ -117,7 +116,7 @@ physics term neither adds to nor detracts from that recovery.
 dissolves it, and we find no evidence of synergy.}
 At the registered $\lambda_{\mathrm{phys}} = 1$ the closure contrast reads \emph{synergy}
 on every stratum (exterior $S_{\log} = \SynergySlog$ against a floor of \SynergySfloor).
-It does not survive inspection: at that $\lambda$ the \phys{} cell is
+But at that $\lambda$ the \phys{} cell is
 \PhysBrokenRatio$\times$ \emph{worse} than the bare baseline on the exterior stratum, so
 the contrast is large because one arm of it is broken, not because the combination is
 strong (Figure~\ref{fig:sweep}). The mechanism is the unit mismatch flagged in
@@ -132,8 +131,7 @@ the improvements are consistent with additivity; in-support, \mic{} alone suppli
 essentially all of the gain. Two limits: sub-floor component effects adding to a supra-floor combined effect is also
 consistent with no component effect plus a real combination effect, and the contrast
 inherits the \phys{} cell's heavy tail (one run in \PhysNRuns{} fails at
-\PhysOutlierFactor$\times$ the typical error). For the record, once: the
-preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
+\PhysOutlierFactor$\times$ the typical error). The preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
 correction; the headline comes from the \emph{exploratory} $\lambda = 0.01$ arm, reached
 after diagnosing the artefact, and from a seed raise to $n=10$ that was decided after the
 $n=5$ look, a second look with its stopping rule (seeds 5--9 to completion, reported

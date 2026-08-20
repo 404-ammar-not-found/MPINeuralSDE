@@ -127,7 +127,7 @@ boundary and $\hat X$ the segment endpoint.
 \subsection{Under common random numbers the strong error is minimised by the truth and penalises collapse}
 \label{app:crn}
 
-\begin{proposition}[CRN strong error]
+\begin{proposition}[common-random-numbers (CRN) strong error]
 \label{prop:crn}
 Let $f, g$ and $\hat f, \hat g$ be globally Lipschitz, let $X$ solve $dX = f(X)\,dt +
 g(X)\,dW$ and $\hat X$ solve $d\hat X = \hat f(\hat X)\,dt + \hat g(\hat X)\,dW$ with the
@@ -141,7 +141,7 @@ $\mathbb{P}\big(\int_0^T \lVert g(X_s)\rVert^2\,ds > 0\big) > 0$, then $\mathbb{
 moreover, for a deterministic $x_0$, $\mathbb{E}\lVert e_t\rVert^2 = \mathrm{tr}\,
 \mathrm{Var}(X_t) + \lVert \mathbb{E}X_t - \hat X_t\rVert^2 \ge \mathrm{tr}\,\mathrm{Var}(X_t)$
 for every $t$: the collapsed model pays at least the full variance of the truth.
-\item[(iii)] (Ornstein--Uhlenbeck) For $f(x) = -\kappa x$, $g \equiv \sigma$ on $\mathbb{R}$
+\item[(iii)] (Ornstein--Uhlenbeck, OU) For $f(x) = -\kappa x$, $g \equiv \sigma$ on $\mathbb{R}$
 and the collapsed model $\hat f = f$, $\hat g = 0$: $\mathbb{E}\,e_t^2 = \sigma^2(1 -
 e^{-2\kappa t})/(2\kappa)$, which increases to the stationary variance $V = \sigma^2/(2\kappa)$.
 \end{enumerate}
@@ -202,7 +202,7 @@ derivatives; $J := \nabla f$.
 Under Assumption~\ref{ass:em} the solution has moments of all orders and, given $X_t = x$,
 $\mathbb{E}\lVert X_{t+s} - X_t\rVert^{2} \le C s$ for $s \le 1$, with $C$ depending on
 the bounds and on $\lVert f(x)\rVert$ (locally uniformly in $x$; $f$ itself is unbounded
-in general) \citep[Ch.~5]{karatzas1991}. The Euler--Maruyama transition pseudo-likelihood
+in general) \citep[Ch.~5]{karatzas1991}. The Euler--Maruyama (EM) transition pseudo-likelihood
 used in Section~\ref{sec:method} scores the increment $Y := X_{t+\Delta} - X_t -
 f(X_t)\Delta$ under $\mathcal{N}(0, G\Delta)$; with the drift known, its conditional maximum
 is the moment estimator $\hat G(x) := \mathbb{E}[Y Y^\top \mid X_t = x]/\Delta$.
@@ -475,7 +475,7 @@ standard error (axis~3a).
 Whether the ensemble's \emph{width} is right is a different question from whether its centre
 is. Proper scoring rules such as the continuous ranked probability score reward calibration
 and sharpness together \citep{gneiting2007scoring}; coverage of central prediction bands and
-rank (PIT) histograms diagnose over- and under-dispersion separately
+rank (probability integral transform, PIT) histograms diagnose over- and under-dispersion separately
 \citep{gneiting2007calibration,hamill2001}. We report CRPS, $50\%$ and $90\%$ coverage, and
 a rank-histogram non-uniformity index with its null floor, on in-support initial conditions
 only (pooling strata would hide a model calibrated inside its support and not outside),
@@ -500,7 +500,7 @@ fluctuation--dissipation relation, the stationary entropy production is zero, an
 is a gradient (zero curl, detailed balance); a learned pair can violate each while matching
 trajectories \citep{callaham2021,kim2020}. We report the FDT residual of $g_\phi$ at the true
 temperature (axis~5), the Lebowitz--Spohn entropy production rate along the model's
-stationary paths against its exact target $0$, and the RMS antisymmetric part of the drift
+stationary paths against its exact target $0$, and the root-mean-square (RMS) antisymmetric part of the drift
 Jacobian (axis~3b).
 
 \paragraph{8. Protocol.}

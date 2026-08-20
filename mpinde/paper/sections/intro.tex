@@ -4,7 +4,7 @@
 Many physical systems are stochastic constitutively, not incidentally, and their noise
 carries physical content: it sets the equilibrium distribution, the barrier-crossing
 rate, the degree of irreversibility. Learning such a system means learning a drift
-\emph{and} a diffusion, and being judged on both. Neural SDEs
+\emph{and} a diffusion, and being judged on both. Neural stochastic differential equations (SDEs)
 \citep{li2020,kidger2021gan} supply the model class,
 $dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly, diffusion
 is second-order information at the observation scale, drift first-order, so a model can
@@ -13,21 +13,22 @@ setting a recipe exists for injecting prior knowledge: a physics residual on the
 field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
 residual pinning the field where the curriculum supplies support \citep{mpineuralode}. This paper carries that recipe to SDEs as
 \textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
-pseudo-likelihood replaces trajectory MSE (which a noiseless model minimises), shooting
+pseudo-likelihood replaces trajectory mean squared error (MSE, which a noiseless model
+minimises), shooting
 continuity is scored under a transition density, and both coefficient networks
 are globally Lipschitz by construction (the diffusion bounded), so a strong solution exists
 at every reachable parameter value.
 
 We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$
-\{single-IC, MIC\}, on a bistable double well, with held-out initial conditions
+\{single initial condition (IC), MIC\}, on a bistable double well, with held-out initial conditions
 \emph{stratified by distance from the training support}, decision rules, seed counts and
 null outcomes registered before the comparison runs, and every checkpoint re-scored on the
 measurements the literature on learned stochastic dynamics uses, each against an exact
 reference.
 
 \paragraph{Contributions.}
-(1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with its
-constants computable from the weights and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
+(1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with a
+registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
 (\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
 occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
 \mpinsde{} is the best-or-tied cell of the four: ahead of the plain neural SDE on every
@@ -36,8 +37,8 @@ stratum at every $\lambda$ that ran, clearing the preregistered floor in-support
 seeds, surviving Holm correction), degrading most gracefully out of support, never worse
 than the baseline on any accuracy measure, and recovering the diffusion per state to
 \GnormMpinsdeRelErr{} where the baseline under-estimates it by \GnormBaseRelErr{} and is
-under-dispersed; the advantage is short-horizon and in-support (\TransientShortInt{} on the
-leading \TransientShortWindow{} of the horizon) and several-fold smaller out of support,
+under-dispersed; the advantage is
+short-horizon and in-support and several-fold smaller out of support,
 where only \ExtOccupancyPct{} of the evaluated samples lie outside the training support, so
 the standard held-out-IC protocol mislabels in-support gains as extrapolation. MIC alone is
 indistinguishable from \mpinsde{} in-support, the physics term's own contributions are

@@ -65,7 +65,7 @@ Equations, and What\\Held-Out Initial Conditions Actually Test}
 \maketitle
 
 \begin{abstract}
-Learning a stochastic differential equation means identifying a drift and a diffusion, and
+Learning a stochastic differential equation (SDE) means identifying a drift and a diffusion, and
 physical prior knowledge constrains both. MPINSDE pairs a physics residual with a
 multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for the stochastic
 setting and well-posed by construction. On a bistable double well, with
@@ -83,7 +83,7 @@ in-support, the physics residual's own contributions (out-of-support robustness,
 consistency) are directional and unresolved at this $n$, and every treated cell crosses
 the barrier faster than the truth. Two measurements the field should adopt: a single physics weight can
 manufacture a synergy verdict that a sweep over two decades of $\lambda_{\mathrm{phys}}$
-dissolves, and a held-out-IC ``extrapolation'' score can be almost entirely in-support (only
+dissolves, and a held-out initial-condition (IC) ``extrapolation'' score can be almost entirely in-support (only
 \ExtOccupancyPct{} of the evaluated samples here lie outside the training support), so
 out-of-support occupancy should be reported beside any such metric.
 \end{abstract}
