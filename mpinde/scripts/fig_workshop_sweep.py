@@ -38,30 +38,9 @@ _spec.loader.exec_module(sweep_report)
 
 STRATA = ("interior", "boundary", "exterior")
 D = sweep_report.DISPLAY  # storage key -> paper spelling
-# Okabe-Ito, fixed method order, validated CVD-safe (dataviz six checks, light surface).
-STYLE = {
-    "NeuralSDE":      {"color": "#0072B2", "marker": "o", "ls": ":",  "label": D["NeuralSDE"]},
-    "NeuralSDE+phys": {"color": "#E69F00", "marker": "s", "ls": "--", "label": D["NeuralSDE+phys"]},
-    "NeuralSDE+MIC":  {"color": "#009E73", "marker": "^", "ls": "-.", "label": D["NeuralSDE+MIC"]},
-    "MPINeuralSDE":   {"color": "#D55E00", "marker": "D", "ls": "-",  "label": D["MPINeuralSDE"]},
-}
-
-plt.rcParams.update({
-    "font.family": "serif",
-    "font.serif": ["Times New Roman", "Times", "Nimbus Roman", "DejaVu Serif"],
-    "mathtext.fontset": "stix",
-    "font.size": 8,
-    "axes.labelsize": 9,
-    "axes.titlesize": 9,
-    "legend.fontsize": 8,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
-    "axes.linewidth": 0.6,
-    "xtick.major.width": 0.6,
-    "ytick.major.width": 0.6,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-})
+# Plain matplotlib defaults: the two lambda-dependent cells get a marker each, the two
+# lambda-independent cells are dashed reference lines with a +/- 1 s.e. band.
+MARKER = {"NeuralSDE+phys": "s", "MPINeuralSDE": "o"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -91,20 +70,18 @@ def main(argv: list[str] | None = None) -> int:
     # The lambda-independent cells come from any populated arm (identical runs everywhere).
     ref_rows = next((rows for lam in lams for rows in [arms[lam]] if rows), [])
 
-    fig, axes = plt.subplots(1, 3, figsize=(5.5, 1.75), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(5.5, 1.95), sharex=True, layout="constrained")
+    color = {cell: f"C{i}" for i, cell in enumerate(
+        ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE"))}
     for ax, st in zip(axes, STRATA, strict=True):
-        # reference cells: horizontal line +/- 1 SE band across the full lambda range
         for cell in ("NeuralSDE", "NeuralSDE+MIC"):
             v, _ = sweep_report.series(ref_rows, cell, st)
             if v.size < 2:
                 continue
             m, se = float(v.mean()), float(v.std(ddof=1) / np.sqrt(v.size))
-            s = STYLE[cell]
-            ax.axhline(m, color=s["color"], ls=s["ls"], lw=1.2, zorder=2)
-            ax.axhspan(m - se, m + se, color=s["color"], alpha=0.12, lw=0, zorder=1)
-        # physics cells: value vs lambda
+            ax.axhline(m, color=color[cell], ls="--", label=D[cell])
+            ax.axhspan(m - se, m + se, color=color[cell], alpha=0.15, lw=0)
         for cell in ("NeuralSDE+phys", "MPINeuralSDE"):
-            s = STYLE[cell]
             xs, ms, ses = [], [], []
             for lam in lams:
                 v, _ = sweep_report.series(arms[lam], cell, st)
@@ -112,28 +89,20 @@ def main(argv: list[str] | None = None) -> int:
                     xs.append(lam)
                     ms.append(float(v.mean()))
                     ses.append(float(v.std(ddof=1) / np.sqrt(v.size)))
-                elif v.size:  # 1-2 seeds: per-seed open dots, no band
-                    ax.plot([lam] * v.size, v, s["marker"], mfc="none", mec=s["color"],
-                            ms=3.5, mew=0.8, zorder=3)
+                elif v.size:  # 1-2 seeds: per-seed open markers, no band
+                    ax.plot([lam] * v.size, v, MARKER[cell], mfc="none", color=color[cell])
             if xs:
-                ax.errorbar(xs, ms, yerr=ses, color=s["color"], marker=s["marker"],
-                            ls=s["ls"], lw=1.2, ms=3.5, capsize=2, elinewidth=0.8,
-                            zorder=4)
+                ax.errorbar(xs, ms, yerr=ses, color=color[cell], marker=MARKER[cell],
+                            capsize=3, label=D[cell])
         ax.set_xscale("log")
         ax.set_xticks(lams)
         ax.set_xticklabels([f"{la:g}" for la in lams])
         ax.set_xlabel(r"$\lambda_{\mathrm{phys}}$")
-        ax.set_title(st, fontsize=9, pad=3)
-        ax.tick_params(length=2.5)
+        ax.set_title(st)
+        ax.grid(True, alpha=0.3)
     axes[0].set_ylabel("held-out MSE")
-
-    handles = [
-        plt.Line2D([], [], color=s["color"], marker=s["marker"], ls=s["ls"], lw=1.2,
-                   ms=3.5, label=s["label"])
-        for s in STYLE.values()
-    ]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 1.14),
-               ncol=4, frameon=False, columnspacing=1.4, handlelength=2.2)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=4)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight",
