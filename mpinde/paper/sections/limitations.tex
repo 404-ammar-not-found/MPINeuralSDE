@@ -2,19 +2,22 @@
 \label{sec:limitations}
 
 \paragraph{Limitations.}
-The corrected in-support results come from the exploratory $\lambda = 0.01$ arm, not the
-preregistered $\lambda = 1$, where the same ranking holds but no contrast survives
-correction; the rescaled weight would need preregistration and a re-run. \mpinsde's advantage over \mic{} is within the noise floor on every stratum: the
-physics term is free in-support and leads only out of support, by a margin $n=10$ does not
-resolve. The exterior contrast against the baseline did not survive the seed raise, and the
-$\lambda$ sweep is incomplete (Table~\ref{tab:sweep}). Everything is measured on one two-dimensional testbed, against
-the four cells of one architecture and no external baseline. The six-axis re-evaluation is confirmatory, not preregistered: its
-\SixFamilySize-test family cannot survive Holm correction at $n=10$ by construction, and
-its one adverse finding --- every treated cell crosses the barrier faster than the truth ---
-has a Kramers reading we have not tested by measuring the learned barrier. The
-transition pseudo-likelihood carries an $O(\Delta t_{\mathrm{obs}})$ bias in the recovered
-noise amplitude, and the headline has not been re-run at a finer solver step, a registered falsifier
-that remains open.
+The preregistered experiment ($\lambda = 1$, $n=5$) returned null under correction; every
+corrected result is from the exploratory $\lambda = 0.01$ arm and a registered second look,
+and the rescaled weight would need preregistration and a re-run. \mpinsde's advantage over
+\mic{} is within the noise floor on every stratum and every axis: the physics term is free
+in-support and leads only out of support, by a margin $n=10$ does not resolve. The exterior contrast against the baseline did not survive the seed raise; the $\lambda$
+sweep is incomplete (two decades complete, a third arm at two seeds, a fourth not run). \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs
+and signature-kernel scoring are cited, not compared, and everything is measured on one
+two-dimensional testbed against the four cells of one architecture. \textbf{On first-passage
+time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
+\SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds) --- the axis this audience cares most about,
+and its Kramers reading is untested. Training cost is not free: median wall-clock per
+$3000$-epoch shard on two CPU threads was \CostBaseMin{} min for \base, \CostPhysMin{} for
+\phys, \CostMicMin{} for \mic{} and \CostMpinsdeMin{} for \mpinsde. The six-axis
+re-evaluation is confirmatory, not preregistered, and its \SixFamilySize-test family cannot
+survive Holm correction at $n=10$ by construction. The headline has not been re-run at a finer solver step, a registered falsifier that
+remains open.
 
 \paragraph{Conclusion.}
 Combining a physics residual with multiple-IC multiple shooting --- each rebuilt for the

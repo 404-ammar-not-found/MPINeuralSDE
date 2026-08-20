@@ -1,5 +1,16 @@
 # Pre-registered experimental design
 
+> **Registration record (dates from the repository history and run artefacts).** This
+> document was first committed on 2026-08-03, before any comparison run. The preregistered
+> primary is the held-out-IC strong error under common random numbers at λ_phys = 1.0 with
+> n = 5 seeds and the floor max(seed spread, MC error). Comparison runs: λ = 1.0 arm
+> 2026-08-19 14:21–17:39 UTC; λ = 0.01 arm seeds 0–4 2026-08-19 17:52–22:21 UTC; λ = 0.1
+> 2026-08-19 22:22–23:27 UTC (2 of 10 shards); the λ sweep was declared exploratory and the
+> raise of the λ = 0.01 arm to n = 10 was registered on 2026-08-20 — after the n = 5 look,
+> with the stopping rule fixed (seeds 5–9 to completion, reported either way) before those
+> seeds ran, 2026-08-20 00:27–06:01 UTC. The six-axis re-evaluation (2026-08-20) is
+> eval-only and exploratory. Every timestamp is also in `results/extrap.*/meta.json`.
+
 This document states the experimental design **before** any result exists. Nothing in it is
 conditioned on an outcome. It is the reference against which the reported experiments should be
 audited: if a published number does not correspond to a design element described here, it was not

@@ -25,7 +25,7 @@ import numpy as np
 from scipy import stats
 
 from mpinde.experiments.evaluation import N_CALIB_MEMBERS
-from mpinde.experiments.power import exact_permutation_p
+from mpinde.experiments.power import closure_interaction, exact_permutation_p
 from mpinde.metrics.calibration import coverage_null, reliability_index_null
 
 #: Finite-ensemble nulls: with 64 members a perfectly calibrated model covers
@@ -171,6 +171,64 @@ def main(argv: list[str] | None = None) -> int:
             cell_txt[best] = rf"\textbf{{{cell_txt[best]}}}"
         row += [cell_txt[c] for c in ORDER] + [mp_block]
         lines.append(" & ".join(row) + r" \\")
+    # ---- exploratory: MPINSDE vs +MIC head-to-head, and the 2x2 interaction, per axis.
+    # Not preregistered. Reported as macros for the text, labelled exploratory there.
+    mic = by["NeuralSDE+MIC"]
+    phys_c = by["NeuralSDE+phys"]
+    mp = by["MPINeuralSDE"]
+    htoh_rows = []
+    for key, stem, _label, _axis, tf, _fmt in ROWS:
+        common = sorted(set(mp) & set(mic))
+        common = [s for s in common if key in mp[s]["results"] and key in mic[s]["results"]]
+        if len(common) >= 2:
+            a = np.array([value(mic[s], key, tf) for s in common])
+            b = np.array([value(mp[s], key, tf) for s in common])
+            d = a - b  # > 0: MPINSDE better than +MIC
+            sd_d = float(d.std(ddof=1))
+            dz = float(d.mean() / sd_d) if sd_d > 0 else 0.0
+            p_, _ = exact_permutation_p(a, b, paired=True)
+            rel = float(d.mean() / a.mean()) if a.mean() != 0 else float("nan")
+            wins = int((d > 0).sum())
+            macros[f"{prefix}{stem}HtoHRel"] = f"{100 * rel:+.0f}\\%"
+            macros[f"{prefix}{stem}HtoHDz"] = f"{dz:.2f}"
+            macros[f"{prefix}{stem}HtoHP"] = f"{p_:.3f}"
+            macros[f"{prefix}{stem}HtoHWins"] = f"{wins}/{len(common)}"
+            htoh_rows.append((key, stem, len(common), rel, dz, float(p_), wins))
+        common4 = sorted(set(mp) & set(mic) & set(phys_c) & set(base))
+        common4 = [s for s in common4 if all(key in c[s]["results"]
+                                            for c in (mp, mic, phys_c, base))]
+        if len(common4) >= 2:
+            try:
+                ci = closure_interaction(
+                    both=[value(mp[s], key, tf) for s in common4],
+                    phys_only=[value(phys_c[s], key, tf) for s in common4],
+                    mic_only=[value(mic[s], key, tf) for s in common4],
+                    baseline=[value(base[s], key, tf) for s in common4])
+                raw = ci.by_scale["raw"]
+                macros[f"{prefix}{stem}ClosureVerdict"] = ci.verdict.lower()
+                macros[f"{prefix}{stem}ClosureSRaw"] = f"{raw.stat.gap:+.3g}"
+                macros[f"{prefix}{stem}ClosureFloor"] = f"{raw.stat.noise_floor:.3g}"
+                macros[f"{prefix}{stem}ClosureP"] = f"{raw.p_signflip:.3f}"
+                extra = (ci.verdict, raw.stat.gap, raw.stat.noise_floor, raw.p_signflip)
+                if htoh_rows and htoh_rows[-1][0] == key:
+                    htoh_rows[-1] = (*htoh_rows[-1], *extra)
+                else:
+                    htoh_rows.append((key, stem, 0, float("nan"), 0.0, 1.0, 0, *extra))
+            except Exception as exc:
+                macros[f"{prefix}{stem}ClosureVerdict"] = "n/a"
+                print(f"closure {key}: {exc!r}")
+    macros[f"{prefix}HtoHNBetter"] = str(sum(1 for r in htoh_rows if r[3] > 0))
+    macros[f"{prefix}HtoHNClear"] = str(sum(1 for r in htoh_rows if r[4] > 1))
+    macros[f"{prefix}HtoHNTests"] = str(len(htoh_rows))
+    print("\nEXPLORATORY: MPINSDE vs +MIC (paired, CRN) and the 2x2 interaction, per axis")
+    print(f"{'measure':28s} {'n':>2} {'rel':>6} {'dz':>6} {'p':>6} {'wins':>5}  "
+          f"{'closure':>12} {'S_raw':>9} {'floor':>8} {'p_S':>6}")
+    for r in htoh_rows:
+        extra = (f"{r[7]:>12} {r[8]:+9.3g} {r[9]:8.3g} {r[10]:6.3f}" if len(r) > 7
+                 else f"{'--':>12}")
+        print(f"{r[0]:28s} {r[2]:>2} {100*r[3]:+5.0f}% {r[4]:+6.2f} {r[5]:6.3f} "
+              f"{r[6]:>2}/{r[2]:<2} {extra}")
+
     # Holm over the whole table's family, once.
     if tests:
         adj = holm([t["p"] for t in tests])

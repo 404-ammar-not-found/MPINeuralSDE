@@ -13,9 +13,9 @@ finite-ensemble nulls of \SixCovFiftyNull{} and \SixCovNinetyNull, the baseline'
 $90\%$ bands cover \SixCovFiftyRawBase{} and \SixCovNinetyRawBase{} of held-out truth draws
 --- the collapsed noise made visible as too-narrow prediction bands --- while \mpinsde{}
 covers \SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (coverage error
-\SixCovFiftyMpinsdeRed{}/\SixCovNinetyMpinsdeRed, \SixCovNinetyMpinsdeWins{} seeds), its
-$90\%$ band within $0.002$ of the null, and its rank-histogram index (\SixRankMpinsde) sits
-at the sampling floor (\SixRankNull) where the baseline's (\SixRankBase) does not. CRPS does
+\SixCovFiftyMpinsdeRed{}/\SixCovNinetyMpinsdeRed, \SixCovNinetyMpinsdeWins{} seeds), and its
+rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull) where the
+baseline's (\SixRankBase) does not. CRPS does
 not separate the cells (\SixCrpsBase{} vs \SixCrpsMpinsde): it is dominated by the
 ensemble's centre, so coverage, not a proper score alone, is what sees the width. The MIC cells are also closer to the
 invariant law (KL to the exact $\rho_\infty$: \SixKlBase{} $\to$ \SixKlMpinsde,
@@ -35,8 +35,16 @@ separate the cells (every $|d_z| < 0.5$): by then all four have relaxed into the
 smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the \SixWinCountMpinsde{}
 measurements on which \mpinsde{} beats the baseline by mean --- ten with every seed in
 favour --- sit on that floor and none survives correction, a limit of the design, not
-evidence of absence. And the attribution is unchanged: on every axis \mic{} alone matches
-\mpinsde{} and \phys{} alone changes nothing (worse than the baseline by mean on
-\SixWorseCountPhys{} of $14$ measurements, all within noise). The registered $\lambda = 1$ arm
+evidence of absence. And the attribution is unchanged. An \emph{exploratory} (not preregistered) paired
+re-analysis tested it directly: \mpinsde{} vs \mic{} clears the floor on none of the $14$
+measurements (largest $d_z = \SixDbHtoHDz$, detailed balance, \SixDbHtoHWins{} seeds, $p =
+\SixDbHtoHP$; per-state diffusion error \SixGerrHtoHRel{} in \mpinsde's favour, $d_z =
+\SixGerrHtoHDz$), and the $2{\times}2$ interaction is within its floor on all $14$ axes,
+the physics-consistency ones included. \phys{} alone changes nothing on accuracy or
+calibration (worse than the baseline by mean on \SixWorseCountPhys{} of $14$, within
+noise); on detailed balance and entropy production \mic{} alone is worse than the baseline
+by mean and the combination repairs it (\SixDbBase{} $\to$ \SixDbMic{} $\to$
+\SixDbMpinsde), the direction a gradient-drift residual predicts --- recorded as a
+descriptive pattern for future work, not a resolved effect. The registered $\lambda = 1$ arm
 shows the same pattern, with the \phys{} cell's weak error broken as in
 Table~\ref{tab:sweep} (Appendix~\ref{app:perseed}, Table~\ref{tab:sixaxis-registered}).

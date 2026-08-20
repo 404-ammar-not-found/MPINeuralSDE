@@ -42,9 +42,7 @@ that did not run is reported as not run, never filled.
 
 ## Pending for the submission (not code)
 
-- `\todo{cite: the deterministic MPINeuralODE predecessor}` in `paper/sections/intro.tex` needs a
-  bib entry (`paper/refs.bib` also carries one `PLACEHOLDER` entry to verify).
-- `\todo{anon repo link}` in `paper/appendix.tex` — insert the anonymous URL of this repository.
+- `\todo{anon repo link}` in `paper/appendix.tex` — create the anonymous mirror (anonymous.4open.science) from the orphan branch and insert its URL; `docs/preregistration.md` carries the dated registration record the paper's "registered in advance" claims point to.
 - Page budget: the main body exceeds the 4-page cap; the cut is an editorial decision.
 - Optional: measure the learned barrier height / effective potential of each cell to test the
   Kramers reading of the MFPT finding (eval-only from checkpoints).

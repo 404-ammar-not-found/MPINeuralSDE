@@ -51,8 +51,8 @@ fluctuation--dissipation, or the chemical Langevin equation's
 $gg^\top = S\,\mathrm{diag}\{h\}\,S^\top$ --- the anchor extends to a drift--diffusion
 consistency head; the experiments here use the drift residual
 (Section~\ref{sec:limitations}). A squared residual in state units shares no scale with
-a likelihood in nats, so $\lambda_{\mathrm{phys}}$ has no natural value ---
-Section~\ref{sec:results} shows this is a result, not a detail.
+a likelihood in nats, so $\lambda_{\mathrm{phys}}$ has no natural value
+(Section~\ref{sec:results}).
 
 \paragraph{Multiple-IC shooting, with distributional continuity.}
 MIC cells resample the training initial conditions every epoch --- half uniform over
@@ -61,7 +61,13 @@ trajectory into $K=4$ shooting segments. A segment ends at a \emph{random variab
 stitching it pointwise to one observed state reproduces the collapse pathology of
 Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
 scores the segment endpoint under a linear-noise-approximation transition density, the
-established stochastic multiple-shooting treatment \citep{mss}.
+established stochastic multiple-shooting treatment \citep{mss}. What is new relative to
+\citet{mss} is not the continuity term but what surrounds it: there the LNA stitches
+segments of a \emph{known} mechanistic model with a handful of rate parameters; here both
+coefficients are neural, the LNA is propagated through $(f_\theta, g_\phi)$ themselves, the
+segment initial conditions are a resampled \emph{curriculum} over the state space rather
+than the observed data, and a physics residual pins the drift where that curriculum supplies
+support.
 
 \paragraph{Term weighting, and a guard on the diffusion.}
 $\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (gradient-balancing a negligible penalty

@@ -7,12 +7,11 @@ rate, the degree of irreversibility. Learning such a system means learning a dri
 \emph{and} a diffusion, and being judged on both. Neural SDEs
 \citep{li2020,kidger2021gan} supply the model class,
 $dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly --- diffusion
-is second-order information at the observation scale, drift first-order --- so a model
-can fit trajectories well while quietly misrepresenting the noise. In the deterministic
+is second-order information at the observation scale, drift first-order --- so a model can
+fit trajectories while misrepresenting the noise. In the deterministic
 setting a recipe exists for injecting prior knowledge: a physics residual on the vector
 field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
-residual pinning the field where the curriculum supplies support\todo{cite: the
-deterministic MPINeuralODE predecessor}. This paper carries that recipe to SDEs as
+residual pinning the field where the curriculum supplies support \citep{mpineuralode}. This paper carries that recipe to SDEs as
 \textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
 pseudo-likelihood replaces trajectory MSE (provably minimised by a model with no noise),
 shooting continuity is scored under a transition density, and both coefficient networks
@@ -28,15 +27,14 @@ reference.
 
 \paragraph{Contributions.}
 (1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with a
-per-run certificate of its bound and Lipschitz constants and a registered
-variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
+per-run certificate of its constants and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
 (\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
 occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
-\mpinsde{} is the only cell of the four that clears the preregistered floor against the
-plain neural SDE --- \IntRelReduction{}/\BndRelReduction{} lower held-out error
-in-support at $n=10$, \IntSeedsFavour{} seeds, surviving Holm correction --- and is best
-or tied-best on every stratum at every $\lambda$ that ran, never worse than any cell; the
-advantage is short-horizon and in-support (\TransientShortInt{} on the leading
+\mpinsde{} clears the preregistered floor against the plain neural SDE ---
+\IntRelReduction{}/\BndRelReduction{} lower held-out error in-support at $n=10$,
+\IntSeedsFavour{} seeds, surviving Holm correction --- and so does MIC alone, the two being
+indistinguishable in-support; \mpinsde{} is ahead of the baseline on every stratum at every $\lambda$ that ran and
+within the floor of every other cell; the advantage is short-horizon and in-support (\TransientShortInt{} on the leading
 \TransientShortWindow{} of the horizon) and several-fold smaller out of support, where
 only \ExtOccupancyPct{} of the evaluated samples lie outside the training support, so the
 standard held-out-IC protocol mislabels in-support gains as extrapolation; the baseline

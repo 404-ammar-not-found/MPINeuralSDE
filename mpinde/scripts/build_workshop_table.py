@@ -257,6 +257,14 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     def macro(name: str, value: str) -> None:
         out.append(rf"\newcommand{{\{name}}}{{{value}}}")
 
+    # Measured training cost per shard (wall-clock seconds recorded in each shard row), as
+    # medians per cell over the lambda=1.0 arm, which ran uncontended.
+    if arms and "1.0" in arms:
+        for c, tag in (("NeuralSDE", "Base"), ("NeuralSDE+phys", "Phys"),
+                       ("NeuralSDE+MIC", "Mic"), ("MPINeuralSDE", "Mpinsde")):
+            secs = [r["seconds"] for r in arms["1.0"] if r["cell"] == c and "seconds" in r]
+            if secs:
+                macro(f"Cost{tag}Min", f"{np.median(secs) / 60:.0f}")
     ext01 = rec("0.01", "exterior")
     if ext01:
         macro("NSeeds", str(ext01["n"]))

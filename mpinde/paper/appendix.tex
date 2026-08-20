@@ -47,29 +47,20 @@ sweep.
 
 Table~\ref{tab:perseed} reports every seed behind Table~\ref{tab:sweep}'s populated
 arms. No seed was excluded from any aggregate; losing seeds are visible.
-Table~\ref{tab:transient-registered} repeats the leading-window analysis of
-Table~\ref{tab:transient} at the registered $\lambda_{\mathrm{phys}} = 1$, and
+Table~\ref{tab:transient} gives the leading-window re-scoring at $\lambda_{\mathrm{phys}} =
+0.01$ whose numbers Section~\ref{sec:results} quotes, Table~\ref{tab:transient-registered}
+repeats it at the registered $\lambda_{\mathrm{phys}} = 1$, and
 Table~\ref{tab:pairwise} gives every direct paired contrast of \mpinsde{} against each other
 cell behind Table~\ref{tab:pairwise-compact}, with gaps, floors, $d_z$ and exact sign-flip
 $p$-values.
 
 \input{table2}
+\input{transient_table}
 \input{transient_table_registered}
 \input{pairwise_table}
 
 \subsection*{Aggregating over every measure}
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=\linewidth]{figures/fig_setup.pdf}
-  \caption{Left: the double-well potential, the training box $[-1,1]^2$ (solid), the
-  interior/boundary split (dotted), and the exterior band (shaded; sup-norm ceiling
-  $4$). Right: from one exterior IC $z_0$ (cross), $32$ true paths (grey) and their
-  mean, vs.\ mean paths of trained \mpinsde{} ($\lambda_{\mathrm{phys}}{=}0.01$) and
-  \base{} checkpoints (seed 0): the state returns to the wells within about one
-  observation interval --- the exterior stratum measures recovery, not sustained
-  extrapolation.}
-  \label{fig:setup}
-\end{figure}
+\input{gnorm_table}
 
 \input{robustness_paragraph}
 \input{robustness_table}
@@ -100,9 +91,11 @@ common random numbers, for horizons short against the mixing time (after the fir
 barrier crossing a single wrong crossing dominates the error), and with the model's noise
 dimension equal to the truth's --- otherwise no shared path exists. It is this paper's
 preregistered primary measurement (Table~\ref{tab:sweep}: \texttt{oos\_mse} per stratum,
-with its Monte-Carlo error beside the seed spread). Its known failure is
-Proposition~\ref{prop:factor2}: any squared-error score is minimised by the conditional mean,
-so a model can improve it by shrinking $g_\phi$.
+with its Monte-Carlo error beside the seed spread). Under common random numbers it
+penalises a collapsed diffusion (a collapsed model pays the full variance against the shared
+path); Proposition~\ref{prop:factor2} --- squared error against an \emph{independent}
+realisation is minimised by the conditional mean --- applies to training objectives and to
+mean-path comparisons, not to this measurement.
 
 \paragraph{2. Weak (distributional) error.}
 Compare the \emph{law} of the ensemble from each initial condition with the truth's:
