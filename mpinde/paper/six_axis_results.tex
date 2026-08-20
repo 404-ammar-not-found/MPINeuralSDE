@@ -1,0 +1,47 @@
+% Findings of the six-axis re-evaluation. Every number is a macro from
+% six_axis_table_macros.tex (scripts/build_six_axis_table.py); the prose is written to the
+% values those macros took on 2026-08-20 and must be re-read if the artefacts change.
+\paragraph{What the six axes add.}
+Three findings, each paired by seed at $n=10$ (Table~\ref{tab:sixaxis}). \emph{First, the
+noise is recovered per state, not only in norm:} the plain baseline's diffusion is wrong by
+\SixGerrBase{} relative (FDT residual \SixFdtBase), \mpinsde's by \SixGerrMpinsde{}
+(\SixGerrMpinsdeRed, $d_z = \SixGerrMpinsdeDz$, \SixGerrMpinsdeWins{} seeds; FDT residual
+\SixFdtMpinsde), \mic{} alone \SixGerrMic, and \phys{} alone \SixGerrPhys{} --- the MIC
+curriculum recovers the diffusion and the physics term does not touch it. \emph{Second, the
+baseline is under-dispersed and the MIC-trained cells are calibrated:} against the
+finite-ensemble nulls of \SixCovFiftyNull{} and \SixCovNinetyNull, the baseline's $50\%$ and
+$90\%$ bands cover \SixCovFiftyRawBase{} and \SixCovNinetyRawBase{} of held-out truth draws
+--- the collapsed noise made visible as too-narrow prediction bands --- while \mpinsde{}
+covers \SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (coverage error
+\SixCovFiftyMpinsdeRed{}/\SixCovNinetyMpinsdeRed, \SixCovNinetyMpinsdeWins{} seeds), its
+$90\%$ band within $0.002$ of the null, and its rank-histogram index (\SixRankMpinsde) sits
+at the sampling floor (\SixRankNull) where the baseline's (\SixRankBase) does not. CRPS does
+not separate the cells (\SixCrpsBase{} vs \SixCrpsMpinsde): it is dominated by the
+ensemble's centre, which every cell gets equally right, so coverage --- not a proper score
+alone --- is the measurement that sees the width. The MIC cells are also closer to the
+invariant law (KL to the exact $\rho_\infty$: \SixKlBase{} $\to$ \SixKlMpinsde,
+\SixKlMpinsdeRed, \SixKlMpinsdeWins{} seeds; \mic{} alone \SixKlMic), though not by $W_2$.
+\emph{Third, the one axis on which every treated cell is worse is the rare-event axis:} the
+true mean first-passage time between wells is \SixMfptTrue; the baseline's is
+\SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's \SixMfptModelMpinsde{}
+(\SixMfptMpinsde; $d_z = \SixMfptMpinsdeDz$, $p = \SixMfptMpinsdeP$, \SixMfptMpinsdeWins{}
+seeds favour it), with \mic{} and \phys{} alike (\SixMfptMic, \SixMfptPhys). The Kramers
+reading is a cancellation: the baseline under-estimates the noise by a fifth yet still
+escapes slightly too fast, so its effective barrier must be too low; the MIC cells restore
+the noise, and the same soft barrier then shows as a \SixMfptMpinsde{} too-fast escape. We
+have not measured the barrier directly, so this is the consistent reading, not a
+demonstrated mechanism --- and it is exactly the compensation a single accuracy axis hides.
+The weak error of the held-out ensembles at the end of the horizon ($W_2$, MMD$^2$,
+in-support and exterior), the entropy production and the detailed-balance residual do not
+differ between cells at this resolution (every $|d_z| < 0.5$); by then all four have relaxed
+into the wells. Two cautions. The family is \SixFamilySize{} tests at $n=10$, so the
+smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the \SixWinCountMpinsde{}
+measurements on which \mpinsde{} beats the baseline by mean --- ten of them with every seed
+in favour --- sit on that floor and none survives correction, a limit of the design, not
+evidence of absence; the axis-1 result of Table~\ref{tab:sweep} remains the only corrected
+finding. And the attribution is unchanged: on every axis \mic{} alone matches \mpinsde{}
+and \phys{} alone changes nothing (worse than the baseline by mean on
+\SixWorseCountPhys{} of $14$ measurements, all within noise) --- the six axes refine the
+accuracy result; they do not rescue the closure hypothesis. The registered $\lambda = 1$ arm
+shows the same pattern, with the \phys{} cell's weak error broken as in
+Table~\ref{tab:sweep} (Appendix~\ref{app:perseed}, Table~\ref{tab:sixaxis-registered}).

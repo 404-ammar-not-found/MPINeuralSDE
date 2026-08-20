@@ -18,11 +18,14 @@ LaTeX build then consumes the generated files. Runtimes are wall-clock on a lapt
 | Table 4 (`tab:robustness`, wins over the baseline on 12 measures) and its macros (`\Robust*`) | `paper/sections/experiments.tex:105`, `paper/main.tex:36` | `python scripts/build_robustness_table.py --runs-root results --out paper/robustness_table.tex` | `results/{lam0.01,conv3000}/*.json`, `results/transient_lam0.01.json`, `results/gnorm_lam0.01.json` | `paper/robustness_table.tex`, `paper/robustness_macros.tex` | 1 s |
 | Figure 1 (testbed, strata, one extrapolation from an exterior IC) | `paper/sections/experiments.tex:129` | `python scripts/fig_workshop_setup.py --mpinsde results/extrap.MPINeuralSDE-4033bdca050c-0 --baseline results/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf` | the two run dirs (`config.json` + `best.pt`) | `paper/figures/fig_setup.pdf` + `.json` provenance | 8 s |
 | Figure 2 (held-out MSE per stratum vs λ) | `paper/sections/experiments.tex:158` | `python scripts/fig_workshop_sweep.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 --out paper/figures/fig_sweep.pdf` | shard JSON | `paper/figures/fig_sweep.pdf` | 2 s |
+| Table `tab:sixaxis` (six-axis re-evaluation at λ = 0.01) and its `\Six*` macros | `paper/sections/sixaxis.tex`, `paper/main.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 0.01 --out paper/six_axis_table.tex` | `results/six_axis/*.json` (52 files) | `paper/six_axis_table.tex`, `paper/six_axis_table_macros.tex` | 2 s |
+| Table `tab:sixaxis-registered` (same at λ = 1.0) and its `\SixReg*` macros | `paper/appendix.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 1.0 --out paper/six_axis_table_registered.tex --label tab:sixaxis-registered --macro-prefix SixReg` | same | `paper/six_axis_table_registered.tex`, `..._macros.tex` | 2 s |
 | The statistics printed in the text (same numbers as Table 1, human-readable) | — | `python scripts/sweep_report.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000` | shard JSON | stdout | 1 s |
 | The PDF | — | `cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex` (pdfTeX; `neurips_2026.sty` is in `paper/`) | the above | `paper/main.pdf` | 20 s |
 
-`paper/robustness_paragraph.tex` is hand-written prose that only consumes the `\Robust*` macros; it
-is the one `.tex` file in `paper/` that is not generated. Re-running the generators reproduces the
+`paper/robustness_paragraph.tex` and `paper/six_axis_results.tex` are hand-written prose that only
+consume generated macros (`\Robust*`, `\Six*`); they are the two `.tex` files in `paper/` that are
+not generated, and `six_axis_results.tex` states the macro values it was written to. Re-running the generators reproduces the
 committed `.tex` files byte-for-byte except the `% generated <UTC stamp> at git <sha>` provenance
 line; the figure PDFs are written without Creator/Producer/CreationDate metadata.
 
@@ -35,6 +38,7 @@ Re-create them from the shipped checkpoints with (each re-integrates the SDE; CP
 | `results/transient_lam0.01.json` | `python scripts/eval_transient.py --tag lam0.01 --lam-label 0.01 --reuse-tag conv3000 --runs-root results --out /tmp/transient_lam0.01.json` | ≈ 40 runs × ~10 s |
 | `results/transient_conv3000.json` | `python scripts/eval_transient.py --tag conv3000 --lam-label 1.0 --runs-root results --out /tmp/transient_conv3000.json` | ≈ 20 × ~10 s |
 | `results/gnorm_lam0.01.json` | `python scripts/gnorm_report.py --tag lam0.01 --reuse-tag conv3000 --runs-root results --out /tmp/gnorm_lam0.01.json` | 10 s |
+| `results/six_axis/<cell>.lam<λ>.s<seed>.json` (52 files) | `python scripts/eval_six_axis.py --runs-root results --out-dir /tmp/six_axis --workers 6 --threads 2` | 52 × ~95 s on 2 threads (≈ 2.0 CPU-h; 21 min wall at 6 workers on a 12-core laptop); each file records its `eval_wall_s` |
 | `results/support_occupancy.json` | `python scripts/probe_support_occupancy.py --config results/extrap.MPINeuralSDE-4033bdca050c-0/config.json --out /tmp/support_occupancy.json` | 30 s |
 
 (Write to `/tmp` and diff against `results/` — do not overwrite the shipped files.)

@@ -46,4 +46,9 @@ $\lambda_{\mathrm{phys}}$ scale artefact that only a sweep exposes.
 testbed \ExtOccupancyPct{} of the evaluated samples lie outside the training support,
 so the standard held-out-IC protocol mislabels in-support gains as extrapolation; we
 propose reporting the out-of-support occupancy of the evaluation window beside any such
-metric.
+metric. (4)~\textbf{A six-axis evaluation of the same checkpoints}
+(Table~\ref{tab:sixaxis}, Appendix~\ref{app:measuring}): the measurements the literature
+uses for learned stochastic dynamics, each against an exact reference, showing the MIC
+curriculum's gain is a calibrated, per-state noise recovery that the accuracy axis only
+hints at --- and that the rare-event axis, where the treated cells cross the barrier too
+fast, is the one a single accuracy number would have hidden.

@@ -9,9 +9,11 @@ that did not run is reported as not run, never filled.
    epochs, `status: ok`, with `best.pt`) that the tables and figures read. Pilot, smoke, 1000-epoch
    and killed/stub run directories (status `running` or `raised`) stay in the private `runs/` and
    are not part of any reported number.
-2. **The six-axis evaluation** (calibration, mean first-passage time, entropy production, noise
-   recovery as a comparison). Implemented (`src/mpinde/metrics/`, `experiments/evaluation.py`)
-   but not run at paper grade; the paper is an axis-1 study and says so.
+2. **Six-axis evaluation at training scale.** The six axes were run eval-only on the 52
+   shipped checkpoints (`results/six_axis/`, 32 ICs × 128 paths, t_long = 30) and are in the
+   paper as a confirmatory table; they were not part of the preregistration, the learned
+   barrier behind the MFPT finding was not measured directly, and the signature-kernel score
+   (`metrics.distributional.signature_kernel_score`) is unimplemented (no PyPI dependency).
 3. **External baselines** registered in `docs/overview.md` (SPINODE, latent SDE, SDE-GAN,
    signature-kernel SDE, structured oracle) — unimplemented. The 2×2 ablation cells are the only
    comparison.
@@ -44,8 +46,8 @@ that did not run is reported as not run, never filled.
   bib entry (`paper/refs.bib` also carries one `PLACEHOLDER` entry to verify).
 - `\todo{anon repo link}` in `paper/appendix.tex` — insert the anonymous URL of this repository.
 - Page budget: the main body exceeds the 4-page cap; the cut is an editorial decision.
-- Optional strengthener: per-component `sigma_rel` from the 40 surviving λ = 0.01 checkpoints
-  (eval-only; would replace the Frobenius-scalar limitation statement).
+- Optional: measure the learned barrier height / effective potential of each cell to test the
+  Kramers reading of the MFPT finding (eval-only from checkpoints).
 
 ## Known defects / rough edges in the code (not blocking)
 

@@ -2,7 +2,8 @@
 % Double-blind: anonymous submission build (no [final]/[preprint] option).
 %
 % Every number is generated from run artefacts: table1.tex / table2.tex /
-% transient_table.tex / numbers.tex are written by scripts/build_workshop_table.py and
+% transient_table.tex / numbers.tex are written by scripts/build_workshop_table.py,
+% six_axis_table.tex / six_axis_macros.tex by scripts/build_six_axis_table.py, and
 % figures by scripts/fig_workshop_*.py. Do not edit generated files; re-run the scripts.
 
 \documentclass{article}
@@ -34,6 +35,8 @@
 % Numbers generated from run artefacts -- see header comment.
 \input{numbers}
 \input{robustness_macros}
+\input{six_axis_table_macros}
+\input{six_axis_table_registered_macros}
 
 % Marks a cell that is worse than the plain baseline. The minus sign carries the
 % meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
@@ -70,7 +73,13 @@ relative error reduction on the leading \TransientShortWindow{} of the horizon) 
 gate nor correction. On the one metric specific to being an SDE, the plain baseline
 under-estimates the true diffusion magnitude by \GnormBaseRelErr{} --- partially
 collapsing toward an ODE --- while the MIC-trained cells recover it to
-\GnormMpinsdeRelErr{}--\GnormMicRelErr{} ($d_z$ up to \GnormMpinsdeDz), a gain attributable to the MIC curriculum. Three cautions travel with this. The corrected results arise in an
+\GnormMpinsdeRelErr{}--\GnormMicRelErr{} ($d_z$ up to \GnormMpinsdeDz), a gain attributable to the MIC curriculum. Re-evaluating every checkpoint on six axes --- strong and weak
+error, invariant law, first-passage time, calibration, coefficient recovery and physics
+consistency, each against the exact reference --- the MIC-trained cells recover the
+diffusion per state (\SixGerrMpinsde{} vs \SixGerrBase{} relative), are calibrated to the
+finite-ensemble null where the baseline is under-dispersed, and sit closer to the invariant
+law; the one axis they lose is the mean first-passage time, where the baseline is closer by
+cancelling errors. Three cautions travel with this. The corrected results arise in an
 exploratory physics-weight arm --- the preregistered weight shows none, for a measured
 reason: a single $\lambda_{\mathrm{phys}}$ can manufacture a synergy verdict that a
 sweep dissolves. The ingredients combine \emph{additively} on every stratum at $n=10$

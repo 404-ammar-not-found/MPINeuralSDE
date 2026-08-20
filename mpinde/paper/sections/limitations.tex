@@ -8,9 +8,12 @@ weight would need preregistration and a re-run for confirmatory status. The exte
 result did not survive the seed raise's stabilised estimate, and the
 $\lambda_{\mathrm{phys}}$ sweep is incomplete at submission time
 (Table~\ref{tab:sweep} shows which arms ran). Everything is measured on one
-two-dimensional testbed chosen for exact solvability, on the accuracy axis alone ---
-calibration, invariant-measure, and rare-event comparisons across the $2{\times}2$ are
-future work, as is the drift--diffusion consistency head of Section~\ref{sec:method}.
+two-dimensional testbed chosen for exact solvability. The six-axis re-evaluation
+(Table~\ref{tab:sixaxis}) is confirmatory, not preregistered: its \SixFamilySize-test
+family cannot survive Holm correction at $n=10$ by construction, and its one adverse
+finding --- every treated cell crosses the barrier faster than the truth --- is given a
+Kramers reading we have not tested by measuring the learned barrier. The drift--diffusion
+consistency head of Section~\ref{sec:method} remains future work.
 The transition pseudo-likelihood carries an $O(\Delta t_{\mathrm{obs}})$ bias in the
 recovered noise amplitude; the bounded coefficient heads cannot represent dynamics that
 keep growing with the state, which is the measured reason no cell distinguishes itself
@@ -21,7 +24,9 @@ registered falsifier that remains open.
 Combining a physics residual with multiple-IC multiple shooting --- each rebuilt for the
 stochastic setting --- yields the most accurate cell of the $2{\times}2$ on every
 support stratum, with the gain concentrated at short horizon in-support and no
-measurable out-of-support gain. Two measurements matter beyond this testbed: a single
+measurable out-of-support gain; re-scored on six axes, the MIC-trained cells recover the
+diffusion per state, are calibrated to the finite-ensemble null and closer to the invariant
+law, and cross the barrier too fast where the baseline's cancelling errors do not. Two measurements matter beyond this testbed: a single
 untuned loss weight can manufacture a synergy verdict (only a sweep exposes it), and a
 held-out-IC evaluation can label an in-support improvement as extrapolation (only an
 occupancy measurement exposes it). Physics-informed neural SDE comparisons should

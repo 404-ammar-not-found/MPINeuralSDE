@@ -1,0 +1,38 @@
+% generated 2026-08-20T12:55:48Z by scripts/build_six_axis_table.py from results/six_axis
+\begin{table}[t]
+  \centering\footnotesize
+  \caption{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
+  \base: $n=10$, \phys: $n=5$, \mic: $n=10$, \mpinsde: $n=5$; $\lambda_{\mathrm{phys}}=\SixRegLam$ for the physics cells).
+  Every row is an error (lower is better; coverage is scored as distance to its nominal
+  level; the nulls are the finite-ensemble values \SixRegCovFiftyNull{} and
+  \SixRegCovNinetyNull{} for $64$ members, and the rank index has a sampling floor of
+  \SixRegRankNull). \SixRegNIcs{} held-out ICs $\times$ \SixRegNPaths{} paths,
+  horizon $t_{\mathrm{long}} = \SixRegTLong$ for axes 2--3, exact $\rho_\infty$ and a
+  true MFPT of \SixRegMfptTrue{} from the closed-form double well. Red: worse than
+  \base{} by mean. Paired per-seed contrasts against \base{} (sign-flip $p$, Holm over
+  this table's \SixRegFamilySize-test family, whose smallest attainable adjusted $p$ at
+  this $n$ is \SixRegHolmMinAttainable) are reported in the text.
+  \SixRegNIncomplete{} evaluations incomplete.}
+  \label{tab:sixaxis-registered}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{clcccc}
+    \toprule
+    axis & measurement & \base & \phys & \mic & \mpinsde \\
+    \midrule
+    1 & $W_2$ of terminal marginal, in-support & 0.068 $\pm$ 0.010 & \worse{0.126 $\pm$ 0.033} & 0.064 $\pm$ 0.018 & 0.055 $\pm$ 0.010 \\
+    1 & MMD$^2$ of terminal marginal, in-support & 0.0043 $\pm$ 0.0026 & \worse{0.0348 $\pm$ 0.0160} & 0.0025 $\pm$ 0.0029 & 0.0014 $\pm$ 0.0015 \\
+    1 & $W_2$ of terminal marginal, exterior & 0.068 $\pm$ 0.015 & \worse{0.129 $\pm$ 0.034} & 0.058 $\pm$ 0.013 & 0.052 $\pm$ 0.008 \\
+    2 & KL$(\hat\rho_\infty\,\|\,\rho_\infty)$ & 0.089 $\pm$ 0.020 & \worse{0.650 $\pm$ 0.259} & 0.061 $\pm$ 0.018 & 0.054 $\pm$ 0.016 \\
+    2 & $W_2(\hat\rho_\infty, \rho_\infty)$ & 0.077 $\pm$ 0.023 & \worse{0.135 $\pm$ 0.031} & 0.070 $\pm$ 0.015 & \worse{0.079 $\pm$ 0.029} \\
+    3a & MFPT relative error & 0.067 $\pm$ 0.053 & \worse{0.573 $\pm$ 0.209} & \worse{0.148 $\pm$ 0.091} & \worse{0.167 $\pm$ 0.067} \\
+    3b & entropy production (target $0$) & 0.0051 $\pm$ 0.0025 & \worse{0.0146 $\pm$ 0.0171} & \worse{0.0081 $\pm$ 0.0063} & 0.0040 $\pm$ 0.0026 \\
+    3b & detailed-balance residual & 2.01 $\pm$ 1.14 & \worse{3.82 $\pm$ 3.98} & \worse{3.12 $\pm$ 2.30} & 1.29 $\pm$ 0.49 \\
+    4 & CRPS & 0.1527 $\pm$ 0.0022 & \worse{0.1573 $\pm$ 0.0037} & 0.1523 $\pm$ 0.0018 & 0.1525 $\pm$ 0.0022 \\
+    4 & $|$coverage$_{50}-$ null$|$ & 0.058 $\pm$ 0.019 & \worse{0.188 $\pm$ 0.066} & 0.022 $\pm$ 0.014 & 0.034 $\pm$ 0.015 \\
+    4 & $|$coverage$_{90}-$ null$|$ & 0.041 $\pm$ 0.014 & \worse{0.129 $\pm$ 0.030} & 0.009 $\pm$ 0.007 & 0.009 $\pm$ 0.009 \\
+    4 & rank-histogram non-uniformity & 0.164 $\pm$ 0.025 & \worse{0.411 $\pm$ 0.129} & 0.109 $\pm$ 0.041 & 0.115 $\pm$ 0.020 \\
+    5 & diffusion error $\mathbb{E}\|\hat g-g\|/\|g\|$ & 0.2009 $\pm$ 0.0034 & 0.1515 $\pm$ 0.0060 & 0.0240 $\pm$ 0.0246 & 0.0150 $\pm$ 0.0198 \\
+    5 & FDT residual & 0.3615 $\pm$ 0.0055 & 0.2800 $\pm$ 0.0102 & 0.0468 $\pm$ 0.0477 & 0.0294 $\pm$ 0.0385 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -61,6 +61,118 @@ Table~\ref{tab:transient} at the registered $\lambda_{\mathrm{phys}} = 1$.
 \input{table2}
 \input{transient_table_registered}
 
+Table~\ref{tab:sixaxis-registered} repeats the six-axis re-evaluation of Table~\ref{tab:sixaxis}
+at the registered $\lambda_{\mathrm{phys}} = 1$ ($n=5$ for the physics cells; the
+$\lambda$-independent cells are the same runs).
+
+\input{six_axis_table_registered}
+
+\section{Measuring a learned SDE: the evaluation protocol}
+\label{app:measuring}
+
+A learned SDE is a pair of functions $(f_\theta, g_\phi)$ and a law on path space, and no
+single number tests both. This appendix records the measurements the literature on learned
+stochastic dynamics uses, what each one actually tests, the pitfall each is known for, and
+what this paper computes for each. Every measurement in Table~\ref{tab:sixaxis} is an
+\emph{exact} comparison: the double well supplies $\rho_\infty \propto e^{-2V/\sigma^2}$,
+the true diffusion, zero entropy production, and a true first-passage time in closed form
+or by direct simulation, so the reference is never another learned model.
+
+\paragraph{1. Strong (pathwise) error.}
+Drive model and truth from the same initial condition with the \emph{same} Brownian path
+and compare trajectories \citep{vaisband2025}; this is the strong error of numerical SDE
+analysis \citep{kloeden1992} applied to a learned solution map. It tests drift and diffusion
+jointly as functions, is the sharpest comparison available, and is admissible only under
+common random numbers, for horizons short against the mixing time (after the first
+barrier crossing a single wrong crossing dominates the error), and with the model's noise
+dimension equal to the truth's --- otherwise no shared path exists. It is this paper's
+preregistered primary measurement (Table~\ref{tab:sweep}: \texttt{oos\_mse} per stratum,
+with its Monte-Carlo error beside the seed spread). Its known failure is
+Proposition~\ref{prop:factor2}: any squared-error score is minimised by the conditional mean,
+so a model can improve it by shrinking $g_\phi$.
+
+\paragraph{2. Weak (distributional) error.}
+Compare the \emph{law} of the ensemble from each initial condition with the truth's:
+Wasserstein distance, kernel MMD \citep{gretton2012}, energy distance \citep{szekely2013},
+Kolmogorov--Smirnov tests on marginals, and, on path space, signature-kernel scores, which
+are strictly proper \citep{issa2023,chevyrev2022}; neural-SDE papers report these as the
+standard weak check \citep{kidger2021gan,issa2023}. They test the distribution a pathwise
+error cannot see --- a collapsed or mis-widened ensemble, a bimodal law whose mean sits on
+the barrier. Known pitfalls \citep{bischoff2024}: MMD is bandwidth-sensitive (we fix one
+bandwidth by the pooled median heuristic and use it for every cell), all need of order
+$10^3$ samples to stabilise, and marginal tests are blind to temporal dependence. We report
+the terminal-time $W_2$ and MMD$^2$ of the held-out ensembles, in-support and exterior
+(axis~1, Table~\ref{tab:sixaxis}), with bootstrap Monte-Carlo errors.
+
+\paragraph{3. Invariant law and long-horizon statistics.}
+Roll the model far beyond the training horizon and compare the stationary density with the
+truth by KL divergence, total variation or $W_2$, and the autocorrelation or spectrum
+\citep{callaham2021,zhu2023}. This tests the statistics the training window never shows and
+is where a model that matches short paths drifts off. We report KL$(\hat\rho_\infty \,\|\,
+\rho_\infty)$ by a $k$-nearest-neighbour entropy estimate against the exact log-density with
+its exact normaliser, and $W_2$ to exact stationary samples (axis~2), from a long rollout
+($t_{\mathrm{long}} = \SixTLong$, burn-in discarded).
+
+\paragraph{4. Rare events and metastability.}
+The mean first-passage time between wells, escape rates and dwell-time distributions
+\citep{callaham2021,zhu2023} are what a double well is \emph{for}. They scale as
+$e^{\Delta V / D}$, so a small drift or diffusion error is amplified exponentially
+\citep{fabiani2023} --- the reason to report a relative or log-ratio error with its
+uncertainty rather than the raw time. We report the MFPT from one well into the other, for
+model and truth on the same long rollout, as a relative error with a censored-exponential
+standard error (axis~3a).
+
+\paragraph{5. Calibration.}
+Whether the ensemble's \emph{width} is right is a different question from whether its centre
+is. Proper scoring rules such as the continuous ranked probability score reward calibration
+and sharpness together \citep{gneiting2007scoring}; coverage of central prediction bands and
+rank (PIT) histograms diagnose over- and under-dispersion separately
+\citep{gneiting2007calibration,hamill2001}. We report CRPS, $50\%$ and $90\%$ coverage, and
+a rank-histogram non-uniformity index with its null floor, on in-support initial conditions
+only (pooling strata would hide a model calibrated inside its support and not outside),
+scoring disjoint truth draws against the model's ensemble from the same initial condition
+(axis~4).
+
+\paragraph{6. Coefficient recovery and identifiability.}
+When the truth is known, compare $f_\theta$ and $g_\phi$ with it as functions
+\citep{spinode,dietrich2023,vaisband2025}. Three identifiability facts govern what such a
+number can mean: the diffusion is identified only through the quadratic variation, hence
+only as the observation interval shrinks \citep{florenszmirou1993,genoncatalot1993}; a
+Euler--Maruyama pseudo-likelihood carries an $O(\Delta t_{\mathrm{obs}})$ bias in the
+recovered noise amplitude \citep{pilipovic2024,dietrich2023}; and with both fields learned
+the It\^o/Stratonovich choice is absorbed into the drift \citep{kidger2021gan}. We report
+the per-state relative diffusion error $\mathbb{E}_z\lVert \hat g(z) - g\rVert/\lVert g\rVert$
+over stationary states (axis~5), alongside the checkpoint's $\mathbb{E}\lVert g_\phi\rVert_F$
+recovery of Table~\ref{tab:gnorm}.
+
+\paragraph{7. Physics consistency.}
+For an overdamped Langevin truth, $g g^\top = 2 k_B T\gamma^{-1}$ is the
+fluctuation--dissipation relation, the stationary entropy production is zero, and the drift
+is a gradient (zero curl, detailed balance); a learned pair can violate each while matching
+trajectories \citep{callaham2021,kim2020}. We report the FDT residual of $g_\phi$ at the true
+temperature (axis~5), the Lebowitz--Spohn entropy production rate along the model's
+stationary paths against its exact target $0$, and the RMS antisymmetric part of the drift
+Jacobian (axis~3b).
+
+\paragraph{8. Protocol.}
+Every measurement carries its own Monte-Carlo error, the cells are paired by seed under
+common random numbers, contrasts against the baseline use an exact sign-flip test on the
+per-seed differences, and multiplicity is corrected once, by Holm, over the family a table
+declares \citep{agarwal2021,bischoff2024}. Held-out initial conditions are a fixed split
+shared by every cell and seed and stratified by distance from the training support; to our
+knowledge no prior neural-SDE study states an out-of-distribution-IC protocol, which is why
+Section~\ref{sec:experiments} also reports the out-of-support occupancy of the evaluation
+window. Efficiency (parameter count and drift evaluations per rollout; axis~6) is recorded
+but not compared, since the four cells share one architecture.
+
+\paragraph{What this paper measures, and its budget.}
+Table~\ref{tab:sixaxis} evaluates every 3000-epoch checkpoint behind Table~\ref{tab:sweep}
+on all of the above from \SixNIcs{} held-out initial conditions $\times$ \SixNPaths{}
+Monte-Carlo paths at the evaluation step $10^{-3}$, with a $t_{\mathrm{long}} = \SixTLong$
+rollout of $512$ paths for axes 2--3. It is an eval-only re-scoring of the same
+checkpoints; nothing was retrained. \SixNIncomplete{} of the evaluations were incomplete
+(a non-finite long rollout is recorded, never silently dropped).
+
 \section{Reproducibility}
 \label{app:repro}
 

@@ -5,7 +5,8 @@ Question wording follows the NeurIPS 2025 checklist; workshop requirements may d
 
 1. **Claims.** Yes. The abstract/intro claim an in-support win for MPINSDE, no out-of-support win,
    a short-horizon character of the gain, and an additive (not synergistic) interaction; each maps
-   to Table 1/3/4 and the Holm-corrected tests in `paper/numbers.tex`. TODO(me): re-read after the
+   to Table 1/3/4 and the Holm-corrected tests in `paper/numbers.tex`; the six-axis findings
+   (Table `tab:sixaxis`) are stated as confirmatory and uncorrected. TODO(me): re-read after the
    page cut to confirm no claim outlives its table.
 2. **Limitations.** Yes — `paper/sections/limitations.tex`; one testbed, one axis, n = 5/10 seeds,
    two incomplete λ arms, scalar diffusion recovery, undocumented run host. See `docs/MISSING.md`.
@@ -25,7 +26,8 @@ Question wording follows the NeurIPS 2025 checklist; workshop requirements may d
    exact sign-flip and paired-t p-values, Holm correction over the declared family; n per arm in
    every table row (`scripts/sweep_report.py`, `src/mpinde/experiments/power.py`).
 8. **Experiments compute resources.** Partial. Per-shard wall-clock is recorded in each shard JSON
-   and summarised in REPRODUCE.md (≈ 95 CPU-hours total, 2 threads/shard, 7 slots); the CPU model
+   and summarised in REPRODUCE.md (≈ 95 CPU-hours training, 2 threads/shard, 7 slots; + 2.0 CPU-hours
+   for the six-axis re-evaluation on a 12-core laptop); the CPU model
    of the remote host is **not recorded**. TODO(me): name the host class if known. No GPU used.
 9. **Code of ethics.** Yes — TODO(me): confirm nothing in the workshop's policy is touched by a synthetic
    dynamical-systems study.

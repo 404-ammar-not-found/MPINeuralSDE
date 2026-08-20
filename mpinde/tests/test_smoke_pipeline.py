@@ -79,3 +79,13 @@ def test_pipeline_smoke(tmp_path: Path) -> None:
                     str(run_dirs["extrap.NeuralSDE"]), "--t1", "2", "--out", str(fig)],
                    cwd=ROOT, check=True, timeout=120)
     assert fig.exists() and fig.with_suffix(".json").exists()
+
+
+@pytest.mark.skipif(not (RESULTS / "six_axis").exists(), reason="results/six_axis not present")
+def test_six_axis_table_builds_from_shipped_artefacts(tmp_path: Path) -> None:
+    out = tmp_path / "six_axis_table.tex"
+    subprocess.run([PY, "scripts/build_six_axis_table.py", "--in-dir", str(RESULTS / "six_axis"),
+                    "--lam", "0.01", "--out", str(out)], cwd=ROOT, check=True, timeout=120)
+    macros = (tmp_path / "six_axis_table_macros.tex").read_text()
+    assert r"\newcommand{\SixGerrMpinsde}" in macros
+    assert r"\begin{table}" in out.read_text()

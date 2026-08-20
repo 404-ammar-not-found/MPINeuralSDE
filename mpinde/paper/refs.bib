@@ -54,15 +54,189 @@
 }
 
 @article{pisde,
-  title   = {Physics-informed neural {SDE}s for single-cell dynamics},
+  author  = {Jiang, Qi and Wan, Lin},
+  title   = {A physics-informed neural {SDE} network for learning cellular dynamics from time-series {scRNA-seq} data},
   journal = {Bioinformatics},
+  volume  = {40},
+  number  = {Supplement\_2},
+  pages   = {ii120--ii127},
   year    = {2024},
-  note    = {PLACEHOLDER --- verify authors, volume and exact title before submission}
+  doi     = {10.1093/bioinformatics/btae400}
 }
 
 @article{mss,
-  title   = {Multiple shooting for stochastic systems with linear-noise-approximation transition probabilities},
-  journal = {Systems biology literature},
-  year    = {2020},
-  note    = {PLACEHOLDER --- resolve to the exact reference before submission; see brief \S3}
+  author  = {Zimmer, Christoph and Sahle, Sven},
+  title   = {Deterministic inference for stochastic systems using multiple shooting and a linear noise approximation for the transition probabilities},
+  journal = {IET Systems Biology},
+  volume  = {9},
+  number  = {5},
+  pages   = {181--192},
+  year    = {2015},
+  doi     = {10.1049/iet-syb.2014.0020}
+}
+
+% ---- Evaluation-methodology references (Appendix: measuring a learned SDE) ----
+
+@book{kloeden1992,
+  author    = {Kloeden, Peter E. and Platen, Eckhard},
+  title     = {Numerical Solution of Stochastic Differential Equations},
+  publisher = {Springer},
+  year      = {1992}
+}
+
+@article{vaisband2025,
+  author  = {Vaisband, Marc and von Bornhaupt, Valentin and Schmid, Nina and Abulizi, Izdar and Hasenauer, Jan},
+  title   = {Loss formulations for assumption-free neural inference of {SDE} coefficient functions},
+  journal = {npj Systems Biology and Applications},
+  year    = {2025},
+  doi     = {10.1038/s41540-025-00500-6}
+}
+
+@article{chevyrev2022,
+  author  = {Chevyrev, Ilya and Oberhauser, Harald},
+  title   = {Signature moments to characterize laws of stochastic processes},
+  journal = {Journal of Machine Learning Research},
+  volume  = {23},
+  number  = {176},
+  pages   = {1--42},
+  year    = {2022}
+}
+
+@article{gretton2012,
+  author  = {Gretton, Arthur and Borgwardt, Karsten M. and Rasch, Malte J. and Sch{\"o}lkopf, Bernhard and Smola, Alexander},
+  title   = {A kernel two-sample test},
+  journal = {Journal of Machine Learning Research},
+  volume  = {13},
+  pages   = {723--773},
+  year    = {2012}
+}
+
+@article{szekely2013,
+  author  = {Sz{\'e}kely, G{\'a}bor J. and Rizzo, Maria L.},
+  title   = {Energy statistics: a class of statistics based on distances},
+  journal = {Journal of Statistical Planning and Inference},
+  volume  = {143},
+  number  = {8},
+  pages   = {1249--1272},
+  year    = {2013}
+}
+
+@article{bischoff2024,
+  author  = {Bischoff, Sebastian and Darcher, Alana and Deistler, Michael and Gao, Richard and Gerken, Franziska and Gloeckler, Manuel and Haxel, Lisa and Kapoor, Jaivardhan and Lappalainen, Janne K. and Macke, Jakob H. and Moss, Guy and Pals, Matthijs and Pei, Felix and Rapp, Rachel and Saucedo, A. Erdem and Schr{\"o}der, Cornelius and Sch{\"u}ler, Manuel and Weilenmann, Michael and others},
+  title   = {A practical guide to sample-based statistical distances for evaluating generative models in science},
+  journal = {Transactions on Machine Learning Research},
+  year    = {2024},
+  note    = {arXiv:2403.12636}
+}
+
+@article{callaham2021,
+  author  = {Callaham, Jared L. and Loiseau, Jean-Christophe and Rigas, Georgios and Brunton, Steven L.},
+  title   = {Nonlinear stochastic modelling with {Langevin} regression},
+  journal = {Proceedings of the Royal Society A},
+  volume  = {477},
+  number  = {2250},
+  pages   = {20210092},
+  year    = {2021}
+}
+
+@article{zhu2023,
+  author  = {Zhu, Yuanran and Tang, Yu-Hang and Kim, Changho},
+  title   = {Learning stochastic dynamics with statistics-informed neural network},
+  journal = {Journal of Computational Physics},
+  volume  = {474},
+  pages   = {111819},
+  year    = {2023}
+}
+
+@article{fabiani2023,
+  author  = {Fabiani, Gianluca and Evangelou, Nikolaos and Cui, Tianqi and Bello-Rivas, Juan M. and Martin-Linares, Cristina P. and Siettos, Constantinos and Kevrekidis, Ioannis G.},
+  title   = {Tasks makyth models: machine learning assisted surrogates for tipping points},
+  journal = {arXiv preprint arXiv:2309.14334},
+  year    = {2023}
+}
+
+@article{gneiting2007scoring,
+  author  = {Gneiting, Tilmann and Raftery, Adrian E.},
+  title   = {Strictly proper scoring rules, prediction, and estimation},
+  journal = {Journal of the American Statistical Association},
+  volume  = {102},
+  number  = {477},
+  pages   = {359--378},
+  year    = {2007}
+}
+
+@article{gneiting2007calibration,
+  author  = {Gneiting, Tilmann and Balabdaoui, Fadoua and Raftery, Adrian E.},
+  title   = {Probabilistic forecasts, calibration and sharpness},
+  journal = {Journal of the Royal Statistical Society: Series B},
+  volume  = {69},
+  number  = {2},
+  pages   = {243--268},
+  year    = {2007}
+}
+
+@article{hamill2001,
+  author  = {Hamill, Thomas M.},
+  title   = {Interpretation of rank histograms for verifying ensemble forecasts},
+  journal = {Monthly Weather Review},
+  volume  = {129},
+  number  = {3},
+  pages   = {550--560},
+  year    = {2001}
+}
+
+@article{florenszmirou1993,
+  author  = {Florens-Zmirou, Danielle},
+  title   = {On estimating the diffusion coefficient from discrete observations},
+  journal = {Journal of Applied Probability},
+  volume  = {30},
+  number  = {4},
+  pages   = {790--804},
+  year    = {1993}
+}
+
+@article{genoncatalot1993,
+  author  = {Genon-Catalot, Valentine and Jacod, Jean},
+  title   = {On the estimation of the diffusion coefficient for multi-dimensional diffusion processes},
+  journal = {Annales de l'Institut Henri Poincar{\'e}, Probabilit{\'e}s et Statistiques},
+  volume  = {29},
+  number  = {1},
+  pages   = {119--151},
+  year    = {1993}
+}
+
+@article{pilipovic2024,
+  author  = {Pilipovic, Predrag and Samson, Adeline and Ditlevsen, Susanne},
+  title   = {Parameter estimation in nonlinear multivariate stochastic differential equations based on splitting schemes},
+  journal = {Annals of Statistics},
+  volume  = {52},
+  number  = {2},
+  pages   = {842--867},
+  year    = {2024}
+}
+
+@article{dietrich2023,
+  author  = {Dietrich, Felix and Makeev, Alexei and Kevrekidis, George and Evangelou, Nikolaos and Bertalan, Tom and Reich, Sebastian and Kevrekidis, Ioannis G.},
+  title   = {Learning effective stochastic differential equations from microscopic simulations: linking stochastic numerics to deep learning},
+  journal = {Chaos},
+  volume  = {33},
+  number  = {2},
+  pages   = {023121},
+  year    = {2023}
+}
+
+@article{kim2020,
+  author  = {Kim, Dong-Kyum and Bae, Youngkyoung and Lee, Sangyun and Jeong, Hawoong},
+  title   = {Learning entropy production via neural networks},
+  journal = {Physical Review Letters},
+  volume  = {125},
+  pages   = {140604},
+  year    = {2020}
+}
+
+@inproceedings{agarwal2021,
+  author    = {Agarwal, Rishabh and Schwarzer, Max and Castro, Pablo Samuel and Courville, Aaron and Bellemare, Marc G.},
+  title     = {Deep reinforcement learning at the edge of the statistical precipice},
+  booktitle = {Advances in Neural Information Processing Systems 34},
+  year      = {2021}
 }

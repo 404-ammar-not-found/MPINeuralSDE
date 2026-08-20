@@ -57,11 +57,11 @@ src/mpinde/
 scripts/
   run_extrapolation.py     trains one (cell, seed, λ) shard and scores the strata   ← the paper's driver
   run_queue.sh             drains a job file of shards (how the sweep was run)
-  eval_transient.py, gnorm_report.py, probe_support_occupancy.py   eval-only derived artefacts from checkpoints
+  eval_transient.py, gnorm_report.py, probe_support_occupancy.py, eval_six_axis.py   eval-only derived artefacts from checkpoints
   sweep_report.py          the statistics (paired gaps, floors, Holm) — stdout
-  build_workshop_table.py, build_robustness_table.py, fig_workshop_setup.py, fig_workshop_sweep.py   paper tables/figures
+  build_workshop_table.py, build_robustness_table.py, build_six_axis_table.py, fig_workshop_*.py   paper tables/figures
   run_exp1/2/3.py, build_tables.py, probe_*.py   registered programme (not used by the paper)
-results/     IMMUTABLE: what the paper reads (see below); ≈ 64 MB, 420 files
+results/     IMMUTABLE: what the paper reads (see below); ≈ 65 MB, 472 files
 runs/        raw outputs of new runs (gitignored)
 paper/       LaTeX source; every number-bearing .tex file in it is generated
 tests/       the suite; tests/test_smoke_pipeline.py is the reviewer smoke test
@@ -76,7 +76,8 @@ is over the full `RunConfig`; `config.json`, `meta.json`, `metrics.json`, `histo
 `best.pt`, `grad_snr.json`, `g_norm_trajectory.json` inside). Method and seed are in the name;
 λ_phys and the system are in `config.json`. Sweep shards are `results/<tag>/<cell, '+'→'_'>.s<seed>.json`
 with tag ∈ {`conv3000` (λ_phys = 1.0), `lam0.01`, `lam0.1`, `lam10`}. Derived, eval-only
-artefacts: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json`. The two
+artefacts: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json`, and
+`six_axis/<cell>.lam<λ>.s<seed>.json` (one six-axis evaluation per shipped checkpoint). The two
 λ-independent cells (NeuralSDE, +MIC) are trained once and reused across arms by `(cell, seed)`
 (`--reuse`). On disk: `conv3000/` 20 shards (4 cells × seeds 0–4), `lam0.01/` 30 shards (MPINSDE
 and +phys seeds 0–9; NeuralSDE and +MIC seeds 5–9, with 0–4 reused from `conv3000`), `lam0.1/`
@@ -126,15 +127,19 @@ MPINSDE 111 min. Resume is by artefact: an existing shard JSON is skipped.
 - **Seeds / arms.** λ_phys = 0.01 has n = 10 seeds, λ_phys = 1.0 has n = 5, λ_phys = 0.1 is
   incomplete (2 of 10 shards, `results/lam0.1/`), λ_phys = 10 was not run (`results/lam10/` is
   empty). The paper reports the incomplete arms as incomplete.
-- **One testbed, one axis.** Only the Tier-1 double well and the axis-1 held-out-IC error were
-  run at paper grade; the six-axis evaluator, the other testbeds and the external baselines in
-  `docs/overview.md` are implemented but not part of the reported study.
+- **One testbed.** Only the Tier-1 double well was run at paper grade. The preregistered
+  measurement is the axis-1 held-out-IC error; the six-axis re-evaluation of the same 52
+  checkpoints (`results/six_axis/`, Table `tab:sixaxis`) is confirmatory and, with 42 paired
+  tests at n = 10, cannot survive Holm correction by construction. The other testbeds and the
+  external baselines in `docs/overview.md` are implemented but not part of the study.
 - **Provenance of the shipped runs.** They were produced on a remote Linux CPU host from a
   non-git copy of the tree: each `meta.json` records `git.sha = "unavailable"`, and the host's
   CPU model and thread count are not recorded. Re-training reproduces the *procedure* and the
   seeds; bitwise-identical losses across machines are not promised (see REPRODUCE.md).
-- **Diffusion recovery is a scalar** (Frobenius norm of `g_φ` at the evaluated checkpoint,
-  `results/gnorm_lam0.01.json`), not per component.
+- **Rare events.** On the six-axis table every treated cell's mean first-passage time is
+  further from the truth than the baseline's (`results/six_axis/`); the paper gives this a
+  Kramers reading (cancelling errors in the baseline) that was not tested by measuring the
+  learned barrier directly.
 
 See [`docs/MISSING.md`](docs/MISSING.md) for the full list of what is not in this repository and
 what is still pending.

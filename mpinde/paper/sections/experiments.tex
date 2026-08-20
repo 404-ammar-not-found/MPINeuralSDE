@@ -119,10 +119,12 @@ resolved). The attribution is the same as in-support accuracy's and is stated pl
 \mic{} alone recovers the diffusion to \GnormMicRelErr{}, and \mpinsde{} vs.\ \mic{}
 head-to-head is a tie ($d_z = \GnormHtoHDz$, $p = \GnormHtoHP$) --- the MIC curriculum
 recovers the noise, and the physics term neither adds to nor detracts from that
-recovery. The Frobenius norm pins the magnitude only; per-component recovery is future
-work.
+recovery. The Frobenius norm pins the magnitude only; the per-state recovery of the
+diffusion is measured below (Table~\ref{tab:sixaxis}).
 
 \input{gnorm_table}
+
+\input{sections/sixaxis}
 
 \begin{figure}[t]
   \centering
