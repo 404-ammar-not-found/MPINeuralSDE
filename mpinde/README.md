@@ -47,7 +47,6 @@ recovers the ODE stack) and SymPy checks of every system's derivations.
 ```
 configs/extrapolation.py   the paper's configuration: the four cells and build_cfg (nothing hardcoded in the runner)
 configs/exp1_sanity.py     registered Experiment-1 config (programme, not the paper)
-configs/legacy/            superseded pilot config (kept for the record)
 src/mpinde/
   core/        config (frozen, hashed), nets, seeding (named entropy streams), IC samplers, λ weighting, ledger
   sde/         model, torchsde wrappers, Brownian CRN, train loop, losses/ (data, physics, continuity)
@@ -62,7 +61,6 @@ scripts/
   sweep_report.py          the statistics (paired gaps, floors, Holm) — stdout
   build_workshop_table.py, build_robustness_table.py, fig_workshop_setup.py, fig_workshop_sweep.py   paper tables/figures
   run_exp1/2/3.py, build_tables.py, probe_*.py   registered programme (not used by the paper)
-  legacy/                  superseded by the above (kept, not maintained)
 results/     IMMUTABLE: what the paper reads (see below); ≈ 64 MB, 420 files
 runs/        raw outputs of new runs (gitignored)
 paper/       LaTeX source; every number-bearing .tex file in it is generated

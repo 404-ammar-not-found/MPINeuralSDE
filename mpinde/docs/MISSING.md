@@ -49,9 +49,8 @@ that did not run is reported as not run, never filled.
 
 ## Known defects / rough edges in the code (not blocking)
 
-- Five scripts carry near-duplicate shard-loading helpers (`sweep_report.load`,
-  `build_robustness_table.load`, `eval_transient.load_runs`, `gnorm_report.collect`,
-  `scripts/legacy/analyse_extrapolation.load_rows`); `build_workshop_table.py` and
+- Four scripts carry near-duplicate shard-loading helpers (`sweep_report.load`,
+  `build_robustness_table.load`, `eval_transient.load_runs`, `gnorm_report.collect`); `build_workshop_table.py` and
   `fig_workshop_sweep.py` import `sweep_report.py` by file path and must stay beside it.
 - `run_extrapolation.py` records stage `"smoke"` in `meta.json` for every run, including the
   3000-epoch paper runs (the ledger stage label was never promoted).

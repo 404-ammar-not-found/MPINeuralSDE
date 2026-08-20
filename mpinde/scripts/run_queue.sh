@@ -1,7 +1,7 @@
 #!/bin/bash
 # One priority-ordered queue over every remaining shard, so no slot idles between stages.
 #
-# The three-stage form (`for L in ...; do run_convergence_gpu.sh; done`) serialises on a
+# The earlier per-stage launcher (one pool per lambda) serialised on a
 # barrier per lambda: the last MPINeuralSDE of one stage holds six slots empty for ~50 min
 # while it finishes. Measured shard costs are 22 / 63 / 66 / 112 min for
 # NeuralSDE / +phys / +MIC / MPINeuralSDE at 3000 epochs on two threads, so that barrier is

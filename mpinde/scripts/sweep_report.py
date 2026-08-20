@@ -7,7 +7,7 @@ Paper section: §6 axis 1, §8.4 (>= 5 seeds), §8.5 (MC error beside every numb
 
 WHY A SEPARATE REPORT
 =====================
-`analyse_extrapolation.py` rules on ONE arm.  Once `lambda_phys` is swept, three things a
+The single-arm report this replaced ruled on ONE arm.  Once `lambda_phys` is swept, three things a
 reviewer asks are not answerable from single-arm output:
 
 1. **Was the winning lambda chosen after seeing the result?**  Only a table with every arm

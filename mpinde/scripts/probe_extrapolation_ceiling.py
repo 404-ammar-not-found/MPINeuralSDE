@@ -32,7 +32,7 @@ that would diverge first.  The reported ceiling is the largest ladder radius at 
 
 Absolute units, not box multiples, deliberately.  ``cfg.system == "double_well_2d"`` holds
 for the graded grid (``ic_high = 1.0``, :mod:`mpinde.experiments.grid`) *and* for exp 1
-(``ic_high = 0.6``, ``configs/exp1_sanity.py``) and for ``configs/legacy/a2_decision.py``.  A single
+(``ic_high = 0.6``, ``configs/exp1_sanity.py``) and for the retired A2 pilot config.  A single
 box-normalised constant would therefore name two different physical regions in two configs
 that share a system name, and the one measured here would silently be applied to the other.
 The consumer converts to a per-box radius at call time.
