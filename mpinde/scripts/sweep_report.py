@@ -104,10 +104,16 @@ def main(argv: list[str] | None = None) -> int:
     for spec in args.arm:
         label, _, path = spec.partition("=")
         rows = load(Path(path))
-        have = {r["cell"] for r in rows}
-        for c in ("NeuralSDE", "NeuralSDE+MIC"):
-            if c not in have:
-                rows += [r for r in reuse if r["cell"] == c]
+        # Merge by (cell, seed), NOT by cell. The seed raise splits a cell across two
+        # directories: at lambda_phys=0.01 the `NeuralSDE` and `NeuralSDE+MIC` cells carry
+        # lambda_phys=0 by construction, so seeds 0-4 were run once under `conv3000` and
+        # seeds 5-9 land under the arm's own directory. A cell-level "is it present?" test
+        # sees the cell present with only seeds 5-9, adds nothing, and silently reports n=5
+        # for it while the physics cells report n=10 -- after which every paired test is
+        # dropped on the seed-count mismatch and the arm prints as "-- incomplete --".
+        # Rows already present always win; reuse only fills genuinely absent (cell, seed).
+        have = {(r["cell"], r["seed"]) for r in rows}
+        rows += [r for r in reuse if (r["cell"], r["seed"]) not in have]
         arms[label] = rows
 
     if len(arms) < 2:
