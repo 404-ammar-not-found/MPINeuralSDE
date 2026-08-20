@@ -77,8 +77,15 @@ def load(target: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def series(rows: list[dict[str, Any]], cell: str, stratum: str) -> tuple[np.ndarray, np.ndarray]:
-    hits = sorted((r for r in rows if r["cell"] == cell and stratum in r["strata"]),
+def cell_seeds(rows: list[dict[str, Any]], cell: str) -> set[int]:
+    """Seeds present for a cell.  Used to intersect two cells into a paired comparison."""
+    return {int(r["seed"]) for r in rows if r["cell"] == cell}
+
+
+def series(rows: list[dict[str, Any]], cell: str, stratum: str,
+           seeds: set[int] | None = None) -> tuple[np.ndarray, np.ndarray]:
+    hits = sorted((r for r in rows if r["cell"] == cell and stratum in r["strata"]
+                   and (seeds is None or int(r["seed"]) in seeds)),
                   key=lambda r: r["seed"])
     v = np.array([r["strata"][stratum]["oos_mse"] for r in hits], dtype=float)
     mc = np.array([r["strata"][stratum].get("oos_mse_mc", 0.0) for r in hits], dtype=float)
@@ -149,9 +156,16 @@ def main(argv: list[str] | None = None) -> int:
     tests: list[dict[str, Any]] = []
     for lab, rows in arms.items():
         for st in STRATA:
-            base, base_mc = series(rows, "NeuralSDE", st)
+            base_seeds = cell_seeds(rows, "NeuralSDE")
             for cell in ORDER[1:]:
-                v, mc = series(rows, cell, st)
+                # Pair on the seed INTERSECTION rather than requiring equal lengths. The old
+                # guard silently dropped any cell whose seed count differed from the
+                # baseline's, which is exactly the mid-raise state: with `NeuralSDE+phys` at
+                # 6/10 while the other cells were at 10, three tests vanished from the table
+                # with no marker. A paired test needs common seeds, not equal counts.
+                v, mc = series(rows, cell, st, seeds=base_seeds & cell_seeds(rows, cell))
+                base, base_mc = series(rows, "NeuralSDE", st,
+                                       seeds=base_seeds & cell_seeds(rows, cell))
                 if v.size < 2 or v.size != base.size:
                     continue
                 g = paired_gap(base, v, float(base_mc.mean()), float(mc.mean()))
@@ -194,20 +208,40 @@ def main(argv: list[str] | None = None) -> int:
     #
     # Keyed on the data rather than on cell names, so it also absorbs any future
     # lambda-independent cell without a second list to keep in sync.
-    seen_key: dict[tuple[Any, ...], int] = {}
+    # A lambda-INDEPENDENT cell is ONE hypothesis however many arms display it and at
+    # whatever n. Keying it on the data made an n=5 instance and an n=10 instance of the
+    # same contrast look distinct (different bytes, nested seeds, same hypothesis), which
+    # inflates `m` during a seed raise. Key those on (stratum, cell) and let the largest-n
+    # instance represent them; lambda-DEPENDENT cells stay keyed on the data.
+    best_n: dict[tuple[str, str], int] = {}
     for t in tests:
-        key = (t["stratum"], t["cell"], t["base_key"], t["v_key"])
-        t["dup_of"] = seen_key.setdefault(key, id(t))
-        t["is_dup"] = t["dup_of"] != id(t)
+        if t["cell"] in REUSABLE_CELLS:
+            k = (t["stratum"], t["cell"])
+            best_n[k] = max(best_n.get(k, 0), t["n"])
+    # One key definition, stored on the test, used by both the dedup pass and the lookup
+    # that propagates adjusted p back to duplicates. Two separate expressions drifted apart
+    # and raised a KeyError.
+    for t in tests:
+        if t["cell"] in REUSABLE_CELLS:
+            t["fam_key"] = (t["stratum"], t["cell"], "lambda-independent")
+            t["is_rep"] = t["n"] == best_n[(t["stratum"], t["cell"])]
+        else:
+            t["fam_key"] = (t["stratum"], t["cell"], t["base_key"], t["v_key"])
+            t["is_rep"] = True
+    seen: set[Any] = set()
+    for t in tests:
+        dup = (not t["is_rep"]) or (t["fam_key"] in seen)
+        t["is_dup"] = dup
+        if not dup:
+            seen.add(t["fam_key"])
     distinct = [t for t in tests if not t["is_dup"]]
     ps = [t["p"] for t in distinct]
     if all(np.isfinite(ps)) and ps:
         for t, adj in zip(distinct, holm(ps), strict=True):
             t["p_holm"] = adj
-        by_key = {(t["stratum"], t["cell"], t["base_key"], t["v_key"]): t["p_holm"]
-                  for t in distinct}
+        by_key = {t["fam_key"]: t["p_holm"] for t in distinct}
         for t in tests:
-            t["p_holm"] = by_key[(t["stratum"], t["cell"], t["base_key"], t["v_key"])]
+            t["p_holm"] = by_key.get(t["fam_key"], 1.0)
 
     print("=" * 100)
     print("  LAMBDA_PHYS SWEEP -- axis 1 oos_mse, per stratum, all arms")
