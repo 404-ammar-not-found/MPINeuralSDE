@@ -126,6 +126,13 @@ def main(argv: list[str] | None = None) -> int:
         # for it while the physics cells report n=10 -- after which every paired test is
         # dropped on the seed-count mismatch and the arm prints as "-- incomplete --".
         # Rows already present always win; reuse only fills genuinely absent (cell, seed).
+        # An arm with no lambda-DEPENDENT rows of its own did not run. Reuse must not touch
+        # it: filling its lambda-independent cells renders `NN~5, NN+MIC~5` for a directory
+        # that may not even exist, which reads as partial progress rather than as absent.
+        own_physics = any(r["cell"] not in REUSABLE_CELLS for r in rows)
+        if not own_physics:
+            arms[label] = rows          # left empty; reported as NOT RUN below
+            continue
         have = {(r["cell"], r["seed"]) for r in rows}
         rows += [r for r in reuse
                  if r["cell"] in REUSABLE_CELLS and (r["cell"], r["seed"]) not in have]
@@ -156,20 +163,46 @@ def main(argv: list[str] | None = None) -> int:
                 # or an absence of resolution.
                 pval, pmin = exact_permutation_p(base, v, paired=True)
                 tests.append({"lam": lab, "stratum": st, "cell": cell, "n": int(v.size),
+                              "base_key": tuple(np.round(base, 12)),
+                              "v_key": tuple(np.round(v, 12)),
                               "mean": float(v.mean()), "base": float(base.mean()),
                               "gap": g.gap, "floor": g.noise_floor, "wins": g.wins,
                               "p": float(pval), "pmin": float(pmin),
                               "dz": dz, "n_req": required_seeds(dz, paired=True),
                               "seeds_favour": int((d > 0).sum())})
-    ps = [t["p"] for t in tests]
-    if all(np.isfinite(ps)):
-        for t, adj in zip(tests, holm(ps), strict=True):
+    # Holm's `m` must count DISTINCT hypotheses. Two tests built from byte-identical arrays
+    # are one hypothesis displayed twice, and inflating `m` with duplicates makes every real
+    # test's adjusted p more conservative for no statistical reason.
+    #
+    # This happens by construction here, not only on phantom arms: `NeuralSDE` and
+    # `NeuralSDE+MIC` carry lambda_phys=0, so every arm reuses the SAME runs for them and the
+    # +MIC-vs-baseline contrast is one hypothesis however many arms display it. Verified:
+    # post-merge, conv3000 and lam0.01 hold identical arrays for both cells.
+    #
+    # Keyed on the data rather than on cell names, so it also absorbs any future
+    # lambda-independent cell without a second list to keep in sync.
+    seen_key: dict[tuple[Any, ...], int] = {}
+    for t in tests:
+        key = (t["stratum"], t["cell"], t["base_key"], t["v_key"])
+        t["dup_of"] = seen_key.setdefault(key, id(t))
+        t["is_dup"] = t["dup_of"] != id(t)
+    distinct = [t for t in tests if not t["is_dup"]]
+    ps = [t["p"] for t in distinct]
+    if all(np.isfinite(ps)) and ps:
+        for t, adj in zip(distinct, holm(ps), strict=True):
             t["p_holm"] = adj
+        by_key = {(t["stratum"], t["cell"], t["base_key"], t["v_key"]): t["p_holm"]
+                  for t in distinct}
+        for t in tests:
+            t["p_holm"] = by_key[(t["stratum"], t["cell"], t["base_key"], t["v_key"])]
 
     print("=" * 100)
     print("  LAMBDA_PHYS SWEEP -- axis 1 oos_mse, per stratum, all arms")
-    print(f"  family = {len(tests)} directional cell-vs-baseline tests "
-          f"({len(arms)} arms x {len(STRATA)} strata x 3 cells)")
+    n_dist = sum(1 for t in tests if not t.get("is_dup"))
+    print(f"  {len(tests)} cell-vs-baseline tests displayed; Holm family = {n_dist} DISTINCT")
+    if n_dist != len(tests):
+        print(f"  ({len(tests) - n_dist} are duplicates: the lambda-independent cells carry "
+              f"lambda_phys=0, so their contrast is one hypothesis shown in every arm)")
     print("=" * 100)
     for st in STRATA:
         print(f"\n  --- {st} ---")
@@ -178,6 +211,9 @@ def main(argv: list[str] | None = None) -> int:
         for lab in arms:
             r = arms[lab]
             vals = {c: series(r, c, st)[0] for c in ORDER}
+            if not r:
+                print(f"  {lab:>6s}  NOT RUN (no rows on disk) -- reported, never filled")
+                continue
             hits = [x for x in tests if x["lam"] == lab and x["stratum"] == st
                     and x["cell"] == "MPINeuralSDE"]
             if not hits:
@@ -212,21 +248,25 @@ def main(argv: list[str] | None = None) -> int:
         print("  MULTIPLICITY -- Holm-Bonferroni over the whole family")
         print("  The registered rule is the noise floor above and is NOT corrected (it is not")
         print("  a p-value). This is the secondary.")
-        pmin = min(t["pmin"] for t in tests)
-        nmin = min(t["n"] for t in tests)
+        # `m` here is the DISTINCT family, the same count Holm was applied over. Quoting the
+        # displayed count would overstate the correction and understate attainable power.
+        dist = [t for t in tests if not t.get("is_dup")]
+        m = len(dist)
+        pmin = min(t["pmin"] for t in dist)
+        nmin = min(t["n"] for t in dist)
         print(f"  Smallest ATTAINABLE sign-flip p at n={nmin} is 2^(1-n) = {pmin:.4f}; after Holm")
-        print(f"  over {len(tests)} tests the smallest attainable ADJUSTED p is "
-              f"{min(1.0, len(tests)*pmin):.4f}.")
-        if len(tests) * pmin >= 0.05:
+        print(f"  over {m} DISTINCT tests the smallest attainable ADJUSTED p is "
+              f"{min(1.0, m * pmin):.4f}.")
+        if m * pmin >= 0.05:
             print("  => No corrected p CAN reach 0.05 in this design. An empty column below is")
             print("     a statement about resolution, not about the effect.")
         print("=" * 100)
-        surviving = [t for t in tests if t.get("p_holm", 1.0) < 0.05]
-        for t in sorted(tests, key=lambda x: x["p_holm"])[:8]:
+        surviving = [t for t in dist if t.get("p_holm", 1.0) < 0.05]
+        for t in sorted(dist, key=lambda x: x["p_holm"])[:8]:
             print(f"  lam={t['lam']:>5s} {t['stratum']:9s} {t['cell']:16s} "
                   f"p={t['p']:.4f} -> Holm {t['p_holm']:.4f}"
                   f"{'  *' if t['p_holm'] < 0.05 else ''}")
-        print(f"\n  surviving Holm at 0.05: {len(surviving)}/{len(tests)}"
+        print(f"\n  surviving Holm at 0.05: {len(surviving)}/{m} distinct"
               f"{'  (expected 0 at n=5 -- see header)' if not surviving else ''}")
     return 0
 
