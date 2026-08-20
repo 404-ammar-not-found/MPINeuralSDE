@@ -66,6 +66,14 @@ def load_runs(runs_root: Path, tag: str) -> list[tuple[str, int, Path]]:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if tag not in " ".join(meta.get("argv", [])):
             continue
+        # `status == "ok"` as well as the checkpoint, and the redundancy is deliberate.
+        # A killed run leaves a directory whose `argv` still names the tag: when the stale
+        # launcher was killed it left 7 such directories at lambda_phys=1.0 whose argv says
+        # `lam0.01`. Those happened to carry no artefacts, so the checkpoint gate excluded
+        # them -- but a run interrupted AFTER writing `best.pt` would pass that gate and be
+        # scored under the wrong lambda. Only a completed run is admissible.
+        if meta.get("status") != "ok":
+            continue
         ckpt = meta_path.parent / "best.pt"
         if ckpt.exists():
             out.append((meta["method"], int(meta["seed"]), meta_path.parent))

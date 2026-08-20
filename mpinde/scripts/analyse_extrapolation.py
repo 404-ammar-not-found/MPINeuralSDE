@@ -171,6 +171,10 @@ def report_convergence(runs_root: Path, tag: str) -> None:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if tag not in " ".join(meta.get("argv", [])):
             continue
+        # A killed run keeps the tag in its `argv`. See eval_transient.load_runs: 7 such
+        # directories exist at lambda_phys=1.0 with `lam0.01` in argv.
+        if meta.get("status") != "ok":
+            continue
         hist_path = meta_path.parent / "history.json"
         if not hist_path.exists():
             continue
