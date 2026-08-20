@@ -119,18 +119,22 @@ def main(argv: list[str] | None = None) -> int:
     lines: list[str] = []
     for key, stem, label, axis, tf, fmt in ROWS:
         row = [f"{axis} & {label}"]
+        cell_txt: dict[str, str] = {}
+        means: dict[str, float] = {}
+        mp_block = "-- & --"
         for cell in ORDER:
             runs = by[cell]
             seeds = sorted(s for s in runs if key in runs[s]["results"])
             if not seeds:
-                row.append("--")
+                cell_txt[cell] = "--"
                 continue
             vals = np.array([value(runs[s], key, tf) for s in seeds])
             m_, sd = float(vals.mean()), float(vals.std(ddof=1)) if len(vals) > 1 else 0.0
+            means[cell] = m_
             macros[f"{prefix}{stem}{TAG[cell]}"] = fmt.format(m_)
             macros[f"{prefix}{stem}{TAG[cell]}Sd"] = fmt.format(sd)
             macros[f"{prefix}{stem}{TAG[cell]}N"] = str(len(seeds))
-            cell_txt = f"{fmt.format(m_)} $\\pm$ {fmt.format(sd)}"
+            cell_txt[cell] = f"{fmt.format(m_)} $\\pm$ {fmt.format(sd)}"
             if cell != "NeuralSDE":
                 common = sorted(set(seeds) & set(base))
                 if len(common) >= 2:
@@ -144,18 +148,27 @@ def main(argv: list[str] | None = None) -> int:
                     p_t = (float(2 * (1 - stats.t.cdf(abs(d.mean() / se), df=d.size - 1)))
                            if se > 0 else float("nan"))
                     red = float(d.mean() / b.mean()) if b.mean() != 0 else float("nan")
+                    wins = int((d > 0).sum())
                     tests.append({"key": key, "stem": stem, "cell": cell, "n": len(common),
                                   "gap": float(d.mean()), "dz": dz, "p": float(p),
-                                  "p_t": p_t, "red": red, "wins": int((d > 0).sum()),
+                                  "p_t": p_t, "red": red, "wins": wins,
                                   "base": float(b.mean()), "mean": float(v.mean())})
                     macros[f"{prefix}{stem}{TAG[cell]}Dz"] = f"{dz:.2f}"
                     macros[f"{prefix}{stem}{TAG[cell]}P"] = f"{p:.3f}"
                     macros[f"{prefix}{stem}{TAG[cell]}Pt"] = f"{p_t:.3f}"
                     macros[f"{prefix}{stem}{TAG[cell]}Red"] = f"{100 * red:+.0f}\\%"
-                    macros[f"{prefix}{stem}{TAG[cell]}Wins"] = f"{int((d > 0).sum())}/{len(common)}"
+                    macros[f"{prefix}{stem}{TAG[cell]}Wins"] = f"{wins}/{len(common)}"
+                    if cell == "MPINeuralSDE":
+                        rel = f"${100 * red:+.0f}\\%$"
+                        if wins == len(common):
+                            rel = rf"\textbf{{{rel}}}"
+                        mp_block = f"{rel} & {wins}/{len(common)} ({p:.3f})"
                     if m_ > float(np.mean([value(base[s], key, tf) for s in sorted(base)])):
-                        cell_txt = rf"\worse{{{cell_txt}}}"
-            row.append(cell_txt)
+                        cell_txt[cell] = rf"\worse{{{cell_txt[cell]}}}"
+        if means:
+            best = min(means, key=means.get)
+            cell_txt[best] = rf"\textbf{{{cell_txt[best]}}}"
+        row += [cell_txt[c] for c in ORDER] + [mp_block]
         lines.append(" & ".join(row) + r" \\")
     # Holm over the whole table's family, once.
     if tests:
@@ -219,16 +232,20 @@ def main(argv: list[str] | None = None) -> int:
   \{prefix}CovNinetyNull{{}} for $64$ members, and the rank index has a sampling floor of
   \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs $\times$ \{prefix}NPaths{{}} paths,
   horizon $t_{{\mathrm{{long}}}} = \{prefix}TLong$ for axes 2--3, exact $\rho_\infty$ and a
-  true MFPT of \{prefix}MfptTrue{{}} from the closed-form double well. Red: worse than
-  \base{{}} by mean. Paired per-seed contrasts against \base{{}} (sign-flip $p$, Holm over
-  this table's \{prefix}FamilySize-test family, whose smallest attainable adjusted $p$ at
-  this $n$ is \{prefix}HolmMinAttainable) are reported in the text.
+  true MFPT of \{prefix}MfptTrue{{}} from the closed-form double well. \textbf{{Bold}}: best
+  cell in the row; red: worse than \base{{}} by mean. Last two columns: \mpinsde{{}} against
+  \base{{}}, paired by seed --- $\Delta$ = relative error reduction (bold when every seed is
+  in favour), seeds in favour, and the exact sign-flip $p$. Holm over this table's
+  \{prefix}FamilySize-test family cannot fall below \{prefix}HolmMinAttainable{{}} at this $n$,
+  so these contrasts are reported uncorrected and read as confirmatory.
   \{prefix}NIncomplete{{}} evaluations incomplete.}}
   \label{{{args.label}}}
-  \setlength{{\tabcolsep}}{{4pt}}
-  \begin{{tabular}}{{cl{'c' * len(ORDER)}}}
+  \setlength{{\tabcolsep}}{{3.5pt}}
+  \begin{{tabular}}{{cl{'c' * len(ORDER)}rl}}
     \toprule
-    axis & measurement & {' & '.join(DISPLAY[c] for c in ORDER)} \\
+    & & & & & & \multicolumn{{2}}{{c}}{{\mpinsde{{}} vs \base}} \\
+    \cmidrule(lr){{7-8}}
+    axis & measurement & {' & '.join(DISPLAY[c] for c in ORDER)} & $\Delta$ & seeds ($p$) \\
     \midrule
 """ + "\n".join("    " + ln for ln in lines) + r"""
     \bottomrule

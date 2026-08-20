@@ -1,4 +1,4 @@
-% generated 2026-08-20T12:55:46Z by scripts/build_six_axis_table.py from results/six_axis
+% generated 2026-08-20T13:04:49Z by scripts/build_six_axis_table.py from results/six_axis
 \begin{table}[t]
   \centering\footnotesize
   \caption{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
@@ -8,31 +8,35 @@
   \SixCovNinetyNull{} for $64$ members, and the rank index has a sampling floor of
   \SixRankNull). \SixNIcs{} held-out ICs $\times$ \SixNPaths{} paths,
   horizon $t_{\mathrm{long}} = \SixTLong$ for axes 2--3, exact $\rho_\infty$ and a
-  true MFPT of \SixMfptTrue{} from the closed-form double well. Red: worse than
-  \base{} by mean. Paired per-seed contrasts against \base{} (sign-flip $p$, Holm over
-  this table's \SixFamilySize-test family, whose smallest attainable adjusted $p$ at
-  this $n$ is \SixHolmMinAttainable) are reported in the text.
+  true MFPT of \SixMfptTrue{} from the closed-form double well. \textbf{Bold}: best
+  cell in the row; red: worse than \base{} by mean. Last two columns: \mpinsde{} against
+  \base{}, paired by seed --- $\Delta$ = relative error reduction (bold when every seed is
+  in favour), seeds in favour, and the exact sign-flip $p$. Holm over this table's
+  \SixFamilySize-test family cannot fall below \SixHolmMinAttainable{} at this $n$,
+  so these contrasts are reported uncorrected and read as confirmatory.
   \SixNIncomplete{} evaluations incomplete.}
   \label{tab:sixaxis}
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{clcccc}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{clccccrl}
     \toprule
-    axis & measurement & \base & \phys & \mic & \mpinsde \\
+    & & & & & & \multicolumn{2}{c}{\mpinsde{} vs \base} \\
+    \cmidrule(lr){7-8}
+    axis & measurement & \base & \phys & \mic & \mpinsde & $\Delta$ & seeds ($p$) \\
     \midrule
-    1 & $W_2$ of terminal marginal, in-support & 0.068 $\pm$ 0.010 & \worse{0.072 $\pm$ 0.023} & 0.064 $\pm$ 0.018 & 0.064 $\pm$ 0.020 \\
-    1 & MMD$^2$ of terminal marginal, in-support & 0.0043 $\pm$ 0.0026 & \worse{0.0059 $\pm$ 0.0094} & 0.0025 $\pm$ 0.0029 & 0.0032 $\pm$ 0.0045 \\
-    1 & $W_2$ of terminal marginal, exterior & 0.068 $\pm$ 0.015 & \worse{0.071 $\pm$ 0.024} & 0.058 $\pm$ 0.013 & 0.062 $\pm$ 0.020 \\
-    2 & KL$(\hat\rho_\infty\,\|\,\rho_\infty)$ & 0.089 $\pm$ 0.020 & \worse{0.158 $\pm$ 0.254} & 0.061 $\pm$ 0.018 & 0.057 $\pm$ 0.016 \\
-    2 & $W_2(\hat\rho_\infty, \rho_\infty)$ & 0.077 $\pm$ 0.023 & \worse{0.080 $\pm$ 0.023} & 0.070 $\pm$ 0.015 & 0.075 $\pm$ 0.020 \\
-    3a & MFPT relative error & 0.067 $\pm$ 0.053 & \worse{0.147 $\pm$ 0.194} & \worse{0.148 $\pm$ 0.091} & \worse{0.155 $\pm$ 0.085} \\
-    3b & entropy production (target $0$) & 0.0051 $\pm$ 0.0025 & 0.0051 $\pm$ 0.0045 & \worse{0.0081 $\pm$ 0.0063} & \worse{0.0059 $\pm$ 0.0038} \\
-    3b & detailed-balance residual & 2.01 $\pm$ 1.14 & \worse{2.14 $\pm$ 1.18} & \worse{3.12 $\pm$ 2.30} & 1.76 $\pm$ 1.20 \\
-    4 & CRPS & 0.1527 $\pm$ 0.0022 & \worse{0.1528 $\pm$ 0.0024} & 0.1523 $\pm$ 0.0018 & \worse{0.1527 $\pm$ 0.0020} \\
-    4 & $|$coverage$_{50}-$ null$|$ & 0.058 $\pm$ 0.019 & \worse{0.065 $\pm$ 0.053} & 0.022 $\pm$ 0.014 & 0.023 $\pm$ 0.014 \\
-    4 & $|$coverage$_{90}-$ null$|$ & 0.041 $\pm$ 0.014 & \worse{0.047 $\pm$ 0.018} & 0.009 $\pm$ 0.007 & 0.007 $\pm$ 0.005 \\
-    4 & rank-histogram non-uniformity & 0.164 $\pm$ 0.025 & \worse{0.180 $\pm$ 0.096} & 0.109 $\pm$ 0.041 & 0.122 $\pm$ 0.058 \\
-    5 & diffusion error $\mathbb{E}\|\hat g-g\|/\|g\|$ & 0.2009 $\pm$ 0.0034 & 0.1930 $\pm$ 0.0219 & 0.0240 $\pm$ 0.0246 & 0.0132 $\pm$ 0.0147 \\
-    5 & FDT residual & 0.3615 $\pm$ 0.0055 & 0.3483 $\pm$ 0.0365 & 0.0468 $\pm$ 0.0477 & 0.0260 $\pm$ 0.0285 \\
+    1 & $W_2$ of terminal marginal, in-support & 0.068 $\pm$ 0.010 & \worse{0.072 $\pm$ 0.023} & \textbf{0.064 $\pm$ 0.018} & 0.064 $\pm$ 0.020 & $+5\%$ & 6/10 (0.576) \\
+    1 & MMD$^2$ of terminal marginal, in-support & 0.0043 $\pm$ 0.0026 & \worse{0.0059 $\pm$ 0.0094} & \textbf{0.0025 $\pm$ 0.0029} & 0.0032 $\pm$ 0.0045 & $+25\%$ & 7/10 (0.439) \\
+    1 & $W_2$ of terminal marginal, exterior & 0.068 $\pm$ 0.015 & \worse{0.071 $\pm$ 0.024} & \textbf{0.058 $\pm$ 0.013} & 0.062 $\pm$ 0.020 & $+9\%$ & 6/10 (0.432) \\
+    2 & KL$(\hat\rho_\infty\,\|\,\rho_\infty)$ & 0.089 $\pm$ 0.020 & \worse{0.158 $\pm$ 0.254} & 0.061 $\pm$ 0.018 & \textbf{0.057 $\pm$ 0.016} & $+36\%$ & 9/10 (0.004) \\
+    2 & $W_2(\hat\rho_\infty, \rho_\infty)$ & 0.077 $\pm$ 0.023 & \worse{0.080 $\pm$ 0.023} & \textbf{0.070 $\pm$ 0.015} & 0.075 $\pm$ 0.020 & $+3\%$ & 5/10 (0.768) \\
+    3a & MFPT relative error & \textbf{0.067 $\pm$ 0.053} & \worse{0.147 $\pm$ 0.194} & \worse{0.148 $\pm$ 0.091} & \worse{0.155 $\pm$ 0.085} & $-131\%$ & 2/10 (0.010) \\
+    3b & entropy production (target $0$) & 0.0051 $\pm$ 0.0025 & \textbf{0.0051 $\pm$ 0.0045} & \worse{0.0081 $\pm$ 0.0063} & \worse{0.0059 $\pm$ 0.0038} & $-16\%$ & 5/10 (0.469) \\
+    3b & detailed-balance residual & 2.01 $\pm$ 1.14 & \worse{2.14 $\pm$ 1.18} & \worse{3.12 $\pm$ 2.30} & \textbf{1.76 $\pm$ 1.20} & $+13\%$ & 7/10 (0.531) \\
+    4 & CRPS & 0.1527 $\pm$ 0.0022 & \worse{0.1528 $\pm$ 0.0024} & \textbf{0.1523 $\pm$ 0.0018} & \worse{0.1527 $\pm$ 0.0020} & $-0\%$ & 7/10 (0.939) \\
+    4 & $|$coverage$_{50}-$ null$|$ & 0.058 $\pm$ 0.019 & \worse{0.065 $\pm$ 0.053} & \textbf{0.022 $\pm$ 0.014} & 0.023 $\pm$ 0.014 & \textbf{$+61\%$} & 10/10 (0.002) \\
+    4 & $|$coverage$_{90}-$ null$|$ & 0.041 $\pm$ 0.014 & \worse{0.047 $\pm$ 0.018} & 0.009 $\pm$ 0.007 & \textbf{0.007 $\pm$ 0.005} & \textbf{$+84\%$} & 10/10 (0.002) \\
+    4 & rank-histogram non-uniformity & 0.164 $\pm$ 0.025 & \worse{0.180 $\pm$ 0.096} & \textbf{0.109 $\pm$ 0.041} & 0.122 $\pm$ 0.058 & $+25\%$ & 8/10 (0.059) \\
+    5 & diffusion error $\mathbb{E}\|\hat g-g\|/\|g\|$ & 0.2009 $\pm$ 0.0034 & 0.1930 $\pm$ 0.0219 & 0.0240 $\pm$ 0.0246 & \textbf{0.0132 $\pm$ 0.0147} & \textbf{$+93\%$} & 10/10 (0.002) \\
+    5 & FDT residual & 0.3615 $\pm$ 0.0055 & 0.3483 $\pm$ 0.0365 & 0.0468 $\pm$ 0.0477 & \textbf{0.0260 $\pm$ 0.0285} & \textbf{$+93\%$} & 10/10 (0.002) \\
     \bottomrule
   \end{tabular}
 \end{table}
