@@ -1167,16 +1167,28 @@ def train(
     last_good = (copy.deepcopy(net.state_dict()), copy.deepcopy(weighting.state_dict()))
     snr_period = max(1, core.epochs // 10) if snr_every is None else snr_every
 
+    # Data-limited regime (core.fixed_data): one batch of ICs, drawn once, and ONE Brownian
+    # stream name, so `_terms` regenerates the identical ground-truth trajectories every epoch
+    # -- a fixed dataset of `mic_batch` trajectories, with no fresh information after epoch 0.
+    z0_fixed = (
+        ic_sampler.sample(core.mic_batch, generator=train_gen, progress=0.0)
+        .to(device=device, dtype=dtype)
+        if core.fixed_data else None
+    )
     try:
         for epoch in range(core.epochs):
             # ===== §4 F2. FIRST STATEMENT OF THE EPOCH, AHEAD OF EVERY `continue`. =====
             # Entry e is E||g_phi|| of the parameters this epoch is about to update.
             result.g_norm_trajectory.append(net.g_phi_norm(g_norm_states))
 
-            z0 = ic_sampler.sample(
-                core.mic_batch, generator=train_gen, progress=epoch / core.epochs
-            ).to(device=device, dtype=dtype)
-            spec = _spec(core.mic_batch, f"{sde.brownian_stream}:{epoch}")
+            if z0_fixed is not None:
+                z0 = z0_fixed
+                spec = _spec(core.mic_batch, f"{sde.brownian_stream}:data")
+            else:
+                z0 = ic_sampler.sample(
+                    core.mic_batch, generator=train_gen, progress=epoch / core.epochs
+                ).to(device=device, dtype=dtype)
+                spec = _spec(core.mic_batch, f"{sde.brownian_stream}:{epoch}")
             bm = spec.build(ctx, device=device, dtype=dtype)
 
             terms = _terms(

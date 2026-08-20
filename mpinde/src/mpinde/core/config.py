@@ -90,8 +90,22 @@ class Config:
         shortest round-tripping decimal, so it is deterministic; the digest is therefore
         stable across interpreter runs, unlike ``hash()``.
         """
-        payload = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"))
+        d = self.to_dict()
+        # Fields added after runs were shipped are omitted from the digest at their default,
+        # so every pre-existing run directory keeps its hash (the directory name IS the
+        # identity, see `ledger.run_dir_for`).  A non-default value is hashed as usual.
+        for path, default in _HASH_OMIT_AT_DEFAULT:
+            node = d
+            for key in path[:-1]:
+                node = node.get(key, {}) if isinstance(node, dict) else {}
+            if isinstance(node, dict) and node.get(path[-1], default) == default:
+                node.pop(path[-1], None)
+        payload = json.dumps(d, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+#: (path in the config dict, default) pairs hashed only when non-default -- see Config.config_hash.
+_HASH_OMIT_AT_DEFAULT: tuple[tuple[tuple[str, ...], object], ...] = ((("core", "fixed_data"), False),)
 
 
 @dataclass(frozen=True)
@@ -136,7 +150,13 @@ class CoreConfig(Config):
     # -- MIC (multiple-initial-condition multiple shooting), shared sampler
     mic: bool = False
     mic_num_segments: int = 4  # K = 4, as in the published ODE method (§2)
-    mic_batch: int = 64  # ICs resampled per epoch
+    mic_batch: int = 64  # ICs resampled per epoch (or the size of the fixed dataset, below)
+    #: Data-limited regime: when True the training set is ONE fixed batch of ``mic_batch``
+    #: trajectories, drawn once at the start of the run (ICs from the sampler, one fixed
+    #: Brownian stream) and reused every epoch.  ``False`` is the curriculum regime, where a
+    #: fresh batch is simulated from the true system every epoch.  The physics residual is
+    #: motivated for scarce data; this is the switch that creates such a regime.
+    fixed_data: bool = False
     ic_sampler: ICSamplerName = "uniform"
     # §4 F10: an IC distribution ignoring the invariant measure trains the field where the
     # process never goes; "occupation" / "annealed" samplers are the alternatives to test.

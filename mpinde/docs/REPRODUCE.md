@@ -21,6 +21,7 @@ LaTeX build then consumes the generated files. Runtimes are wall-clock on a lapt
 | Table `tab:pairwise-compact` (main body) and Table `tab:pairwise` (appendix): MPINSDE vs each cell, paired, + `\Pw*` macros | `paper/sections/results.tex`, `paper/appendix.tex` | `python scripts/pairwise_report.py --arm 0.01=results/lam0.01 --arm 1.0=results/conv3000 --arm 0.1=results/lam0.1 --arm 10=results/lam10 --reuse results/conv3000 --out paper/pairwise_table.tex --compact-out paper/pairwise_compact.tex` | shard JSON | `paper/pairwise_table.tex`, `pairwise_compact.tex`, `pairwise_table_macros.tex` | 1 s |
 | Table `tab:sixaxis` (six-axis re-evaluation at λ = 0.01) and its `\Six*` macros | `paper/sections/sixaxis.tex`, `paper/main.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 0.01 --out paper/six_axis_table.tex` | `results/six_axis/*.json` (52 files) | `paper/six_axis_table.tex`, `paper/six_axis_table_macros.tex` (incl. the exploratory MPINSDE-vs-+MIC and per-axis interaction macros `\Six*HtoH*`, `\Six*Closure*`) | 2 s |
 | Table `tab:sixaxis-registered` (same at λ = 1.0) and its `\SixReg*` macros | `paper/appendix.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 1.0 --out paper/six_axis_table_registered.tex --label tab:sixaxis-registered --macro-prefix SixReg` | same | `paper/six_axis_table_registered.tex`, `..._macros.tex` | 2 s |
+| Table `tab:drift` + `\Drift*`/`\Barrier*`/`\EmBias*` macros | `paper/sections/results.tex` | `python scripts/build_drift_table.py --in results/drift_recovery.json --out paper/drift_table.tex` | `results/drift_recovery.json` | `paper/drift_table.tex`, `drift_table_macros.tex` | 1 s |
 | The statistics printed in the text (same numbers as Table 1, human-readable) | — | `python scripts/sweep_report.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000` | shard JSON | stdout | 1 s |
 | The PDF | — | `cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex` (pdfTeX; `neurips_2026.sty` is in `paper/`) | the above | `paper/main.pdf` | 20 s |
 
@@ -40,9 +41,18 @@ Re-create them from the shipped checkpoints with (each re-integrates the SDE; CP
 | `results/transient_conv3000.json` | `python scripts/eval_transient.py --tag conv3000 --lam-label 1.0 --runs-root results --out /tmp/transient_conv3000.json` | ≈ 20 × ~10 s |
 | `results/gnorm_lam0.01.json` | `python scripts/gnorm_report.py --tag lam0.01 --reuse-tag conv3000 --runs-root results --out /tmp/gnorm_lam0.01.json` | 10 s |
 | `results/six_axis/<cell>.lam<λ>.s<seed>.json` (52 files) | `python scripts/eval_six_axis.py --runs-root results --out-dir /tmp/six_axis --workers 6 --threads 2` | 52 × ~95 s on 2 threads (≈ 2.0 CPU-h; 21 min wall at 6 workers on a 12-core laptop); each file records its `eval_wall_s` |
+| `results/drift_recovery.json` (drift error of f_θ vs −∇V, effective barrier, EM bias by region) | `python scripts/eval_drift_recovery.py --runs-root results --out /tmp/drift_recovery.json` | 5 s |
 | `results/support_occupancy.json` | `python scripts/probe_support_occupancy.py --config results/extrap.MPINeuralSDE-4033bdca050c-0/config.json --out /tmp/support_occupancy.json` | 30 s |
 
 (Write to `/tmp` and diff against `results/` — do not overwrite the shipped files.)
+
+### The data-limited (fixed-data) regime
+
+`--fixed-data --n-traj N` trains on ONE batch of N trajectories drawn once (ICs uniform over the
+box for every cell, one fixed Brownian stream) instead of a fresh batch every epoch; run dirs are
+named `extrap.<cell>.fixed<N>-<hash>-<seed>`. Job lines for `run_queue.sh` take the flags as extra
+fields, e.g. `fixed8 MPINeuralSDE 0 0.01 --fixed-data --n-traj 8`. The config hash omits
+`core.fixed_data` at its default, so every shipped fresh-data run keeps its hash.
 
 ## Retraining the runs (the expensive part)
 

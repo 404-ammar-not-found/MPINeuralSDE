@@ -402,6 +402,20 @@ $p$-values.
 \input{transient_table_registered}
 \input{pairwise_table}
 
+\input{pairwise_compact}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_setup.pdf}
+  \caption{Left: the double-well potential, the training box $[-1,1]^2$ (solid), the
+  interior/boundary split (dotted), and the exterior band (shaded; sup-norm ceiling
+  $4$). Right: from one exterior IC $z_0$ (cross), $32$ true paths (grey) and their
+  mean, vs.\ mean paths of trained \mpinsde{} ($\lambda_{\mathrm{phys}}{=}0.01$) and
+  \base{} checkpoints (seed 0): the state returns to the wells within about one
+  observation interval, so the exterior stratum measures recovery, not sustained
+  extrapolation.}
+  \label{fig:setup}
+\end{figure}
+
 \subsection*{Aggregating over every measure}
 \input{gnorm_table}
 

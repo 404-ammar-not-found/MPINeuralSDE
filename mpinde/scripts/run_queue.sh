@@ -10,7 +10,8 @@
 #
 #   JOBS=jobs.txt SLOTS=7 bash scripts/run_queue.sh
 #
-# Job line: <tag> <cell> <seed> <lambda_phys|->
+# Job line: <tag> <cell> <seed> <lambda_phys|-> [extra run_extrapolation.py args...]
+#   e.g. "fixed8 MPINeuralSDE 0 0.01 --fixed-data --n-traj 8"
 # Resume is by artefact: a shard whose .json exists is skipped, so re-running is free and a
 # killed queue restarts where it stopped.
 set -u
@@ -22,7 +23,7 @@ DEADLINE=${DEADLINE:-}          # epoch seconds; a shard is not STARTED past it
 mkdir -p runs/queue/logs
 
 run_one() {
-  tag=$1; cell=$2; seed=$3; lam=$4
+  tag=$1; cell=$2; seed=$3; lam=$4; shift 4; extra="$*"
   slug=$(echo "$cell" | tr '+' '_')
   out="runs/$tag"; base="$out/${slug}.s${seed}"
   mkdir -p "$out/ledgers" "$out/logs"
@@ -43,11 +44,11 @@ run_one() {
   # shellcheck disable=SC2086
   OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python3 scripts/run_extrapolation.py \
     --epochs "$EPOCHS" --seeds "$seed" --cells "$cell" $lp \
-    --weighting pinned_phys --n-ics 32 --n-paths 32 \
+    --weighting pinned_phys --n-ics 32 --n-paths 32 $extra \
     --out "$base.json" --ledger "$out/ledgers/${slug}.s${seed}.md" \
     > "$out/logs/${slug}.s${seed}.log" 2>&1
   echo "EXIT=$? $tag $cell s$seed lam=$lam" | tee -a runs/queue/status.txt
 }
 export -f run_one; export EPOCHS DEADLINE
-xargs -a "$JOBS" -P "$SLOTS" -L 1 bash -c 'run_one "$0" "$1" "$2" "$3"'
+xargs -a "$JOBS" -P "$SLOTS" -L 1 bash -c 'run_one "$@"' _
 echo "QUEUE_DONE $(date -u +%FT%TZ)" | tee -a runs/queue/status.txt

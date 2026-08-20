@@ -38,13 +38,18 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               ic_region: ICRegionName, n_ics: int, n_paths: int,
               dt_eval: float, weighting: str = "gradnorm",
               device: str = "cpu", lambda_phys: float | None = None,
-              t1: float | None = None) -> RunConfig:
+              t1: float | None = None, fixed_data: bool = False,
+              n_traj: int | None = None) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
+    ``fixed_data``/``n_traj`` select the data-limited regime: a fixed dataset of ``n_traj``
+    trajectories drawn once (ICs uniform over the training box for every cell) instead of a
+    fresh batch from the true system every epoch.
     """
     return RunConfig(
-        name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
+        name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}")
+        + (f".fixed{n_traj}" if fixed_data else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
@@ -53,7 +58,9 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
             mic=mic, ic_sampler="mic" if mic else "uniform",
             ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
-            device=device, **({} if t1 is None else {"t1": t1}),
+            device=device, fixed_data=fixed_data,
+            **({} if t1 is None else {"t1": t1}),
+            **({} if n_traj is None else {"mic_batch": n_traj}),
         ),
         sde=replace(
             SDEConfig(), data_loss="em_nll", continuity_loss="lna",

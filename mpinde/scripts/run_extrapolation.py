@@ -73,6 +73,8 @@ def sampler_for(cfg: RunConfig) -> Any:
     """The training IC curriculum this cell runs under -- the runner builds it, as elsewhere."""
     lo, hi = cfg.core.ic_low, cfg.core.ic_high
     base: Any = None
+    if cfg.core.fixed_data:
+        return UniformSampler(lo, hi)  # the same fixed dataset for every cell
     if cfg.core.mic:
         edge = max(abs(v) for v in (*lo, *hi))
         base = MICSampler(low=lo, high=hi, log_low=(1e-3,) * cfg.core.state_dim,
@@ -172,6 +174,12 @@ def main(argv: list[str] | None = None) -> int:
                          "paper (arXiv:2605.13305 Table II) swept this over [0.1, 100] "
                          "and found 10 optimal with the HIGHEST sensitivity of any "
                          "hyperparameter; the SDE port has never swept it.")
+    ap.add_argument("--fixed-data", action="store_true",
+                    help="data-limited regime: a fixed dataset of --n-traj trajectories drawn "
+                         "once (ICs uniform over the box for every cell) instead of fresh "
+                         "trajectories every epoch")
+    ap.add_argument("--n-traj", type=int, default=None,
+                    help="size of the fixed dataset (requires --fixed-data)")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -189,7 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
                       n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
                       weighting=args.weighting, device=args.device,
-                      lambda_phys=args.lambda_phys, t1=args.t1)
+                      lambda_phys=args.lambda_phys, t1=args.t1,
+                      fixed_data=args.fixed_data, n_traj=args.n_traj)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -207,7 +216,8 @@ def main(argv: list[str] | None = None) -> int:
                             ic_region=args.ic_region, n_ics=args.n_ics,
                             n_paths=args.n_paths, dt_eval=args.dt_eval,
                             weighting=args.weighting, device=args.device,
-                            lambda_phys=args.lambda_phys, t1=args.t1)
+                            lambda_phys=args.lambda_phys, t1=args.t1,
+                            fixed_data=args.fixed_data, n_traj=args.n_traj)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,

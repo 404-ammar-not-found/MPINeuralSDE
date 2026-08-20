@@ -3,25 +3,34 @@
 
 \paragraph{Limitations.}
 The preregistered experiment ($\lambda = 1$, $n=5$) returned null under correction; every
-corrected result is from the exploratory $\lambda = 0.01$ arm and a registered second look,
-and the rescaled weight would need preregistration and a re-run. \mpinsde's advantage over
-\mic{} is within the noise floor on every stratum and every axis; the physics term is free
-in-support and leads only out of support, within the floor. The exterior contrast against the baseline did not survive the seed raise; the $\lambda$
-sweep is incomplete (two decades complete, a third arm at two seeds, a fourth not run). \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs
-and signature-kernel scoring are cited, not compared, and everything is measured on one
-two-dimensional testbed against the four cells of one architecture. \textbf{On first-passage
+corrected result is from the exploratory $\lambda = 0.01$ arm and a second look, and the
+rescaled weight would need preregistration and a re-run. In the fresh-data regime the
+physics residual, toward the exact drift, adds nothing measurable on any axis; MIC alone is
+within the noise floor of \mpinsde{} everywhere\todo{MISSING: fixed-data verdict}. The
+$\lambda$ sweep is two populated points\todo{MISSING: update when $\lambda=0.1$, $10$ land}.
+\textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
+scoring are cited, not compared, and a classical parametric estimator (polynomial drift with
+constant $\sigma$ by EM maximum likelihood) would very likely solve this two-dimensional
+testbed, which is one architecture's four cells against itself. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
-\SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds), the axis this audience cares most about,
-and its Kramers reading is untested. Training cost, median wall-clock per $3000$-epoch shard on two CPU threads:
-\CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
-\base/\phys/\mic/\mpinsde. The six-axis re-evaluation is confirmatory, not preregistered; its \SixFamilySize-test
-family cannot survive Holm correction at $n=10$ by construction.
+\SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds), the axis this audience cares most about; the
+drift measurement rules out our first reading of it and supplies no replacement. The
+truth's noise is constant and isotropic, so diffusion recovery is not a demanding test of
+the head; no multiplicative or correlated noise was tried. The exterior stratum is a regime
+set by the clamp $L$, and the collapse guard detects collapse to the floor, not the
+baseline's partial under-estimate. The weighting schedule (one term balanced, two pinned)
+and the LNA over bistable dynamics were not analysed beyond the statements in
+Section~\ref{sec:method}. Training cost, median wall-clock per $3000$-epoch shard on two CPU
+threads: \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
+\base/\phys/\mic/\mpinsde. The theory in Appendix~\ref{app:proofs} is routine and is offered as support, not as a
+contribution.
 
 \paragraph{Conclusion.}
-Combining a physics residual with multiple-IC multiple shooting yields the best-or-tied cell of the $2{\times}2$: ahead of the plain
-neural SDE on every support stratum at every $\lambda$ that ran, above the preregistered
-floor in-support and surviving correction, never worse than the baseline on any accuracy
-measure, degrading most gracefully out of support, and recovering the diffusion per state
-and calibrated where the baseline collapses towards an ODE. The measurable gain is the curriculum's, the physics residual's own contributions are
-directional and unresolved at this $n$, and no cell wins the rare-event axis. Report the sweep, the
-occupancy, and the noise.
+On a bistable double well with fresh data every epoch, the MIC multiple-shooting curriculum
+is what improves a neural SDE: it and MPINSDE beat the plain neural SDE in-support with
+every seed in favour, recover the diffusion and most of the drift's barrier where the
+baseline under-estimates both, and are calibrated; the physics residual, toward the exact
+drift, adds nothing measurable on any axis in that regime\todo{MISSING: fixed-data
+conclusion}; and every treated cell crosses the barrier faster than the truth, the one axis
+on which the baseline is closest. Report the data regime, the occupancy, the weight, and
+the noise.
