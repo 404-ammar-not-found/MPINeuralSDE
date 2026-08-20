@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -154,8 +155,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {w:>7.2f} {outf:>6.1%} {b:>9.5f} {mp:>9.5f} {(b - mp) / b:>10.1%}"
               f"   {(bi - mi) / bi:>34.1%}")
     if args.out:
-        args.out.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-        print(f"\nwrote {args.out}")
+        # Atomic: write a sibling temp file and rename. A consumer polling this path while
+        # a longer n=10 run rewrites it would otherwise catch a half-written file, which
+        # fails to PARSE rather than merely lacking rows -- so a "skip files missing cell X"
+        # guard on the reader side does not protect against it. os.replace is atomic within
+        # a filesystem, so a reader sees either the old complete file or the new one.
+        tmp = args.out.with_suffix(args.out.suffix + ".tmp")
+        tmp.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        os.replace(tmp, args.out)
+        print(f"\nwrote {args.out} ({len(rows)} rows, atomically)")
     return 0
 
 
