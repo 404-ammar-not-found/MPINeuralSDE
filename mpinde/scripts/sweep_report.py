@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from scipy import stats
 
 from mpinde.experiments.power import (
     closure_interaction,
@@ -162,12 +163,24 @@ def main(argv: list[str] | None = None) -> int:
                 # multiplicity block can say whether a null result is an absence of effect
                 # or an absence of resolution.
                 pval, pmin = exact_permutation_p(base, v, paired=True)
+                # The registered `wins` rule is `gap > SD(d)`, i.e. d_z > 1, which is
+                # equivalent to a paired t of exactly sqrt(n). That threshold MOVES with n:
+                # two-sided p 0.089 at n=5 (LENIENT vs 0.05) and 0.012 at n=10 (STRICTER).
+                # Reported so a reader is never surprised by the two rules disagreeing, and
+                # so the seed raise is visibly a tightening rather than a loosening.
+                se = float(d.std(ddof=1) / np.sqrt(d.size)) if d.size > 1 else float("nan")
+                tstat = float(d.mean() / se) if se > 0 else float("nan")
+                p_t = (float(2 * (1 - stats.t.cdf(abs(tstat), df=d.size - 1)))
+                       if se > 0 else float("nan"))
+                half = float(stats.t.ppf(0.975, df=d.size - 1) * se) if se > 0 else float("nan")
                 tests.append({"lam": lab, "stratum": st, "cell": cell, "n": int(v.size),
                               "base_key": tuple(np.round(base, 12)),
                               "v_key": tuple(np.round(v, 12)),
                               "mean": float(v.mean()), "base": float(base.mean()),
                               "gap": g.gap, "floor": g.noise_floor, "wins": g.wins,
                               "p": float(pval), "pmin": float(pmin),
+                              "t": tstat, "p_t": p_t,
+                              "ci_lo": float(d.mean() - half), "ci_hi": float(d.mean() + half),
                               "dz": dz, "n_req": required_seeds(dz, paired=True),
                               "seeds_favour": int((d > 0).sum())})
     # Holm's `m` must count DISTINCT hypotheses. Two tests built from byte-identical arrays
@@ -242,6 +255,29 @@ def main(argv: list[str] | None = None) -> int:
                 mic_only=s["NeuralSDE+MIC"], baseline=s["NeuralSDE"])
             print(f"  lam={lab:>5s} {st:9s} {ci.verdict:14s} "
                   f"S_log={ci.primary.stat.gap:+.4f} floor={ci.primary.stat.noise_floor:.4f}")
+
+    print("\n" + "=" * 100)
+    print("  REGISTERED RULE vs A CONVENTIONAL PAIRED t-TEST")
+    print("  `wins` is `gap > SD(d)` i.e. d_z > 1, which is a paired t of exactly sqrt(n).")
+    print("  That threshold MOVES with n: two-sided p = 0.089 at n=5 (LENIENT vs 0.05),")
+    print("  0.012 at n=10 (STRICTER). Raising seeds therefore TIGHTENS the registered rule.")
+    print("=" * 100)
+    print(f"  {'lam':>6s} {'stratum':9s} {'cell':16s} {'gap':>9s} {'95% CI':>20s} "
+          f"{'t':>6s} {'p_t':>7s} {'registered':>11s} {'agree':>6s}")
+    for t in tests:
+        if t["cell"] != "MPINeuralSDE":
+            continue
+        reg = "WINS" if t["wins"] else "tie"
+        agree = "yes" if (t["wins"] == (t["p_t"] < 0.05)) else "NO"
+        print(f"  {t['lam']:>6s} {t['stratum']:9s} {t['cell']:16s} {t['gap']:+9.5f} "
+              f"({t['ci_lo']:+.5f},{t['ci_hi']:+.5f}) {t['t']:6.2f} {t['p_t']:7.4f} "
+              f"{reg:>11s} {agree:>6s}")
+    disagree = [t for t in tests if t["cell"] == "MPINeuralSDE"
+                and t["wins"] != (t["p_t"] < 0.05)]
+    if disagree:
+        print(f"\n  {len(disagree)} headline result(s) where the two rules DISAGREE. The")
+        print("  registered rule governs by preregistration, but a reviewer will apply the")
+        print("  t-test, so both must appear in the paper.")
 
     if all(np.isfinite(ps)):
         print("\n" + "=" * 100)
