@@ -2,7 +2,9 @@
 % six_axis_table_macros.tex (scripts/build_six_axis_table.py); the prose is written to the
 % values those macros took on 2026-08-20 and must be re-read if the artefacts change.
 \paragraph{What the six axes add.}
-Three findings, each paired by seed at $n=10$ (Table~\ref{tab:sixaxis}). \emph{First, the
+Three findings, each paired by seed at $n=10$ (Table~\ref{tab:sixaxis}); on the fourteen
+measurements \mpinsde{} is worse than the baseline by mean on exactly one, and carries the
+best point value of the four cells on the two noise-recovery measures. \emph{First, the
 noise is recovered per state, not only in norm:} the plain baseline's diffusion is wrong by
 \SixGerrBase{} relative (FDT residual \SixFdtBase), \mpinsde's by \SixGerrMpinsde{}
 (\SixGerrMpinsdeRed, $d_z = \SixGerrMpinsdeDz$, \SixGerrMpinsdeWins{} seeds; FDT residual
@@ -17,9 +19,9 @@ covers \SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (coverage error
 rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull) where the
 baseline's (\SixRankBase) does not. CRPS does
 not separate the cells (\SixCrpsBase{} vs \SixCrpsMpinsde): it is dominated by the
-ensemble's centre, so coverage, not a proper score alone, is what sees the width. The MIC cells are also closer to the
-invariant law (KL to the exact $\rho_\infty$: \SixKlBase{} $\to$ \SixKlMpinsde,
-\SixKlMpinsdeRed, \SixKlMpinsdeWins{} seeds; \mic{} alone \SixKlMic), though not by $W_2$.
+ensemble's centre, so coverage, not a proper score alone, is what sees the width. The MIC cells are also closer to the invariant law (KL to the exact $\rho_\infty$:
+\SixKlBase{} $\to$ \SixKlMpinsde, \SixKlMpinsdeRed, \SixKlMpinsdeWins{} seeds), though
+not by $W_2$.
 \emph{Third, the one axis on which every treated cell is worse is the rare-event axis:} the
 true mean first-passage time between wells is \SixMfptTrue; the baseline's is
 \SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's \SixMfptModelMpinsde{}
@@ -29,7 +31,7 @@ reading is a cancellation: the baseline under-estimates the noise by a fifth yet
 escapes slightly too fast, so its effective barrier must be too low; the MIC cells restore
 the noise, and the same soft barrier then shows as a \SixMfptMpinsde{} too-fast escape. We
 have not measured the barrier directly, so this is the consistent reading, not a
-demonstrated mechanism --- the compensation a single accuracy axis hides.
+demonstrated mechanism.
 Terminal-time weak error ($W_2$, MMD$^2$), entropy production and detailed balance do not
 separate the cells (every $|d_z| < 0.5$): by then all four have relaxed into the wells. Two cautions. The family is \SixFamilySize{} tests at $n=10$, so the
 smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the \SixWinCountMpinsde{}

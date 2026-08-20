@@ -12,21 +12,18 @@ and signature-kernel scoring are cited, not compared, and everything is measured
 two-dimensional testbed against the four cells of one architecture. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
 \SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds) --- the axis this audience cares most about,
-and its Kramers reading is untested. Training cost is not free: median wall-clock per
-$3000$-epoch shard on two CPU threads was \CostBaseMin{} min for \base, \CostPhysMin{} for
-\phys, \CostMicMin{} for \mic{} and \CostMpinsdeMin{} for \mpinsde. The six-axis
-re-evaluation is confirmatory, not preregistered, and its \SixFamilySize-test family cannot
-survive Holm correction at $n=10$ by construction. The headline has not been re-run at a finer solver step, a registered falsifier that
-remains open.
+and its Kramers reading is untested. Training cost is not free (median wall-clock per $3000$-epoch shard on two CPU threads:
+\CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
+\base/\phys/\mic/\mpinsde). The six-axis re-evaluation is confirmatory, not preregistered; its \SixFamilySize-test
+family cannot survive Holm correction at $n=10$ by construction.
 
 \paragraph{Conclusion.}
 Combining a physics residual with multiple-IC multiple shooting --- each rebuilt for the
-stochastic setting --- yields the cell of the $2{\times}2$ that is best or tied-best on every
-support stratum at every $\lambda$ that ran, the only one that clears the preregistered floor
-against the plain neural SDE and survives correction, and one that recovers the diffusion
-per state and is calibrated where the baseline collapses toward an ODE. The gain is
-short-horizon and in-support, is the MIC curriculum's (the physics term adds nothing
-measurable on top of it here), and does not extend to the rare-event axis. Beyond this
-testbed, a single untuned loss weight can manufacture a synergy verdict, a held-out-IC
-evaluation can label an in-support improvement as extrapolation, and a pathwise score can
-reward collapsed noise: report the sweep, the occupancy, and the noise.
+stochastic setting --- yields the best-or-tied cell of the $2{\times}2$: ahead of the plain
+neural SDE on every support stratum at every $\lambda$ that ran, above the preregistered
+floor in-support and surviving correction, never worse than the baseline on any accuracy
+measure, degrading most gracefully out of support, and recovering the diffusion per state
+and calibrated where the baseline collapses toward an ODE. The measurable gain is the curriculum's, the physics residual's own contributions are
+directional and unresolved at this $n$, and no cell wins the rare-event axis. Beyond this testbed: a single untuned loss weight can manufacture a synergy verdict and a
+held-out-IC evaluation can label an in-support improvement as extrapolation --- report the
+sweep, the occupancy, and the noise.

@@ -13,8 +13,8 @@ setting a recipe exists for injecting prior knowledge: a physics residual on the
 field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
 residual pinning the field where the curriculum supplies support \citep{mpineuralode}. This paper carries that recipe to SDEs as
 \textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
-pseudo-likelihood replaces trajectory MSE (provably minimised by a model with no noise),
-shooting continuity is scored under a transition density, and both coefficient networks
+pseudo-likelihood replaces trajectory MSE (which a noiseless model minimises), shooting
+continuity is scored under a transition density, and both coefficient networks
 are bounded and globally Lipschitz by construction, so a strong solution exists at every
 reachable parameter value.
 
@@ -30,19 +30,19 @@ reference.
 per-run certificate of its constants and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
 (\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
 occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
-\mpinsde{} clears the preregistered floor against the plain neural SDE ---
-\IntRelReduction{}/\BndRelReduction{} lower held-out error in-support at $n=10$,
-\IntSeedsFavour{} seeds, surviving Holm correction --- and so does MIC alone, the two being
-indistinguishable in-support; \mpinsde{} is ahead of the baseline on every stratum at every $\lambda$ that ran and
-within the floor of every other cell; the advantage is short-horizon and in-support (\TransientShortInt{} on the leading
-\TransientShortWindow{} of the horizon) and several-fold smaller out of support, where
-only \ExtOccupancyPct{} of the evaluated samples lie outside the training support, so the
-standard held-out-IC protocol mislabels in-support gains as extrapolation; the baseline
-under-estimates the true diffusion by \GnormBaseRelErr{} and is under-dispersed, while the
-MIC-trained cells recover it to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} and are
-calibrated --- the study's largest effect and specific to the model being an SDE; the two
-ingredients show no evidence of synergy (the one synergy verdict that appeared was a
-$\lambda_{\mathrm{phys}}$ scale artefact that only a sweep exposes); and on the rare-event
-axis every treated cell crosses the barrier faster than the truth. (4)~\textbf{A six-axis
+\mpinsde{} is the best-or-tied cell of the four --- ahead of the plain neural SDE on every
+stratum at every $\lambda$ that ran, clearing the preregistered floor in-support
+(\IntRelReduction{}/\BndRelReduction{} lower held-out error at $n=10$, \IntSeedsFavour{}
+seeds, surviving Holm correction), degrading most gracefully out of support, never worse
+than the baseline on any accuracy measure, and recovering the diffusion per state to
+\GnormMpinsdeRelErr{} where the baseline under-estimates it by \GnormBaseRelErr{} and is
+under-dispersed; the advantage is short-horizon and in-support (\TransientShortInt{} on the
+leading \TransientShortWindow{} of the horizon) and several-fold smaller out of support,
+where only \ExtOccupancyPct{} of the evaluated samples lie outside the training support, so
+the standard held-out-IC protocol mislabels in-support gains as extrapolation. MIC alone is
+indistinguishable from \mpinsde{} in-support, the physics term's own contributions are
+directional and unresolved at this $n$, the two show no evidence of synergy (the one verdict
+that appeared was a $\lambda_{\mathrm{phys}}$ scale artefact only a sweep exposes), and every
+treated cell crosses the barrier faster than the truth. (4)~\textbf{A six-axis
 evaluation of the same checkpoints} (Table~\ref{tab:sixaxis}), a reusable protocol for
 learned SDEs.

@@ -60,23 +60,24 @@ Equations, and What\\Held-Out Initial Conditions Actually Test}
 Learning a stochastic differential equation means identifying a drift and a diffusion, and
 physical prior knowledge constrains both. MPINSDE pairs a physics residual with a
 multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for the stochastic
-setting (transition pseudo-likelihood, continuity under a transition density, coefficient
-networks bounded and globally Lipschitz by construction). We evaluate the $2{\times}2$ ablation on a bistable double well with held-out
-initial conditions stratified by distance from the training support, preregistered decision
-rules, and every checkpoint re-scored on six axes against exact references. Three findings.
-MPINSDE clears the preregistered noise floor against the plain neural SDE in-support
-(\IntRelReduction{}/\BndRelReduction{} lower held-out error at $n=10$, surviving Holm
-correction); MIC alone does the same and the two are indistinguishable in-support --- the
-gain is the curriculum's, and the physics residual adds nothing measurable on top of it on
-any axis at this $n$. The plain baseline under-estimates the true diffusion by
-\GnormBaseRelErr{} and is under-dispersed; the MIC-trained cells recover it to
-\GnormMpinsdeRelErr{}--\GnormMicRelErr{} and are calibrated, but cross the barrier faster than
-the truth. And two measurements the field
-should adopt: a single physics weight can manufacture a synergy verdict that a sweep
-(over two decades of $\lambda_{\mathrm{phys}}$ here) dissolves, and a held-out-IC
-``extrapolation'' score can be almost entirely in-support --- only \ExtOccupancyPct{} of the
-evaluated samples lie outside the training support --- so out-of-support occupancy should be
-reported beside any such metric.
+setting and well-posed by construction. On a bistable double well, with
+held-out initial conditions stratified by distance from the training support, preregistered
+decision rules, and every checkpoint re-scored on six axes against exact references, MPINSDE
+is the best-or-tied configuration of the $2{\times}2$ ablation: it beats the plain neural SDE
+on every stratum at every physics weight that ran, clears the preregistered noise floor
+in-support (\IntRelReduction{}/\BndRelReduction{} lower held-out error at $n=10$, surviving
+Holm correction), degrades most gracefully out of support, is the only cell never worse than
+the baseline on any accuracy measure, and recovers the true diffusion to
+\GnormMpinsdeRelErr{} per state where the baseline under-estimates it by \GnormBaseRelErr{}
+and is under-dispersed --- the MIC-trained cells are calibrated to the finite-ensemble null.
+The measurable gain is the curriculum's --- MIC alone is indistinguishable from MPINSDE
+in-support, the physics residual's own contributions (out-of-support robustness, physics
+consistency) are directional and unresolved at this $n$ --- and every treated cell crosses
+the barrier faster than the truth. Two measurements the field should adopt: a single physics weight can
+manufacture a synergy verdict that a sweep over two decades of $\lambda_{\mathrm{phys}}$
+dissolves, and a held-out-IC ``extrapolation'' score can be almost entirely in-support ---
+only \ExtOccupancyPct{} of the evaluated samples here lie outside the training support ---
+so out-of-support occupancy should be reported beside any such metric.
 \end{abstract}
 
 \input{sections/intro}

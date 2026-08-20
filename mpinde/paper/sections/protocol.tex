@@ -20,10 +20,9 @@ the measured radius past which the reference integrator itself stops returning f
 at the evaluation step $10^{-3}$). Each stratum is scored on $32$ Monte-Carlo paths per IC
 under common random numbers --- one Brownian realisation drives model and truth, so the MSE
 is a strong (pathwise) error \citep{kloeden1992,vaisband2025}, with its Monte-Carlo error
-bar reported beside the seed spread. Held-out ICs drawn from the training box itself would
-grade generalisation \emph{inside} the support; the strata are what make that distinction
-measurable, and Section~\ref{sec:results} additionally reports how much of an ``exterior''
-evaluation window is in fact out of support.
+bar reported beside the seed spread. The strata make generalisation inside versus outside the support measurable;
+Section~\ref{sec:results} reports how much of an ``exterior'' window is in fact out of
+support.
 
 \paragraph{Decision rules, registered in advance.}
 Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
