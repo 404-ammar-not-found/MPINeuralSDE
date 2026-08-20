@@ -60,9 +60,9 @@ For every $(\theta,\phi)$ and every $\mathcal{F}_0$-measurable $X_0$ with
 $\mathbb{E}\lVert X_0\rVert^2 < \infty$, the SDE $dX_t = f_\theta(X_t)\,dt + g_\phi(X_t)\,
 dW_t$ has a unique $t$-continuous strong solution on $[0,\infty)$, adapted to the filtration
 of $(X_0, W)$, with $\mathbb{E}\int_0^T \lVert X_t\rVert^2\,dt < \infty$ for every $T$; in
-particular there is no finite-time explosion. The constants $\mathrm{Lip}(f_\theta)$,
-$\mathrm{Lip}(g_\phi)$ and $\bar g$ of Lemma~\ref{lem:lip} are computable from the weights
-and are the per-run certificate logged by the implementation.
+particular there is no finite-time explosion. The constants $\mathrm{Lip}(g_\phi)$ and $\bar g$ of
+Lemma~\ref{lem:lip} are computable from the weights alone (the implementation exposes them as
+\texttt{diffusion\_certificate}), as is $\mathrm{Lip}(f_\theta)$; none is sampled.
 \end{theorem}
 
 \begin{proof}
@@ -137,7 +137,10 @@ g(X)\,dW$ and $\hat X$ solve $d\hat X = \hat f(\hat X)\,dt + \hat g(\hat X)\,dW$
 \item[(i)] If $(\hat f, \hat g) = (f, g)$ then $e \equiv 0$ almost surely.
 \item[(ii)] If $\hat g \equiv 0$ (a collapsed model, with any drift $\hat f$) and
 $\mathbb{P}\big(\int_0^T \lVert g(X_s)\rVert^2\,ds > 0\big) > 0$, then $\mathbb{P}(\sup_{t
-\le T}\lVert e_t\rVert > 0) > 0$ and $\int_0^T \mathbb{E}\lVert e_t\rVert^2\,dt > 0$.
+\le T}\lVert e_t\rVert > 0) > 0$ and $\int_0^T \mathbb{E}\lVert e_t\rVert^2\,dt > 0$;
+moreover, for a deterministic $x_0$, $\mathbb{E}\lVert e_t\rVert^2 = \mathrm{tr}\,
+\mathrm{Var}(X_t) + \lVert \mathbb{E}X_t - \hat X_t\rVert^2 \ge \mathrm{tr}\,\mathrm{Var}(X_t)$
+for every $t$: the collapsed model pays at least the full variance of the truth.
 \item[(iii)] (Ornstein--Uhlenbeck) For $f(x) = -\kappa x$, $g \equiv \sigma$ on $\mathbb{R}$
 and the collapsed model $\hat f = f$, $\hat g = 0$: $\mathbb{E}\,e_t^2 = \sigma^2(1 -
 e^{-2\kappa t})/(2\kappa)$, which increases to the stationary variance $V = \sigma^2/(2\kappa)$.
@@ -164,6 +167,9 @@ Since $e$ is continuous, $\{\sup_t \lVert e_t\rVert > 0\} = \{\int_0^T \lVert e_
 > 0\}$, and a non-negative random variable that is positive with positive probability has
 positive expectation; by Tonelli, $\int_0^T\mathbb{E}\lVert e_t\rVert^2\,dt =
 \mathbb{E}\int_0^T \lVert e_t\rVert^2\,dt > 0$.
+The last claim holds because a model with $\hat g \equiv 0$ and deterministic $x_0$ is a
+deterministic function of $t$, so $\hat X_t$ is a constant and $\mathbb{E}\lVert X_t -
+\hat X_t\rVert^2$ is the trace of the second moment of $X_t$ about that constant.
 (iii) Here $de_t = -\kappa e_t\,dt + \sigma\,dW_t$, $e_0 = 0$, so $e$ is itself an OU
 process started at $0$: $e_t = \sigma\int_0^t e^{-\kappa(t-s)}\,dW_s$, and the It\^o
 isometry gives $\mathbb{E}e_t^2 = \sigma^2\int_0^t e^{-2\kappa(t-s)}\,ds = \sigma^2(1 -
@@ -193,9 +199,10 @@ $G := gg^\top$, and $f \in C^2(\mathbb{R}^d;\mathbb{R}^d)$ with bounded first an
 derivatives; $J := \nabla f$.
 \end{assumption}
 
-Under Assumption~\ref{ass:em} the solution has moments of all orders and
-$\mathbb{E}\lVert X_{t+s} - X_t\rVert^{2} \le C s$ for $s \le 1$, with $C$ depending only
-on the bounds \citep[Ch.~5]{karatzas1991}. The Euler--Maruyama transition pseudo-likelihood
+Under Assumption~\ref{ass:em} the solution has moments of all orders and, given $X_t = x$,
+$\mathbb{E}\lVert X_{t+s} - X_t\rVert^{2} \le C s$ for $s \le 1$, with $C$ depending on
+the bounds and on $\lVert f(x)\rVert$ (locally uniformly in $x$; $f$ itself is unbounded
+in general) \citep[Ch.~5]{karatzas1991}. The Euler--Maruyama transition pseudo-likelihood
 used in Section~\ref{sec:method} scores the increment $Y := X_{t+\Delta} - X_t -
 f(X_t)\Delta$ under $\mathcal{N}(0, G\Delta)$; with the drift known, its conditional maximum
 is the moment estimator $\hat G(x) := \mathbb{E}[Y Y^\top \mid X_t = x]/\Delta$.
@@ -206,7 +213,8 @@ Under Assumption~\ref{ass:em}, for every $x$,
 \[
   \hat G(x) \;=\; G + \tfrac{\Delta}{2}\big(J(x)\,G + G\,J(x)^\top\big) + O(\Delta^{3/2}),
 \]
-with the constant in $O(\cdot)$ depending only on the bounds in Assumption~\ref{ass:em}. In
+with the constant in $O(\cdot)$ depending on the bounds in Assumption~\ref{ass:em} and on
+$\lVert f(x)\rVert$, hence locally uniformly in $x$. In
 particular for a contracting linear drift $f(x) = -\kappa x$ the leading bias is
 $-\kappa\Delta\,G$: the recovered diffusion is too small, by a fraction $\kappa\Delta$ of
 itself at first order.
@@ -230,8 +238,9 @@ O(\Delta^3)$.
   \nabla^2 f(X_u)\big)\Big) du}_{R_s}
   + \underbrace{\int_0^s J(X_u)\,g\,dW_u}_{N_s},
 \]
-with $\mathbb{E}\lVert R_s\rVert^2 \le C s^2$ (bounded integrand) and $N$ a square-integrable
-martingale. Hence $\mathbb{E}[AB^\top] = \int_0^\Delta \mathbb{E}[R_s B^\top]\,ds +
+with $\mathbb{E}\lVert R_s\rVert^2 \le C s^2$ (the integrand has bounded second moment,
+since $J$ and $\nabla^2 f$ are bounded and $f$ has linear growth, so Cauchy--Schwarz over
+$[0,s]$ gives the bound) and $N$ a square-integrable martingale. Hence $\mathbb{E}[AB^\top] = \int_0^\Delta \mathbb{E}[R_s B^\top]\,ds +
 \int_0^\Delta \mathbb{E}[N_s B^\top]\,ds$. For the first integral, Cauchy--Schwarz gives
 $\lVert\mathbb{E}[R_s B^\top]\rVert \le (\mathbb{E}\lVert R_s\rVert^2)^{1/2}(\mathbb{E}\lVert
 B\rVert^2)^{1/2} \le C s\,\Delta^{1/2}$, so the integral is $O(\Delta^{5/2})$. For the second,
@@ -253,8 +262,12 @@ The double well's cubic drift has unbounded derivatives, so the theorem applies 
 after the standard localisation (its solution has all moments and the expansion holds on
 compacts); the sign statement --- a drift that contracts toward the wells makes EM
 under-estimate the noise at first order --- is what the paper means by ``an $O(\Delta
-t_{\mathrm{obs}})$ bias in the recovered noise amplitude'', and is one reason a recovered
-$\sigma$ is reported with the bias stated.
+t_{\mathrm{obs}})$ bias in the recovered noise amplitude''. The first-order value is not
+quantitatively usable at the paper's $\Delta t_{\mathrm{obs}} = 0.1$: the eigenvalues of
+$-\nabla^2 V$ at the wells are $-16$ and $-4$, so $\kappa\Delta \in \{1.6, 0.4\}$ there
+and the linearised exact factor $(1 - e^{-2\kappa\Delta})/(2\kappa\Delta)$ is $0.30$ and
+$0.69$ rather than $1 - \kappa\Delta$; the regime is not asymptotic, which is why a
+recovered $\sigma$ is reported with the bias stated and never corrected by $\kappa\Delta$.
 \end{remark*}
 
 \subsection{The exact references supplied by the double well}
@@ -292,7 +305,8 @@ integral of $J^\top D^{-1}J/\rho$ and vanishes when $J \equiv 0$.
 \end{proof}
 
 The paper's double well, $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 + 4(x_1{-}x_2)^2\big)/4$, is
-$C^\infty$ and grows quartically, so $\mathcal{Z} < \infty$ and Proposition~\ref{prop:exact}
+$C^\infty$ and grows at least quadratically in every direction (quartically except along
+$x_1 = -x_2$), so $\mathcal{Z} < \infty$ and Proposition~\ref{prop:exact}
 supplies the exact $\rho_\infty$, the zero entropy-production target, the zero-curl target
 and the FDT temperature used as references in Table~\ref{tab:sixaxis}; the mean first-passage
 time is obtained by simulation of the true SDE, not in closed form.
@@ -328,21 +342,23 @@ of which catches the false-positive regime of the other.
 \label{lem:pmin}
 Let $d_1, \dots, d_n$ be paired per-seed differences, not all zero, and let the two-sided
 sign-flip permutation $p$-value be $p = 2^{-n}\,\#\{\varepsilon \in \{\pm 1\}^n : |\sum_i
-\varepsilon_i d_i| \ge |\sum_i d_i|\}$. Then $p \ge 2^{1-n}$, with equality if and only if
-all $d_i$ have the same sign and no proper sub-sum of the $|d_i|$ reaches $\sum_i|d_i|$ (in
-particular whenever all $d_i \ne 0$ share a sign). Consequently, over a family of $m$
+\varepsilon_i d_i| \ge |\sum_i d_i|\}$. Then $p \ge 2^{1-n}$, with equality if and only if every $d_i$ is
+non-zero and all $d_i$ share a sign. Consequently, over a family of $m$
 hypotheses each tested at $n$ seeds, the smallest Holm-adjusted $p$ is $\min(1, m\,2^{1-n})$.
 \end{lemma}
 
 \begin{proof}
 The sign vectors $\varepsilon = (1,\dots,1)$ and $\varepsilon = (-1,\dots,-1)$ both give
 $|\sum_i \varepsilon_i d_i| = |\sum_i d_i|$, so the counted set always has at least two
-elements and $p \ge 2\cdot 2^{-n}$. If all $d_i$ have the same sign, $|\sum_i d_i| = \sum_i
-|d_i|$ and any other $\varepsilon$ gives $|\sum_i \varepsilon_i d_i| < \sum_i |d_i|$ when
-every $d_i \neq 0$, so exactly two vectors are counted and $p = 2^{1-n}$. Conversely, if
-some $d_i$ have opposite signs then $|\sum_i d_i| < \sum_i |d_i|$, and flipping the sign of
-a smallest-magnitude term on the minority side does not decrease $|\sum_i\varepsilon_i d_i|$
-below $|\sum_i d_i|$ --- the counted set has more than two elements and $p > 2^{1-n}$. Holm's
+elements and $p \ge 2\cdot 2^{-n}$. If every $d_i$ is non-zero and all share a sign, then $|\sum_i d_i| =
+\sum_i |d_i|$ and any $\varepsilon$ other than $\pm(1,\dots,1)$ gives $|\sum_i \varepsilon_i
+d_i| < \sum_i |d_i|$, so exactly two vectors are counted and $p = 2^{1-n}$. Conversely, if
+some $d_j = 0$, flipping $\varepsilon_j$ leaves the sum unchanged, so at least four vectors
+are counted; and if some $d_i$ have opposite signs, let $d_j$ be a term whose sign is
+opposite to that of $\sum_i d_i$ (or any term if $\sum_i d_i = 0$): flipping $\varepsilon_j$
+alone moves $\sum_i \varepsilon_i d_i$ away from zero, so $|\sum_i \varepsilon_i d_i| \ge
+|\sum_i d_i|$ for that vector and its negative too, again at least four vectors are counted.
+In both cases $p \ge 2^{2-n} > 2^{1-n}$. Holm's
 step-down procedure multiplies the $k$-th smallest of $m$ $p$-values by $m - k + 1$ and
 enforces monotonicity; the smallest adjusted value is therefore $m\,p_{(1)} \ge m\,2^{1-n}$,
 capped at $1$.

@@ -6,7 +6,8 @@ A two-dimensional coupled double well, $dz = -\nabla V(z)\,dt + \sigma\,dW_t$ wi
 $\sigma = 0.5$ and quartic bistable $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
 4(x_1{-}x_2)^2\big)/4$: wells at $\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty \propto
 e^{-2V/\sigma^2}$ (Figure~\ref{fig:setup}, left), a true mean first-passage time by direct
-simulation, and zero entropy production, so every reference below is exact. Training draws fresh trajectories from the true SDE every epoch, from initial
+simulation, and zero entropy production (Proposition~\ref{prop:exact}), so every reference
+below is exact. Training draws fresh trajectories from the true SDE every epoch, from initial
 conditions in $[-1,1]^2$, observed at $\Delta t_{\mathrm{obs}} = 0.1$ over $t \in [0, 10]$,
 for the registered budget of $3000$ epochs. The four cells differ only in the two ablated
 loss terms; every random stream is seeded and named, with training and evaluation Brownian
@@ -34,16 +35,17 @@ paired $t$-test is reported beside it, and exact sign-flip permutation $p$-value
 \FamilySize{} distinct hypotheses of Table~\ref{tab:sweep} (the $\lambda$-independent
 contrast is one hypothesis however many arms display it). Closure is tested by the interaction
 contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) - (s_{\mathrm{both}} +
-s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a registered null outcome. We never write ``significant'': the smallest
-sign-flip $p$ is $2^{1-n}$, so no Holm-adjusted $p$ below \HolmMinAttainable{} is
+s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a registered null outcome
+(Lemma~\ref{lem:additive}). We never write ``significant'': the smallest
+sign-flip $p$ is $2^{1-n}$ (Lemma~\ref{lem:pmin}), so no Holm-adjusted $p$ below \HolmMinAttainable{} is
 attainable at $n=5$, and \HolmMinAttainableAtTen{} is the minimum at $n=10$.
 
 \paragraph{The six axes.}
 A held-out trajectory error is one number, and a learned SDE is a pair of functions plus a
 law on path space: no single scalar tests both. (Under common random numbers the strong
-error penalises collapse --- a collapsed model returns the conditional-mean path and pays the
-full variance against the shared path; Proposition~\ref{prop:factor2} concerns independent
-realisations, i.e.\ training objectives, and is used only there.) The literature on learned stochastic dynamics
+error penalises collapse --- a collapsed model pays at least the full variance,
+Proposition~\ref{prop:crn}; Proposition~\ref{prop:factor2} concerns independent
+realisations, i.e.\ training objectives.) The literature on learned stochastic dynamics
 measures several distinct things that fail independently (Appendix~\ref{app:measuring}
 reviews them): \emph{weak} error --- distances between the law of the model's ensemble and
 the truth's \citep{issa2023,kidger2021gan,bischoff2024}; the \emph{invariant law}

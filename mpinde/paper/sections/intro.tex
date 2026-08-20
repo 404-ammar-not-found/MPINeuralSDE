@@ -15,8 +15,8 @@ residual pinning the field where the curriculum supplies support \citep{mpineura
 \textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
 pseudo-likelihood replaces trajectory MSE (which a noiseless model minimises), shooting
 continuity is scored under a transition density, and both coefficient networks
-are bounded and globally Lipschitz by construction, so a strong solution exists at every
-reachable parameter value.
+are globally Lipschitz by construction (the diffusion bounded), so a strong solution exists
+at every reachable parameter value.
 
 We evaluate the resulting $2{\times}2$ --- \{no physics, physics\} $\times$
 \{single-IC, MIC\} --- on a bistable double well, with held-out initial conditions
@@ -26,8 +26,8 @@ measurements the literature on learned stochastic dynamics uses, each against an
 reference.
 
 \paragraph{Contributions.}
-(1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with a
-per-run certificate of its constants and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
+(1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with its
+constants computable from the weights and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
 (\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
 occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
 \mpinsde{} is the best-or-tied cell of the four --- ahead of the plain neural SDE on every

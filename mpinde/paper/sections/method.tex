@@ -17,10 +17,11 @@ $f_\theta$ is an MLP with a soft output clamp $L\tanh(\cdot/L) + 0.01\,(\cdot)$;
 $g_\phi$ is a diagonal head $g_{\min} + \mathrm{softplus}(\cdot)$ whose trunk ends in
 $\tanh$, so every entry obeys $\lvert g_{ij}(z)\rvert \le g_{\min} +
 \mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ uniformly in $z$, and
-both coefficient maps are globally Lipschitz. Bounded, globally Lipschitz coefficients
-give a unique strong solution with no finite-time explosion \emph{at every value of}
-$(\theta,\phi)$ \citep{oksendal2003,karatzas1991} (Appendix~\ref{app:proofs}): there is
-no well-posedness penalty to tune, and the model logs its own constants per run. The
+both coefficient maps are globally Lipschitz, the drift of linear growth. Globally Lipschitz
+coefficients of linear growth give a unique strong solution with no finite-time explosion \emph{at every value of}
+$(\theta,\phi)$ \citep{oksendal2003,karatzas1991} (Theorem~\ref{thm:wellposed},
+Appendix~\ref{app:proofs}): there is
+no well-posedness penalty to tune. The
 price is a bias the experiments make visible: a bounded head cannot represent
 coefficients that keep growing with the state.
 
@@ -39,7 +40,8 @@ $g_\phi$; the same holds for any pointwise shooting-continuity penalty. We there
 consecutive observation pairs under
 $\mathcal{N}\!\big(z_k + f_\theta(z_k)\Delta,\; g_\phi g_\phi^\top(z_k)\,\Delta\big)$:
 it identifies drift and diffusion jointly and needs no rollout. Its $O(\Delta)$ bias in
-the recovered noise amplitude is stated with any $\sigma$ we report.
+the recovered noise amplitude (Theorem~\ref{thm:embias}; an under-estimate near the wells,
+not asymptotic at $\Delta t_{\mathrm{obs}} = 0.1$) is stated with any $\sigma$ we report.
 
 \paragraph{Physics residual.}
 $\mathcal{L}_{\mathrm{phys}} = \tfrac12\big[\mathrm{MSE}(f_\theta,
