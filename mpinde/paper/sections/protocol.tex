@@ -1,0 +1,60 @@
+\section{What we measure, and how}
+\label{sec:protocol}
+
+\paragraph{Testbed.}
+A two-dimensional coupled double well, $dz = -\nabla V(z)\,dt + \sigma\,dW_t$ with
+$\sigma = 0.5$ and quartic bistable $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
+4(x_1{-}x_2)^2\big)/4$: wells at $\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty \propto
+e^{-2V/\sigma^2}$ (Figure~\ref{fig:setup}, Appendix~\ref{app:perseed}), a true mean first-passage time by direct
+simulation, and zero entropy production, so every reference below is exact. Training draws fresh trajectories from the true SDE every epoch, from initial
+conditions in $[-1,1]^2$, observed at $\Delta t_{\mathrm{obs}} = 0.1$ over $t \in [0, 10]$,
+for the registered budget of $3000$ epochs. The four cells differ only in the two ablated
+loss terms; every random stream is seeded and named, with training and evaluation Brownian
+paths disjoint by construction.
+
+\paragraph{Primary measurement: held-out error stratified by distance from the support.}
+Held-out initial conditions come from a fixed validation split shared by every cell and
+seed, stratified by sup-norm distance from the \emph{training support}: interior
+($(0, 0.5]$ box half-widths), boundary ($(0.5, 1]$), exterior ($(1, 4]$; the outer edge is
+the measured radius past which the reference integrator itself stops returning finite paths
+at the evaluation step $10^{-3}$). Each stratum is scored on $32$ Monte-Carlo paths per IC
+under common random numbers --- one Brownian realisation drives model and truth, so the MSE
+is a strong (pathwise) error \citep{kloeden1992,vaisband2025}, with its Monte-Carlo error
+bar reported beside the seed spread. Held-out ICs drawn from the training box itself would
+grade generalisation \emph{inside} the support; the strata are what make that distinction
+measurable, and Section~\ref{sec:results} additionally reports how much of an ``exterior''
+evaluation window is in fact out of support.
+
+\paragraph{Decision rules, registered in advance.}
+Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
+against a noise floor, $\max(\text{seed spread}, \text{MC error})$; the spread term is a
+standard \emph{deviation}, so the rule is a fixed effect-size gate ($d_z > 1$, a paired $t$
+of $\sqrt{n}$: a $p \approx 0.089$ gate at $n=5$, $0.012$ at $n=10$). Adding seeds sharpens
+$d_z$ without lowering the bar, so a stratum near it may legitimately fall below it. A
+paired $t$-test is reported beside it, and exact sign-flip permutation $p$-values are Holm-corrected over the
+\FamilySize{} distinct hypotheses of Table~\ref{tab:sweep} (the $\lambda$-independent
+contrast is one hypothesis however many arms display it). Closure --- physics and MIC
+jointly necessary --- is tested by the interaction contrast $S = (s_{\mathrm{phys}} +
+s_{\mathrm{mic}}) - (s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales,
+\emph{additive} being a registered null outcome. We never write ``significant'': the smallest
+sign-flip $p$ is $2^{1-n}$, so no Holm-adjusted $p$ below \HolmMinAttainable{} is
+attainable at $n=5$, and \HolmMinAttainableAtTen{} is the minimum at $n=10$.
+
+\paragraph{The six axes.}
+A held-out trajectory error is one number, and Proposition~\ref{prop:factor2} says it is a
+number a collapsing model can improve. The literature on learned stochastic dynamics
+measures several distinct things that fail independently (Appendix~\ref{app:measuring}
+reviews them): \emph{weak} error --- distances between the law of the model's ensemble and
+the truth's \citep{issa2023,kidger2021gan,bischoff2024}; the \emph{invariant law}
+\citep{callaham2021,zhu2023}; \emph{first-passage times} between metastable states, with
+exponential sensitivity to coefficient errors \citep{fabiani2023}; \emph{calibration} ---
+CRPS, coverage, rank histograms \citep{gneiting2007scoring,gneiting2007calibration};
+\emph{coefficient recovery}, with the diffusion identifiable only through the quadratic
+variation and only up to the discretisation bias
+\citep{florenszmirou1993,pilipovic2024}; and \emph{physics consistency} --- the
+fluctuation--dissipation residual, entropy production, detailed balance
+\citep{kim2020,callaham2021}. We therefore re-evaluate every checkpoint behind
+Table~\ref{tab:sweep} on all of these against the exact double well
+(Table~\ref{tab:sixaxis}). The stratified strong error remains the preregistered primary
+measurement; the six axes are confirmatory, paired by seed as above, and reported with the
+smallest Holm-adjusted $p$ their family can attain.

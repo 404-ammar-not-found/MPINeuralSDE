@@ -15,15 +15,7 @@ finite-time explosion \citep[Thm.~5.2.1]{oksendal2003}\citep[\S5.2]{karatzas1991
 no condition on the parameter values.
 \end{proof}
 
-\begin{proposition}[Pathwise squared error is minimised by collapse]
-\label{prop:factor2}
-Let $X, \hat{X}$ be independent draws from the same law with mean $\mu$ and total
-variance $V = \mathbb{E}\lVert X - \mu\rVert^2$. Then
-$\mathbb{E}\lVert X - \hat{X}\rVert^2 = 2V$, while the deterministic predictor $\mu$
-attains $\mathbb{E}\lVert X - \mu\rVert^2 = V$.
-\end{proposition}
-
-\begin{proof}
+\begin{proof}[Proof of Proposition~\ref{prop:factor2}]
 $\mathbb{E}\lVert X - \hat{X}\rVert^2
 = \mathbb{E}\lVert (X-\mu) - (\hat{X}-\mu)\rVert^2
 = \mathbb{E}\lVert X-\mu\rVert^2 + \mathbb{E}\lVert \hat{X}-\mu\rVert^2 = 2V$,
@@ -56,10 +48,31 @@ sweep.
 Table~\ref{tab:perseed} reports every seed behind Table~\ref{tab:sweep}'s populated
 arms. No seed was excluded from any aggregate; losing seeds are visible.
 Table~\ref{tab:transient-registered} repeats the leading-window analysis of
-Table~\ref{tab:transient} at the registered $\lambda_{\mathrm{phys}} = 1$.
+Table~\ref{tab:transient} at the registered $\lambda_{\mathrm{phys}} = 1$, and
+Table~\ref{tab:pairwise} gives every direct paired contrast of \mpinsde{} against each other
+cell behind Table~\ref{tab:pairwise-compact}, with gaps, floors, $d_z$ and exact sign-flip
+$p$-values.
 
 \input{table2}
 \input{transient_table_registered}
+\input{pairwise_table}
+
+\subsection*{Aggregating over every measure}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_setup.pdf}
+  \caption{Left: the double-well potential, the training box $[-1,1]^2$ (solid), the
+  interior/boundary split (dotted), and the exterior band (shaded; sup-norm ceiling
+  $4$). Right: from one exterior IC $z_0$ (cross), $32$ true paths (grey) and their
+  mean, vs.\ mean paths of trained \mpinsde{} ($\lambda_{\mathrm{phys}}{=}0.01$) and
+  \base{} checkpoints (seed 0): the state returns to the wells within about one
+  observation interval --- the exterior stratum measures recovery, not sustained
+  extrapolation.}
+  \label{fig:setup}
+\end{figure}
+
+\input{robustness_paragraph}
+\input{robustness_table}
 
 Table~\ref{tab:sixaxis-registered} repeats the six-axis re-evaluation of Table~\ref{tab:sixaxis}
 at the registered $\lambda_{\mathrm{phys}} = 1$ ($n=5$ for the physics cells; the
@@ -161,7 +174,7 @@ per-seed differences, and multiplicity is corrected once, by Holm, over the fami
 declares \citep{agarwal2021,bischoff2024}. Held-out initial conditions are a fixed split
 shared by every cell and seed and stratified by distance from the training support; to our
 knowledge no prior neural-SDE study states an out-of-distribution-IC protocol, which is why
-Section~\ref{sec:experiments} also reports the out-of-support occupancy of the evaluation
+Section~\ref{sec:results} also reports the out-of-support occupancy of the evaluation
 window. Efficiency (parameter count and drift evaluations per rollout; axis~6) is recorded
 but not compared, since the four cells share one architecture.
 

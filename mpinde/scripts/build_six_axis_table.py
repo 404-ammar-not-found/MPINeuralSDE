@@ -44,22 +44,22 @@ LAM_INDEPENDENT = ("NeuralSDE", "NeuralSDE+MIC")
 #: Every row is "lower is better" after the transform; coverage is scored as the distance
 #: to its nominal level so that over- and under-dispersion are both errors.
 ROWS: tuple[tuple[str, str, str, str, Any, str], ...] = (
-    ("w2", "WTwo", r"$W_2$ of terminal marginal, in-support", "1", None, "{:.3f}"),
-    ("mmd2", "Mmd", r"MMD$^2$ of terminal marginal, in-support", "1", None, "{:.4f}"),
-    ("w2_exterior", "WTwoExt", r"$W_2$ of terminal marginal, exterior", "1", None, "{:.3f}"),
+    ("w2", "WTwo", r"$W_2$, terminal, in-support", "1", None, "{:.3f}"),
+    ("mmd2", "Mmd", r"MMD$^2$, terminal, in-support", "1", None, "{:.4f}"),
+    ("w2_exterior", "WTwoExt", r"$W_2$, terminal, exterior", "1", None, "{:.3f}"),
     ("kl_rho_inf", "Kl", r"KL$(\hat\rho_\infty\,\|\,\rho_\infty)$", "2", None, "{:.3f}"),
     ("w2_rho_inf", "WTwoInf", r"$W_2(\hat\rho_\infty, \rho_\infty)$", "2", None, "{:.3f}"),
     ("mfpt_rel_err", "Mfpt", r"MFPT relative error", "3a", None, "{:.3f}"),
-    ("entropy_production_abs_err", "Ep", r"entropy production (target $0$)", "3b", None,
+    ("entropy_production_abs_err", "Ep", r"entropy production rate", "3b", None,
      "{:.4f}"),
     ("detailed_balance_residual", "Db", r"detailed-balance residual", "3b", None, "{:.2f}"),
     ("crps", "Crps", r"CRPS", "4", None, "{:.4f}"),
-    ("coverage_50", "CovFifty", r"$|$coverage$_{50}-$ null$|$", "4",
+    ("coverage_50", "CovFifty", r"$|$cov$_{50}-$null$|$", "4",
      lambda v: abs(v - COV_NULL[0.5]), "{:.3f}"),
-    ("coverage_90", "CovNinety", r"$|$coverage$_{90}-$ null$|$", "4",
+    ("coverage_90", "CovNinety", r"$|$cov$_{90}-$null$|$", "4",
      lambda v: abs(v - COV_NULL[0.9]), "{:.3f}"),
-    ("rank_uniformity", "Rank", r"rank-histogram non-uniformity", "4", None, "{:.3f}"),
-    ("g_err", "Gerr", r"diffusion error $\mathbb{E}\|\hat g-g\|/\|g\|$", "5", None,
+    ("rank_uniformity", "Rank", r"rank non-uniformity", "4", None, "{:.3f}"),
+    ("g_err", "Gerr", r"diffusion error", "5", None,
      "{:.4f}"),
     ("fdt_residual", "Fdt", r"FDT residual", "5", None, "{:.4f}"),
 )
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     cells_present = [c for c in ORDER if by[c]]
     lines: list[str] = []
     for key, stem, label, axis, tf, fmt in ROWS:
-        row = [f"{axis} & {label}"]
+        row = [f"{axis}: {label}"]
         cell_txt: dict[str, str] = {}
         means: dict[str, float] = {}
         mp_block = "-- & --"
@@ -162,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:
                         rel = f"${100 * red:+.0f}\\%$"
                         if wins == len(common):
                             rel = rf"\textbf{{{rel}}}"
-                        mp_block = f"{rel} & {wins}/{len(common)} ({p:.3f})"
+                        mp_block = (f"{rel} & {wins}/{len(common)} ({p:.3f})"
+                                    .replace(" (0.", " (."))
                     if m_ > float(np.mean([value(base[s], key, tf) for s in sorted(base)])):
                         cell_txt[cell] = rf"\worse{{{cell_txt[cell]}}}"
         if means:
@@ -224,28 +225,26 @@ def main(argv: list[str] | None = None) -> int:
     head = f"% generated {stamp} by scripts/build_six_axis_table.py from {args.in_dir}\n"
     seeds_txt = ", ".join(f"{DISPLAY[c]}: $n={n_by[c]}$" for c in cells_present)
     table = head + rf"""\begin{{table}}[t]
-  \centering\footnotesize
+  \centering\scriptsize
   \caption{{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
   {seeds_txt}; $\lambda_{{\mathrm{{phys}}}}=\{prefix}Lam$ for the physics cells).
-  Every row is an error (lower is better; coverage is scored as distance to its nominal
-  level; the nulls are the finite-ensemble values \{prefix}CovFiftyNull{{}} and
-  \{prefix}CovNinetyNull{{}} for $64$ members, and the rank index has a sampling floor of
-  \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs $\times$ \{prefix}NPaths{{}} paths,
-  horizon $t_{{\mathrm{{long}}}} = \{prefix}TLong$ for axes 2--3, exact $\rho_\infty$ and a
-  true MFPT of \{prefix}MfptTrue{{}} from the closed-form double well. \textbf{{Bold}}: best
-  cell in the row; red: worse than \base{{}} by mean. Last two columns: \mpinsde{{}} against
-  \base{{}}, paired by seed --- $\Delta$ = relative error reduction (bold when every seed is
-  in favour), seeds in favour, and the exact sign-flip $p$. Holm over this table's
-  \{prefix}FamilySize-test family cannot fall below \{prefix}HolmMinAttainable{{}} at this $n$,
-  so these contrasts are reported uncorrected and read as confirmatory.
+  Every row is an error (lower is better; coverage is scored as distance to its
+  finite-ensemble null, \{prefix}CovFiftyNull{{}}/\{prefix}CovNinetyNull{{}} for $64$ members;
+  the rank index has a sampling floor of \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs
+  $\times$ \{prefix}NPaths{{}} paths; $t_{{\mathrm{{long}}}} = \{prefix}TLong$ for axes 2--3;
+  exact $\rho_\infty$, true MFPT \{prefix}MfptTrue. \textbf{{Bold}}: best in the row; red:
+  worse than \base. Last columns: \mpinsde{{}} vs \base{{}} paired by seed --- relative
+  reduction (bold when every seed is in favour), seeds, exact sign-flip $p$; the
+  \{prefix}FamilySize-test family cannot fall below Holm $p = \{prefix}HolmMinAttainable$ at
+  this $n$, so the contrasts are uncorrected and confirmatory.
   \{prefix}NIncomplete{{}} evaluations incomplete.}}
   \label{{{args.label}}}
-  \setlength{{\tabcolsep}}{{3.5pt}}
-  \begin{{tabular}}{{cl{'c' * len(ORDER)}rl}}
+  \setlength{{\tabcolsep}}{{2pt}}
+  \begin{{tabular}}{{l{'c' * len(ORDER)}rl}}
     \toprule
-    & & & & & & \multicolumn{{2}}{{c}}{{\mpinsde{{}} vs \base}} \\
-    \cmidrule(lr){{7-8}}
-    axis & measurement & {' & '.join(DISPLAY[c] for c in ORDER)} & $\Delta$ & seeds ($p$) \\
+    & & & & & \multicolumn{{2}}{{c}}{{\mpinsde{{}} vs \base}} \\
+    \cmidrule(lr){{6-7}}
+    axis: measurement & {' & '.join(DISPLAY[c] for c in ORDER)} & $\Delta$ & seeds ($p$) \\
     \midrule
 """ + "\n".join("    " + ln for ln in lines) + r"""
     \bottomrule

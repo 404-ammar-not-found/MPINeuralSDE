@@ -1,4 +1,4 @@
-% MPINSDE --- 4-page workshop short paper (AI for Stochastic Dynamics @ NeurIPS 2026).
+% MPINSDE --- 8-page workshop paper (regular track) (AI for Stochastic Dynamics @ NeurIPS 2026).
 % Double-blind: anonymous submission build (no [final]/[preprint] option).
 %
 % Every number is generated from run artefacts: table1.tex / table2.tex /
@@ -36,6 +36,7 @@
 \input{numbers}
 \input{robustness_macros}
 \input{six_axis_table_macros}
+\input{pairwise_table_macros}
 \input{six_axis_table_registered_macros}
 
 % Marks a cell that is worse than the plain baseline. The minus sign carries the
@@ -60,38 +61,35 @@ Learning a stochastic differential equation means identifying a drift and a diff
 and physical prior knowledge constrains both. We present MPINSDE, which pairs a physics
 residual with a multiple-initial-condition (MIC) multiple-shooting curriculum, each
 ingredient rebuilt for the stochastic setting: a transition pseudo-likelihood replaces
-pathwise squared error (provably minimised by a model with no noise), continuity is
-scored under a transition density, and both coefficient networks are bounded and
-globally Lipschitz by construction, so a strong solution exists at every reachable
-parameter value. On a bistable double well, with held-out initial conditions stratified
-by distance from the training support and decision rules preregistered, MPINSDE is the
-only cell of the resulting $2{\times}2$ ablation whose gains survive multiplicity
-correction (Holm $p = \IntHolm$ at $n=10$, the design's attainable minimum, on both
-in-support strata); the gain is short-horizon and in-support (\TransientShortInt{}
-relative error reduction on the leading \TransientShortWindow{} of the horizon) and
-\emph{several-fold smaller out of support}, where it survives neither the preregistered
-gate nor correction. On the one metric specific to being an SDE, the plain baseline
-under-estimates the true diffusion magnitude by \GnormBaseRelErr{} --- partially
-collapsing toward an ODE --- while the MIC-trained cells recover it to
-\GnormMpinsdeRelErr{}--\GnormMicRelErr{} ($d_z$ up to \GnormMpinsdeDz), a gain attributable to the MIC curriculum. Re-evaluating every checkpoint on six axes --- strong and weak
-error, invariant law, first-passage time, calibration, coefficient recovery and physics
-consistency, each against the exact reference --- the MIC-trained cells recover the
-diffusion per state (\SixGerrMpinsde{} vs \SixGerrBase{} relative), are calibrated to the
-finite-ensemble null where the baseline is under-dispersed, and sit closer to the invariant
-law; the one axis they lose is the mean first-passage time, where the baseline is closer by
-cancelling errors. Three cautions travel with this. The corrected results arise in an
-exploratory physics-weight arm --- the preregistered weight shows none, for a measured
-reason: a single $\lambda_{\mathrm{phys}}$ can manufacture a synergy verdict that a
-sweep dissolves. The ingredients combine \emph{additively} on every stratum at $n=10$
---- the closure hypothesis is not supported. And the standard held-out-IC protocol
-mislabels in-support gains as extrapolation: only \ExtOccupancyPct{} of the evaluated
-samples here lie outside the training support. We propose reporting out-of-support
-occupancy beside any extrapolation metric.
+pathwise squared error (provably minimised by a model with no noise), continuity is scored
+under a transition density, and both coefficient networks are bounded and globally
+Lipschitz by construction, so a strong solution exists at every reachable parameter value.
+On a bistable double well, with held-out initial conditions stratified by distance from the
+training support and decision rules preregistered, MPINSDE is the only configuration of the
+resulting $2{\times}2$ that clears the preregistered noise floor against the plain neural
+SDE --- \IntRelReduction{}/\BndRelReduction{} lower held-out MSE in-support at $n=10$
+(\IntSeedsFavour{} seeds; Holm $p = \IntHolm$, the design's attainable minimum) --- and it
+is best or tied-best on every stratum at every $\lambda_{\mathrm{phys}}$ arm that ran. The
+gain is short-horizon and in-support (\TransientShortInt{} on the leading
+\TransientShortWindow{} of the horizon) and several-fold smaller out of support. Re-scored
+on six axes against the exact reference --- weak error, invariant law, first-passage time,
+calibration, coefficient recovery, physics consistency --- the plain baseline
+under-estimates the true diffusion by \GnormBaseRelErr{} and is under-dispersed, while the
+MIC-trained cells recover it to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} and are calibrated
+to the finite-ensemble null; the one axis they lose is the mean first-passage time. Three
+cautions travel with this. We find no evidence of synergy between the two ingredients ---
+in-support, MIC alone supplies essentially all of the gain, and the one synergy verdict
+that appeared was a $\lambda_{\mathrm{phys}}$ scale artefact that a sweep dissolves. The
+corrected results arise in an exploratory physics-weight arm. And the standard held-out-IC
+protocol mislabels in-support gains as extrapolation: only \ExtOccupancyPct{} of the
+evaluated samples here lie outside the training support. We propose reporting
+out-of-support occupancy beside any extrapolation metric.
 \end{abstract}
 
 \input{sections/intro}
 \input{sections/method}
-\input{sections/experiments}
+\input{sections/protocol}
+\input{sections/results}
 \input{sections/related}
 \input{sections/limitations}
 

@@ -14,41 +14,37 @@ field paired with a multiple-initial-condition (MIC) multiple-shooting curriculu
 residual pinning the field where the curriculum supplies support\todo{cite: the
 deterministic MPINeuralODE predecessor}. This paper carries that recipe to SDEs as
 \textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
-pseudo-likelihood replaces trajectory MSE (which is provably minimised by a model with
-no noise), shooting continuity is scored under a transition density (a segment now ends
-in a random variable), and both coefficient networks are bounded and globally Lipschitz
-by construction, so a strong solution exists at every parameter value the optimiser can
-reach.
+pseudo-likelihood replaces trajectory MSE (provably minimised by a model with no noise),
+shooting continuity is scored under a transition density, and both coefficient networks
+are bounded and globally Lipschitz by construction, so a strong solution exists at every
+reachable parameter value.
 
-We evaluate the resulting $2{\times}2$ --- \{no physics, physics\} $\times$ \{single-IC,
-MIC\} --- on a bistable double well, with held-out initial conditions \emph{stratified
-by distance from the training support} and with decision rules, seed counts, and null
-outcomes registered before the comparison runs.
+We evaluate the resulting $2{\times}2$ --- \{no physics, physics\} $\times$
+\{single-IC, MIC\} --- on a bistable double well, with held-out initial conditions
+\emph{stratified by distance from the training support}, decision rules, seed counts and
+null outcomes registered before the comparison runs, and every checkpoint re-scored on the
+measurements the literature on learned stochastic dynamics uses, each against an exact
+reference.
 
 \paragraph{Contributions.}
 (1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with a
 per-run certificate of its bound and Lipschitz constants and a registered
-variance-collapse guard. (2)~\textbf{Findings under preregistered rules}
-(\S\ref{sec:experiments}): \mpinsde{} is the only cell of the four whose gains survive
-multiplicity correction, and the advantage is short-horizon and in-support --- a
-\TransientShortInt{} relative error reduction over the plain neural SDE on the leading
-\TransientShortWindow{} of the horizon, \TransientFullInt{}--\IntRelReduction{} over
-the full rollout, Holm-corrected at $n=10$, and several-fold smaller out of support,
-where it survives neither the registered gate nor correction; the baseline
-under-estimates the true diffusion magnitude by \GnormBaseRelErr{} while the
-MIC-trained cells recover it to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} --- the study's largest effect, and specific to
-the model being an SDE; the physics and MIC ingredients combine \emph{additively} on
-every stratum (the closure hypothesis is not supported, and in-support MIC alone
-supplies essentially all of the gain); and the corrected results arise in an
-exploratory physics-weight arm, the preregistered weight showing none --- a
-$\lambda_{\mathrm{phys}}$ scale artefact that only a sweep exposes.
-(3)~\textbf{A measurement of what ``out-of-support ICs'' actually test}: on this
-testbed \ExtOccupancyPct{} of the evaluated samples lie outside the training support,
-so the standard held-out-IC protocol mislabels in-support gains as extrapolation; we
-propose reporting the out-of-support occupancy of the evaluation window beside any such
-metric. (4)~\textbf{A six-axis evaluation of the same checkpoints}
-(Table~\ref{tab:sixaxis}, Appendix~\ref{app:measuring}): the measurements the literature
-uses for learned stochastic dynamics, each against an exact reference, showing the MIC
-curriculum's gain is a calibrated, per-state noise recovery that the accuracy axis only
-hints at --- and that the rare-event axis, where the treated cells cross the barrier too
-fast, is the one a single accuracy number would have hidden.
+variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
+(\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
+occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
+\mpinsde{} is the only cell of the four that clears the preregistered floor against the
+plain neural SDE --- \IntRelReduction{}/\BndRelReduction{} lower held-out error
+in-support at $n=10$, \IntSeedsFavour{} seeds, surviving Holm correction --- and is best
+or tied-best on every stratum at every $\lambda$ that ran, never worse than any cell; the
+advantage is short-horizon and in-support (\TransientShortInt{} on the leading
+\TransientShortWindow{} of the horizon) and several-fold smaller out of support, where
+only \ExtOccupancyPct{} of the evaluated samples lie outside the training support, so the
+standard held-out-IC protocol mislabels in-support gains as extrapolation; the baseline
+under-estimates the true diffusion by \GnormBaseRelErr{} and is under-dispersed, while the
+MIC-trained cells recover it to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} and are
+calibrated --- the study's largest effect and specific to the model being an SDE; the two
+ingredients show no evidence of synergy (the one synergy verdict that appeared was a
+$\lambda_{\mathrm{phys}}$ scale artefact that only a sweep exposes); and on the rare-event
+axis every treated cell crosses the barrier faster than the truth. (4)~\textbf{A six-axis
+evaluation of the same checkpoints} (Table~\ref{tab:sixaxis}), a reusable protocol for
+learned SDEs.

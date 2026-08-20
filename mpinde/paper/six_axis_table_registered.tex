@@ -1,42 +1,40 @@
-% generated 2026-08-20T13:04:51Z by scripts/build_six_axis_table.py from results/six_axis
+% generated 2026-08-20T13:47:24Z by scripts/build_six_axis_table.py from results/six_axis
 \begin{table}[t]
-  \centering\footnotesize
+  \centering\scriptsize
   \caption{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
   \base: $n=10$, \phys: $n=5$, \mic: $n=10$, \mpinsde: $n=5$; $\lambda_{\mathrm{phys}}=\SixRegLam$ for the physics cells).
-  Every row is an error (lower is better; coverage is scored as distance to its nominal
-  level; the nulls are the finite-ensemble values \SixRegCovFiftyNull{} and
-  \SixRegCovNinetyNull{} for $64$ members, and the rank index has a sampling floor of
-  \SixRegRankNull). \SixRegNIcs{} held-out ICs $\times$ \SixRegNPaths{} paths,
-  horizon $t_{\mathrm{long}} = \SixRegTLong$ for axes 2--3, exact $\rho_\infty$ and a
-  true MFPT of \SixRegMfptTrue{} from the closed-form double well. \textbf{Bold}: best
-  cell in the row; red: worse than \base{} by mean. Last two columns: \mpinsde{} against
-  \base{}, paired by seed --- $\Delta$ = relative error reduction (bold when every seed is
-  in favour), seeds in favour, and the exact sign-flip $p$. Holm over this table's
-  \SixRegFamilySize-test family cannot fall below \SixRegHolmMinAttainable{} at this $n$,
-  so these contrasts are reported uncorrected and read as confirmatory.
+  Every row is an error (lower is better; coverage is scored as distance to its
+  finite-ensemble null, \SixRegCovFiftyNull{}/\SixRegCovNinetyNull{} for $64$ members;
+  the rank index has a sampling floor of \SixRegRankNull). \SixRegNIcs{} held-out ICs
+  $\times$ \SixRegNPaths{} paths; $t_{\mathrm{long}} = \SixRegTLong$ for axes 2--3;
+  exact $\rho_\infty$, true MFPT \SixRegMfptTrue. \textbf{Bold}: best in the row; red:
+  worse than \base. Last columns: \mpinsde{} vs \base{} paired by seed --- relative
+  reduction (bold when every seed is in favour), seeds, exact sign-flip $p$; the
+  \SixRegFamilySize-test family cannot fall below Holm $p = \SixRegHolmMinAttainable$ at
+  this $n$, so the contrasts are uncorrected and confirmatory.
   \SixRegNIncomplete{} evaluations incomplete.}
   \label{tab:sixaxis-registered}
-  \setlength{\tabcolsep}{3.5pt}
-  \begin{tabular}{clccccrl}
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular}{lccccrl}
     \toprule
-    & & & & & & \multicolumn{2}{c}{\mpinsde{} vs \base} \\
-    \cmidrule(lr){7-8}
-    axis & measurement & \base & \phys & \mic & \mpinsde & $\Delta$ & seeds ($p$) \\
+    & & & & & \multicolumn{2}{c}{\mpinsde{} vs \base} \\
+    \cmidrule(lr){6-7}
+    axis: measurement & \base & \phys & \mic & \mpinsde & $\Delta$ & seeds ($p$) \\
     \midrule
-    1 & $W_2$ of terminal marginal, in-support & 0.068 $\pm$ 0.010 & \worse{0.126 $\pm$ 0.033} & 0.064 $\pm$ 0.018 & \textbf{0.055 $\pm$ 0.010} & $+14\%$ & 4/5 (0.250) \\
-    1 & MMD$^2$ of terminal marginal, in-support & 0.0043 $\pm$ 0.0026 & \worse{0.0348 $\pm$ 0.0160} & 0.0025 $\pm$ 0.0029 & \textbf{0.0014 $\pm$ 0.0015} & $+67\%$ & 4/5 (0.188) \\
-    1 & $W_2$ of terminal marginal, exterior & 0.068 $\pm$ 0.015 & \worse{0.129 $\pm$ 0.034} & 0.058 $\pm$ 0.013 & \textbf{0.052 $\pm$ 0.008} & $+24\%$ & 3/5 (0.250) \\
-    2 & KL$(\hat\rho_\infty\,\|\,\rho_\infty)$ & 0.089 $\pm$ 0.020 & \worse{0.650 $\pm$ 0.259} & 0.061 $\pm$ 0.018 & \textbf{0.054 $\pm$ 0.016} & \textbf{$+41\%$} & 5/5 (0.062) \\
-    2 & $W_2(\hat\rho_\infty, \rho_\infty)$ & 0.077 $\pm$ 0.023 & \worse{0.135 $\pm$ 0.031} & \textbf{0.070 $\pm$ 0.015} & \worse{0.079 $\pm$ 0.029} & $+7\%$ & 4/5 (0.562) \\
-    3a & MFPT relative error & \textbf{0.067 $\pm$ 0.053} & \worse{0.573 $\pm$ 0.209} & \worse{0.148 $\pm$ 0.091} & \worse{0.167 $\pm$ 0.067} & $-229\%$ & 0/5 (0.062) \\
-    3b & entropy production (target $0$) & 0.0051 $\pm$ 0.0025 & \worse{0.0146 $\pm$ 0.0171} & \worse{0.0081 $\pm$ 0.0063} & \textbf{0.0040 $\pm$ 0.0026} & $+34\%$ & 4/5 (0.125) \\
-    3b & detailed-balance residual & 2.01 $\pm$ 1.14 & \worse{3.82 $\pm$ 3.98} & \worse{3.12 $\pm$ 2.30} & \textbf{1.29 $\pm$ 0.49} & $+46\%$ & 4/5 (0.188) \\
-    4 & CRPS & 0.1527 $\pm$ 0.0022 & \worse{0.1573 $\pm$ 0.0037} & \textbf{0.1523 $\pm$ 0.0018} & 0.1525 $\pm$ 0.0022 & $+0\%$ & 3/5 (0.375) \\
-    4 & $|$coverage$_{50}-$ null$|$ & 0.058 $\pm$ 0.019 & \worse{0.188 $\pm$ 0.066} & \textbf{0.022 $\pm$ 0.014} & 0.034 $\pm$ 0.015 & \textbf{$+42\%$} & 5/5 (0.062) \\
-    4 & $|$coverage$_{90}-$ null$|$ & 0.041 $\pm$ 0.014 & \worse{0.129 $\pm$ 0.030} & \textbf{0.009 $\pm$ 0.007} & 0.009 $\pm$ 0.009 & \textbf{$+81\%$} & 5/5 (0.062) \\
-    4 & rank-histogram non-uniformity & 0.164 $\pm$ 0.025 & \worse{0.411 $\pm$ 0.129} & \textbf{0.109 $\pm$ 0.041} & 0.115 $\pm$ 0.020 & \textbf{$+33\%$} & 5/5 (0.062) \\
-    5 & diffusion error $\mathbb{E}\|\hat g-g\|/\|g\|$ & 0.2009 $\pm$ 0.0034 & 0.1515 $\pm$ 0.0060 & 0.0240 $\pm$ 0.0246 & \textbf{0.0150 $\pm$ 0.0198} & \textbf{$+92\%$} & 5/5 (0.062) \\
-    5 & FDT residual & 0.3615 $\pm$ 0.0055 & 0.2800 $\pm$ 0.0102 & 0.0468 $\pm$ 0.0477 & \textbf{0.0294 $\pm$ 0.0385} & \textbf{$+92\%$} & 5/5 (0.062) \\
+    1: $W_2$, terminal, in-support & 0.068 $\pm$ 0.010 & \worse{0.126 $\pm$ 0.033} & 0.064 $\pm$ 0.018 & \textbf{0.055 $\pm$ 0.010} & $+14\%$ & 4/5 (.250) \\
+    1: MMD$^2$, terminal, in-support & 0.0043 $\pm$ 0.0026 & \worse{0.0348 $\pm$ 0.0160} & 0.0025 $\pm$ 0.0029 & \textbf{0.0014 $\pm$ 0.0015} & $+67\%$ & 4/5 (.188) \\
+    1: $W_2$, terminal, exterior & 0.068 $\pm$ 0.015 & \worse{0.129 $\pm$ 0.034} & 0.058 $\pm$ 0.013 & \textbf{0.052 $\pm$ 0.008} & $+24\%$ & 3/5 (.250) \\
+    2: KL$(\hat\rho_\infty\,\|\,\rho_\infty)$ & 0.089 $\pm$ 0.020 & \worse{0.650 $\pm$ 0.259} & 0.061 $\pm$ 0.018 & \textbf{0.054 $\pm$ 0.016} & \textbf{$+41\%$} & 5/5 (.062) \\
+    2: $W_2(\hat\rho_\infty, \rho_\infty)$ & 0.077 $\pm$ 0.023 & \worse{0.135 $\pm$ 0.031} & \textbf{0.070 $\pm$ 0.015} & \worse{0.079 $\pm$ 0.029} & $+7\%$ & 4/5 (.562) \\
+    3a: MFPT relative error & \textbf{0.067 $\pm$ 0.053} & \worse{0.573 $\pm$ 0.209} & \worse{0.148 $\pm$ 0.091} & \worse{0.167 $\pm$ 0.067} & $-229\%$ & 0/5 (.062) \\
+    3b: entropy production rate & 0.0051 $\pm$ 0.0025 & \worse{0.0146 $\pm$ 0.0171} & \worse{0.0081 $\pm$ 0.0063} & \textbf{0.0040 $\pm$ 0.0026} & $+34\%$ & 4/5 (.125) \\
+    3b: detailed-balance residual & 2.01 $\pm$ 1.14 & \worse{3.82 $\pm$ 3.98} & \worse{3.12 $\pm$ 2.30} & \textbf{1.29 $\pm$ 0.49} & $+46\%$ & 4/5 (.188) \\
+    4: CRPS & 0.1527 $\pm$ 0.0022 & \worse{0.1573 $\pm$ 0.0037} & \textbf{0.1523 $\pm$ 0.0018} & 0.1525 $\pm$ 0.0022 & $+0\%$ & 3/5 (.375) \\
+    4: $|$cov$_{50}-$null$|$ & 0.058 $\pm$ 0.019 & \worse{0.188 $\pm$ 0.066} & \textbf{0.022 $\pm$ 0.014} & 0.034 $\pm$ 0.015 & \textbf{$+42\%$} & 5/5 (.062) \\
+    4: $|$cov$_{90}-$null$|$ & 0.041 $\pm$ 0.014 & \worse{0.129 $\pm$ 0.030} & \textbf{0.009 $\pm$ 0.007} & 0.009 $\pm$ 0.009 & \textbf{$+81\%$} & 5/5 (.062) \\
+    4: rank non-uniformity & 0.164 $\pm$ 0.025 & \worse{0.411 $\pm$ 0.129} & \textbf{0.109 $\pm$ 0.041} & 0.115 $\pm$ 0.020 & \textbf{$+33\%$} & 5/5 (.062) \\
+    5: diffusion error & 0.2009 $\pm$ 0.0034 & 0.1515 $\pm$ 0.0060 & 0.0240 $\pm$ 0.0246 & \textbf{0.0150 $\pm$ 0.0198} & \textbf{$+92\%$} & 5/5 (.062) \\
+    5: FDT residual & 0.3615 $\pm$ 0.0055 & 0.2800 $\pm$ 0.0102 & 0.0468 $\pm$ 0.0477 & \textbf{0.0294 $\pm$ 0.0385} & \textbf{$+92\%$} & 5/5 (.062) \\
     \bottomrule
   \end{tabular}
 \end{table}

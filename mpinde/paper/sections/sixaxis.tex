@@ -1,32 +1,6 @@
-\paragraph{The same checkpoints on six axes: what a neural SDE should be measured on.}
-A held-out trajectory error is one number, and Proposition~\ref{prop:factor2} says it is a
-number a collapsing model can improve. The literature on learned stochastic dynamics
-measures several distinct things, and they fail independently
-(Appendix~\ref{app:measuring} reviews the families and what each guards against):
-\emph{strong} error under common random numbers tests the solution map path by path
-\citep{vaisband2025,kloeden1992}; \emph{weak} error --- distances between the law of the
-model's ensemble and the truth's, by Wasserstein, maximum mean discrepancy, energy distance
-or signature-kernel scores \citep{issa2023,kidger2021gan,chevyrev2022,bischoff2024} ---
-tests the distribution a pathwise error cannot see; the \emph{invariant law} and
-\emph{autocorrelation} test the long-horizon statistics the training horizon never shows
-\citep{callaham2021,zhu2023}; \emph{first-passage times} between metastable states test
-the physics a double well exists for, with exponential sensitivity to small coefficient
-errors \citep{fabiani2023}; \emph{calibration} --- CRPS, coverage, rank histograms --- tests
-whether the ensemble's width is right, independently of whether its centre is
-\citep{gneiting2007scoring,gneiting2007calibration,hamill2001}; \emph{coefficient recovery}
-tests the functions themselves when the truth is known, with the diffusion identifiable
-only through the quadratic variation and only up to the discretisation bias
-\citep{florenszmirou1993,genoncatalot1993,pilipovic2024}; and \emph{physics consistency}
---- the fluctuation--dissipation residual, entropy production, detailed balance --- tests
-whether the learned pair $(f_\theta, g_\phi)$ is a gradient system when the truth is one
-\citep{kim2020,callaham2021}. We therefore re-evaluate every checkpoint behind
-Table~\ref{tab:sweep} on all of these, against the exact double well
-(Table~\ref{tab:sixaxis}): the axis-1 error above remains the preregistered primary
-measurement; the rest are confirmatory, paired by seed as before, and Holm-corrected as one
-family.
-
-% SIXAXIS-RESULTS: the findings paragraph is generated-number-driven and written after
-% scripts/build_six_axis_table.py has run on results/six_axis; see below.
+\paragraph{The same checkpoints on six axes.}
+Table~\ref{tab:sixaxis} re-scores every checkpoint behind Table~\ref{tab:sweep} on the
+measurements of Section~\ref{sec:protocol} against the exact double well, eval-only; nothing
+was retrained.
 \input{six_axis_results}
-
 \input{six_axis_table}

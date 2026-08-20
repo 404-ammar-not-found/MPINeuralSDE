@@ -1,0 +1,125 @@
+\section{Results}
+\label{sec:results}
+
+\input{table1}
+
+\paragraph{\mpinsde{} is the only cell that clears the preregistered floor against the
+baseline, and is best or tied-best on every stratum at both $\lambda$ arms.}
+Table~\ref{tab:sweep} gives the sweep and Table~\ref{tab:pairwise-compact} the direct
+paired contrasts of \mpinsde{} against each other cell. Against \base, \mpinsde{} clears
+the floor in-support at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and
+\BndRelReduction{} lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and
+\BndSeedsFavour{} seeds) and at the registered $\lambda = 1$ ($n=5$:
+\IntRelReductionRegistered{} and \BndRelReductionRegistered, $5/5$ seeds) --- and at $n=10$ it
+survives Holm correction over the \FamilySize-hypothesis family at \IntHolm, the design's
+attainable minimum. It is the only cell to do so: \mic{} alone clears the
+gate in-support but misses correction (\MicIntHolm{}/\MicBndHolm), and \phys{} alone
+clears nothing. On the exterior stratum \mpinsde{} has the best mean of the four cells at
+both arms (\ExtRelReduction{} below the baseline at $\lambda=0.01$, \ExtSeedsFavour{}
+seeds, $p_t = \ExtPT$; \ExtRelReductionRegistered{} at $\lambda=1$) but the gap sits just
+below the fixed gate ($d_z$: $1.03$ at $n=5 \to \ExtDz$ at $n=10$) and does not survive
+correction (\ExtHolm). Against \phys, \mpinsde{} is ahead on every stratum at both arms: it clears the
+floor everywhere at $\lambda=1$ (where \phys{} is \PwPhysExteriorLamRegRatio$\times$
+worse than the baseline out of support) and leads on \PwPhysInteriorLamSmallWins{},
+\PwPhysBoundaryLamSmallWins{} and \PwPhysExteriorLamSmallWins{} seeds at $\lambda=0.01$,
+where that cell's heavy tail sets a floor larger than the gap. Against \mic, the in-support gap is zero
+(\PwMicInteriorLamSmallRel{} and \PwMicBoundaryLamSmallRel, $d_z = \PwMicInteriorLamSmallDz$) and
+the exterior gap is \PwMicExteriorLamSmallRel{} in \mpinsde's favour
+(\PwMicExteriorLamSmallWins{} seeds; \PwMicExteriorLamRegRel{} at $\lambda=1$), within the
+floor. The ranking is invariant across the sweep: \mpinsde{} is never worse than any cell on
+any stratum, ties \mic{} in-support, leads it out of support by a margin the floor does not
+resolve, and is the only configuration whose gain over the baseline is established under the
+registered rule and under correction. The collapse guard is clean: \NCollapsed{} of
+\NCollapseRuns{} runs collapsed, all ending $\ge \GNormMinRatio\times$ the head's floor.
+
+\input{pairwise_compact}
+
+\paragraph{The gain is short-horizon and in-support --- and the standard protocol
+cannot tell the difference.}
+Re-scoring the same checkpoints over leading windows of the horizon
+(Table~\ref{tab:transient}) locates the advantage: over the first \TransientShortWindow{}
+of the horizon the in-support reduction over the baseline is \TransientShortInt{}
+(\mic{} alone: \TransientShortIntMic), decaying to \TransientFullInt{} over the full
+rollout as every cell relaxes into the wells --- short-horizon in-support accuracy is where
+the method wins, by a wide margin. Out of support the full-horizon exterior score suggests
+a \TransientFullExt{} reduction; on the leading windows, where trajectories are genuinely
+out of support, it falls to \TransientShortExt{} against \TransientShortInt{} in-support on
+the same window, shrinking monotonically as the window becomes more out-of-support. The
+reason is occupancy: over the full horizon only \ExtOccupancyPct{} of (time $\times$ path)
+samples from exterior ICs are out of support (median \ExtMedianStepsOut{} of \ExtNObs{}
+observation steps per path; interior ICs never leave the box), because the cubic drift
+returns a distant state to the wells within about one observation interval
+(Figure~\ref{fig:setup} in Appendix~\ref{app:perseed} shows one such path ensemble) --- so the full-horizon ``exterior'' number is almost
+entirely the in-support advantage leaking into a stratum labelled exterior. Nor could any
+cell do much better out there: the true drift's sup-norm is \DriftAtBoxEdge{}--\DriftAtCeiling{}
+across the exterior band against a drift head soft-clamped at \DriftClampLimit{}, so all
+four cells saturate. A held-out-IC study on a mean-reverting system can thus report an ``extrapolation''
+improvement that is, on measurement, an in-support one; the fix is to report the
+out-of-support occupancy beside the metric, as Table~\ref{tab:transient} does. One pattern
+there is \mpinsde-specific: on every out-of-support-dominated window \mic{} alone is
+\emph{worse} than the baseline (\MicWinExtMin{} to \MicWinExtMax) while the combination
+is better (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), and over the twelve measures the study
+produced \mpinsde{} is the only cell never worse than the baseline
+(Table~\ref{tab:robustness}, Appendix~\ref{app:perseed}) --- a statement about means, not
+a test: out of support is the one regime in which the physics term does work MIC alone does
+not.
+
+\input{transient_table}
+
+
+\paragraph{The winner did not win by shrinking its noise --- it recovers the noise.}
+Proposition~\ref{prop:factor2} makes any MSE-family score suspect for an SDE, since a
+model can improve it by collapsing its diffusion. Measuring the one quantity specific to
+being an SDE answers this (Table~\ref{tab:gnorm}): at the evaluated checkpoint the plain
+baseline \emph{under-estimates} the true diffusion magnitude by \GnormBaseRelErr{} ---
+partially collapsing toward an ODE --- while \mpinsde{} carries the \emph{largest} learned
+diffusion of the four cells (\GnormRatio$\times$ the baseline's) and recovers the true
+value to \GnormMpinsdeRelErr{} ($d_z = \GnormMpinsdeDz$, $p_t = \GnormMpinsdeP$, $10/10$
+seeds). The attribution is stated plainly: \mic{} alone recovers the diffusion to
+\GnormMicRelErr{}, and \mpinsde{} vs.\ \mic{} head-to-head is a tie ($d_z =
+\GnormHtoHDz$, $p = \GnormHtoHP$) --- the MIC curriculum recovers the noise, and the
+physics term neither adds to nor detracts from that recovery.
+
+\input{gnorm_table}
+
+\input{sections/sixaxis}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_sweep.pdf}
+  \caption{Held-out MSE by stratum across the $\lambda_{\mathrm{phys}}$ sweep (mean
+  $\pm$ 1 s.e.; per-arm seed counts as in Table~\ref{tab:sweep} and its caption note).
+  \base{} and \mic{} carry no physics term: drawn as reference bands (identical runs at
+  every $\lambda$). Open markers: the $\lambda=0.1$ arm is incomplete (2 seeds, no
+  band); the $\lambda=10$ slot is empty (not run at submission time). \phys{} degrades
+  with $\lambda$; \mpinsde{} does not.}
+  \label{fig:sweep}
+\end{figure}
+
+\paragraph{A single $\lambda_{\mathrm{phys}}$ can manufacture a synergy verdict; the sweep
+dissolves it, and we find no evidence of synergy.}
+At the registered $\lambda_{\mathrm{phys}} = 1$ the closure contrast reads \emph{synergy}
+on every stratum (exterior $S_{\log} = \SynergySlog$ against a floor of \SynergySfloor).
+It does not survive inspection: at that $\lambda$ the \phys{} cell is
+\PhysBrokenRatio$\times$ \emph{worse} than the bare baseline on the exterior stratum, so
+the contrast is large because one arm of it is broken, not because the combination is
+strong (Figure~\ref{fig:sweep}). The mechanism is the unit mismatch flagged in
+Section~\ref{sec:method}: at initialisation the same drift residual at the same $\lambda$
+is \MechRatio$\times$ larger under uniform collocation ICs than under the MIC sampler,
+whose log-uniform half concentrates where the cubic drift is small
+(Appendix~\ref{app:artefact}). Cutting $\lambda$ to $0.01$ shrinks the
+\phys{} cell's exterior deficit from \PhysBrokenRatio$\times$ to
+\PhysBrokenRatioLow$\times$ the baseline, and at $n=10$ the interaction contrast is within
+its floor on every stratum (Table~\ref{tab:sweep}): we find no evidence of synergy, and
+the improvements are consistent with additivity --- in-support, \mic{} alone supplies
+essentially all of the gain. We state the limits of that reading: sub-floor component
+effects summing to a supra-floor combined effect is also consistent with no component
+effect plus a real combination effect, and the contrast involves the \phys{} cell, whose
+heavy tail (one run in \PhysNRuns{} fails at \PhysOutlierFactor$\times$ the typical error
+at $\lambda = 0.01$; far more often at $\lambda = 1$) inherits into its verdict as
+additional uncertainty. The methodological point stands regardless: an evaluation of
+physics-informed neural SDEs that fixes a single $\lambda_{\mathrm{phys}}$ without a sweep
+can manufacture or destroy a synergy verdict without touching the method. The preregistered
+configuration is $\lambda = 1$; every corrected result comes from the \emph{exploratory}
+$\lambda = 0.01$ arm, reached after diagnosing the artefact, and from the seed raise
+registered before the data (Section~\ref{sec:limitations}).

@@ -176,14 +176,12 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
         f"% {provenance}",
         r"\begin{table}[t]",
         r"  \caption{Held-out MSE (mean over seeds, $\times 10^{-2}$) by stratum and"
-        r" $\lambda_{\mathrm{phys}}$; \textbf{bold}: best cell in the row. The last five"
-        r" columns score \mpinsde{} against \base{}, paired by seed: $\Delta$ = relative"
-        r" reduction of the held-out MSE; \emph{seeds} in favour; the preregistered"
-        r" verdict (\emph{win} = the gap clears the noise floor, $d_z > 1$); $p_t$ from the"
-        r" paired $t$-test; Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis"
-        r" family, $\star$ = survives correction. \emph{closure}: the registered"
-        r" interaction verdict. Non-physics cells are $\lambda$-independent (identical"
-        r" runs). Arms not completed at submission time, reported not omitted:" + " "
+        r" $\lambda_{\mathrm{phys}}$; \textbf{bold}: best in the row. Last block: \mpinsde{}"
+        r" vs \base{} paired by seed --- relative reduction, seeds in favour, the preregistered"
+        r" verdict (\emph{win}: gap clears the floor, $d_z>1$) with the paired-$t$ $p$,"
+        r" Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis family ($\star$:"
+        r" survives). \emph{closure}: registered interaction verdict. Non-physics cells are"
+        r" $\lambda$-independent. Arms not completed, reported not omitted:" + " "
         + r"\SweepMissingNote}",
         r"  \label{tab:sweep}",
         r"  \centering",
@@ -416,9 +414,9 @@ def render_perseed(arms: dict[str, list], labels: list[str], provenance: str) ->
         r" Losing seeds are reported; no seed was excluded from any aggregate.}",
         r"  \label{tab:perseed}",
         r"  \centering",
-        r"  \footnotesize",
-        r"  \setlength{\tabcolsep}{3pt}",
-        r"  \begin{tabular}{ll" + "r" * n_seed_cols + "ccc}",
+        r"  \scriptsize",
+        r"  \setlength{\tabcolsep}{2pt}",
+        r"  \resizebox{\linewidth}{!}{\begin{tabular}{ll" + "r" * n_seed_cols + "ccc}",
         r"    \toprule",
         rf"    $\lambda_{{\mathrm{{phys}}}}$ & cell & \multicolumn{{{n_seed_cols}}}{{c}}"
         r"{exterior, per seed} & interior & boundary & exterior \\",
@@ -435,7 +433,7 @@ def render_perseed(arms: dict[str, list], labels: list[str], provenance: str) ->
                 for st in STRATA)
             lam = lab if i == 0 else ""
             lines.append(f"    {lam} & {DISPLAY[c]} & {per_seed} & {agg} \\\\")
-    lines += [r"    \bottomrule", r"  \end{tabular}", r"\end{table}", ""]
+    lines += [r"    \bottomrule", r"  \end{tabular}}", r"\end{table}", ""]
     return "\n".join(lines)
 
 
@@ -569,7 +567,7 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
     reg_caption = (
         r"Leading-window re-scoring at the registered $\lambda_{\mathrm{phys}} = 1$"
         r" (companion to Table~\ref{tab:transient}): the \phys{} column shows the"
-        r" broken cell of Section~\ref{sec:experiments}; \mic{} is $\lambda$-independent"
+        r" broken cell of Section~\ref{sec:results}; \mic{} is $\lambda$-independent"
         r" and identical to Table~\ref{tab:transient}.")
     main_tex = wrap(["0.01"], "tab:transient", main_caption, "t")
     reg_tex = wrap([lam for lam in blocks if lam != "0.01"],
