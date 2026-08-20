@@ -51,6 +51,20 @@ from mpinde.experiments.power import (
 )
 
 ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
+
+REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
+#: The only cells `--reuse` may fill. Both carry ``lambda_phys = 0`` by construction, so
+#: their config -- and their ``config_hash`` -- is identical at every lambda: reusing them
+#: imports the SAME runs, not a proxy.
+#:
+#: ``NeuralSDE+phys`` and ``MPINeuralSDE`` are lambda-DEPENDENT and must never be filled.
+#: Reuse restricted only by ``(cell, seed)`` absence silently imported the donor arm's
+#: physics cells into a partial arm: with `runs/lam0.1` holding just `+phys` s0-s1, a
+#: `--reuse runs/conv3000` rendered a full n=5 lambda=0.1 row whose MPINeuralSDE column was
+#: byte-identical to lambda=1.0 (0.04088, same gap, same floor, same n_req) and whose
+#: `+phys` column mixed two lambdas in one mean. It is invisible once an arm completes,
+#: because own rows win -- so it corrupts exactly the tables built while a sweep is in
+#: flight, and nothing raises.
 STRATA = ("interior", "boundary", "exterior")
 
 
@@ -113,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         # dropped on the seed-count mismatch and the arm prints as "-- incomplete --".
         # Rows already present always win; reuse only fills genuinely absent (cell, seed).
         have = {(r["cell"], r["seed"]) for r in rows}
-        rows += [r for r in reuse if (r["cell"], r["seed"]) not in have]
+        rows += [r for r in reuse
+                 if r["cell"] in REUSABLE_CELLS and (r["cell"], r["seed"]) not in have]
         arms[label] = rows
 
     if len(arms) < 2:
@@ -166,7 +181,10 @@ def main(argv: list[str] | None = None) -> int:
             hits = [x for x in tests if x["lam"] == lab and x["stratum"] == st
                     and x["cell"] == "MPINeuralSDE"]
             if not hits:
-                print(f"  {lab:>6s}  -- incomplete --")
+                counts = ", ".join(f"{c.replace('NeuralSDE', 'NN')}~{vals[c].size}"
+                                   for c in ORDER)
+                print(f"  {lab:>6s}  INCOMPLETE (seeds: {counts}) -- no row; a partial arm "
+                      f"is reported, never filled")
                 continue
             t = hits[0]
             print(f"  {lab:>6s} {t['n']:>2d} {vals['NeuralSDE'].mean():8.5f} "

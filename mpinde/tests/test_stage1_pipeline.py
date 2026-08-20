@@ -33,6 +33,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "scripts"))
 
 import build_tables  # noqa: E402  (scripts/ is not a package; see run_exp1.py's docstring)
+import sweep_report  # noqa: E402  (same reason)
 
 from mpinde.core.config import CoreConfig, RunConfig  # noqa: E402
 from mpinde.core.ledger import open_run, read_ledger  # noqa: E402
@@ -602,6 +603,49 @@ def test_config_hash_without_seed_ignores_only_the_seed() -> None:
     # The input must not be mutated: `build` hashes the same config dict it then renders.
     assert base["core"]["seed"] == 0
     assert base["eval"]["seeds"] == [0]
+
+
+def test_sweep_reuse_never_fills_a_lambda_dependent_cell() -> None:
+    """`--reuse` may fill only the cells whose config is lambda-independent.
+
+    THE BUG, and it was a regression: reuse was first restricted to
+    ``{NeuralSDE, NeuralSDE+MIC}`` but keyed on the CELL, which broke the seed raise (a cell
+    split across two directories saw "present" and got no fill).  Re-keying on
+    ``(cell, seed)`` fixed that and dropped the cell restriction, which silently imported the
+    donor arm's PHYSICS cells into a partial arm.  With only ``+phys`` s0-s1 on disk for
+    lambda=0.1, reuse from the lambda=1.0 directory rendered a full n=5 row whose
+    MPINeuralSDE column was byte-identical to lambda=1.0 and whose ``+phys`` column averaged
+    two different lambdas.  Both keys are needed; either alone is wrong.
+
+    Invisible once an arm completes, because own rows win -- so it corrupts precisely the
+    tables built while a sweep is still in flight, and nothing raises.
+
+    NON-VACUITY: the donor below carries all four cells, and the assertion checks that the
+    two lambda-dependent ones did NOT arrive while the two lambda-independent ones did.
+    """
+    donor = [{"cell": c, "seed": s} for c in sweep_report.ORDER for s in range(3)]
+    partial = [{"cell": "NeuralSDE+phys", "seed": 0}]
+
+    have = {(r["cell"], r["seed"]) for r in partial}
+    filled = partial + [r for r in donor
+                        if r["cell"] in sweep_report.REUSABLE_CELLS
+                        and (r["cell"], r["seed"]) not in have]
+    got = {c: sorted(r["seed"] for r in filled if r["cell"] == c) for c in sweep_report.ORDER}
+
+    # The lambda-independent cells are filled from the donor ...
+    assert got["NeuralSDE"] == [0, 1, 2]
+    assert got["NeuralSDE+MIC"] == [0, 1, 2]
+    # ... and the lambda-dependent ones keep ONLY what the arm itself ran.
+    assert got["MPINeuralSDE"] == [], "lambda-dependent cell was filled from another lambda"
+    assert got["NeuralSDE+phys"] == [0], "physics cell absorbed donor rows at a different lambda"
+    # And the seed-raise case the (cell, seed) key exists for: a cell present with only the
+    # high seeds must still receive the donor's low seeds.
+    split = [{"cell": "NeuralSDE", "seed": s} for s in (3, 4)]
+    have2 = {(r["cell"], r["seed"]) for r in split}
+    filled2 = split + [r for r in donor
+                       if r["cell"] in sweep_report.REUSABLE_CELLS
+                       and (r["cell"], r["seed"]) not in have2]
+    assert sorted(r["seed"] for r in filled2 if r["cell"] == "NeuralSDE") == [0, 1, 2, 3, 4]
 
 
 def test_run_id_distinguishes_runs_with_the_same_directory_name(tmp_path: Path) -> None:
