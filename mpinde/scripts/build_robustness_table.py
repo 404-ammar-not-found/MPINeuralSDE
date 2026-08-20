@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         r"  \caption{Improvement over \base{} on every measure the study produced "
         r"($\lambda_{\mathrm{phys}}=0.01$, $n=10$; negative means \emph{worse than the "
         r"plain baseline}, shown in red). \mpinsde{} is the only cell that never loses. "
-        r"\mic{}'s four losses are exactly the four out-of-support windows --- the regime "
+        r"\mic{}'s four losses are exactly the four out-of-support windows: the regime "
         r"where the physics term stops it degrading. A descriptive statement about means: "
         r"the governing interaction test (Table~\ref{tab:sweep}) is additive, so this "
         r"separation is not itself evidence of complementarity.}",

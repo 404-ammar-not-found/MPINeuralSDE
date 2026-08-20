@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
   the rank index has a sampling floor of \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs
   $\times$ \{prefix}NPaths{{}} paths; $t_{{\mathrm{{long}}}} = \{prefix}TLong$ for axes 2--3;
   exact $\rho_\infty$, true MFPT \{prefix}MfptTrue. \textbf{{Bold}}: best in the row; red:
-  worse than \base. Last columns: \mpinsde{{}} vs \base{{}} paired by seed --- relative
+  worse than \base. Last columns: \mpinsde{{}} vs \base{{}} paired by seed: relative
   reduction (bold when every seed is in favour), seeds, exact sign-flip $p$; the
   \{prefix}FamilySize-test family cannot fall below Holm $p = \{prefix}HolmMinAttainable$ at
   this $n$, so the contrasts are uncorrected and confirmatory.

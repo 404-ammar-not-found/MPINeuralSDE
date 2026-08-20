@@ -6,8 +6,8 @@ carries physical content: it sets the equilibrium distribution, the barrier-cros
 rate, the degree of irreversibility. Learning such a system means learning a drift
 \emph{and} a diffusion, and being judged on both. Neural SDEs
 \citep{li2020,kidger2021gan} supply the model class,
-$dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly --- diffusion
-is second-order information at the observation scale, drift first-order --- so a model can
+$dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly, diffusion
+is second-order information at the observation scale, drift first-order, so a model can
 fit trajectories while misrepresenting the noise. In the deterministic
 setting a recipe exists for injecting prior knowledge: a physics residual on the vector
 field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
@@ -18,8 +18,8 @@ continuity is scored under a transition density, and both coefficient networks
 are globally Lipschitz by construction (the diffusion bounded), so a strong solution exists
 at every reachable parameter value.
 
-We evaluate the resulting $2{\times}2$ --- \{no physics, physics\} $\times$
-\{single-IC, MIC\} --- on a bistable double well, with held-out initial conditions
+We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$
+\{single-IC, MIC\}, on a bistable double well, with held-out initial conditions
 \emph{stratified by distance from the training support}, decision rules, seed counts and
 null outcomes registered before the comparison runs, and every checkpoint re-scored on the
 measurements the literature on learned stochastic dynamics uses, each against an exact
@@ -30,7 +30,7 @@ reference.
 constants computable from the weights and a registered variance-collapse guard. (2)~\textbf{A support-stratified evaluation protocol}
 (\S\ref{sec:protocol}) with preregistered floors and a measured out-of-support
 occupancy. (3)~\textbf{Findings under preregistered rules} (\S\ref{sec:results}):
-\mpinsde{} is the best-or-tied cell of the four --- ahead of the plain neural SDE on every
+\mpinsde{} is the best-or-tied cell of the four: ahead of the plain neural SDE on every
 stratum at every $\lambda$ that ran, clearing the preregistered floor in-support
 (\IntRelReduction{}/\BndRelReduction{} lower held-out error at $n=10$, \IntSeedsFavour{}
 seeds, surviving Holm correction), degrading most gracefully out of support, never worse

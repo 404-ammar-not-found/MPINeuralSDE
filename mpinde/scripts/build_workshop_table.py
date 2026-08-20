@@ -177,7 +177,7 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
         r"\begin{table}[t]",
         r"  \caption{Held-out MSE (mean over seeds, $\times 10^{-2}$) by stratum and"
         r" $\lambda_{\mathrm{phys}}$; \textbf{bold}: best in the row. Last block: \mpinsde{}"
-        r" vs \base{} paired by seed --- relative reduction, seeds in favour, the preregistered"
+        r" vs \base{} paired by seed: relative reduction, seeds in favour, the preregistered"
         r" verdict (\emph{win}: gap clears the floor, $d_z>1$) with the paired-$t$ $p$,"
         r" Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis family ($\star$:"
         r" survives). \emph{closure}: registered interaction verdict. Non-physics cells are"
@@ -568,9 +568,9 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
         r" \emph{reduction}: relative MSE reduction vs.\ \base{} (negative = worse)."
         r" The 2\% window holds a single informative step (the shared IC contributes"
         r" zero error to every cell and cancels in the ratio); the ordering is monotone"
-        r" across all five windows. The \phys{} means carry a single-seed leverage ---"
+        r" across all five windows. The \phys{} means carry a single-seed leverage,"
         r" one run in \PhysNRuns{} fails at \PhysOutlierFactor$\times$ the typical error"
-        r" (Table~\ref{tab:perseed}) --- so the text summarises that cell by its median."
+        r" (Table~\ref{tab:perseed}): so the text summarises that cell by its median."
         r" Registered-$\lambda$ counterpart: Table~\ref{tab:transient-registered}.")
     reg_caption = (
         r"Leading-window re-scoring at the registered $\lambda_{\mathrm{phys}} = 1$"
@@ -612,7 +612,7 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
         r"\begin{table}[t]",
         r"  \caption{Diffusion recovery: $\mathbb{E}\lVert g_\phi\rVert_F$ at the"
         r" evaluated (best-validation) checkpoint, over a state set drawn from the true"
-        r" system's validation trajectories --- identical across cells at each seed."
+        r" system's validation trajectories: identical across cells at each seed."
         rf" True value $\sigma\sqrt{{D}} = {true:.4f}$ (additive noise). Paired stats"
         r" vs.\ \base{}, $n=10$. A necessary check, not a sufficient one: the Frobenius"
         r" norm pins the magnitude, not the per-component split. Head-to-head"
@@ -631,7 +631,7 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
         rel = 100 * abs(means[c] - true) / true
         if c == "NeuralSDE":
             lines.append(rf"    {DISPLAY[c]} & {means[c]:.4f} & {rel:.1f}\% & --- &"
-                         r" --- & --- \\")
+                         r", &, \\")
         else:
             t = paired[c]
             verdict = (rf"\textbf{{wins}} {t['favour']}/{t['n']}" if t["wins"]

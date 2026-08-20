@@ -13,7 +13,7 @@ $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and \BndRelReductio
 held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and \BndSeedsFavour{} seeds) and at
 the registered $\lambda = 1$ ($n=5$: \IntRelReductionRegistered{} and
 \BndRelReductionRegistered, $5/5$ seeds); at $n=10$ it survives Holm correction over the
-\FamilySize-hypothesis family at \IntHolm, the design's attainable minimum --- the only cell
+\FamilySize-hypothesis family at \IntHolm, the design's attainable minimum. It is the only cell
 that does, although \mic{} alone clears the same gate with means within half a percent
 (\MicIntHolm{}/\MicBndHolm{} after correction), and we do not read surviving correction
 versus not as a resolved difference: the direct \mpinsde-vs-\mic{} contrast in-support is
@@ -33,13 +33,13 @@ more than the noise. The collapse guard is clean: \NCollapsed{} of
 
 \input{pairwise_compact}
 
-\paragraph{The gain is short-horizon and in-support --- and the standard protocol
-cannot tell the difference.}
+\paragraph{The gain is short-horizon and in-support, and the standard protocol cannot
+tell the difference.}
 Re-scoring the same checkpoints over leading windows of the horizon
 (Table~\ref{tab:transient}, Appendix~\ref{app:perseed}) locates the advantage: over the first \TransientShortWindow{}
 of the horizon the in-support reduction over the baseline is \TransientShortInt{}
 (\mic{} alone: \TransientShortIntMic), decaying to \TransientFullInt{} over the full
-rollout as every cell relaxes into the wells --- short-horizon in-support accuracy is where
+rollout as every cell relaxes into the wells. Short-horizon in-support accuracy is where
 the method wins, by a wide margin. Out of support the full-horizon exterior score suggests
 a \TransientFullExt{} reduction; on the leading windows, where trajectories are genuinely
 out of support, it falls to \TransientShortExt{} against \TransientShortInt{} in-support on
@@ -48,12 +48,12 @@ reason is occupancy: over the full horizon only \ExtOccupancyPct{} of (time $\ti
 samples from exterior ICs are out of support (median \ExtMedianStepsOut{} of \ExtNObs{}
 observation steps per path; interior ICs never leave the box), because the cubic drift
 returns a distant state to the wells within about one observation interval
-(Figure~\ref{fig:setup}, right) --- so the full-horizon ``exterior'' number is almost
+(Figure~\ref{fig:setup}, right): so the full-horizon ``exterior'' number is almost
 entirely the in-support advantage leaking into a stratum labelled exterior. Nor could any
 cell do much better out there: the true drift's sup-norm is \DriftAtBoxEdge{}--\DriftAtCeiling{}
 across the exterior band against a drift head soft-clamped at \DriftClampLimit{}, so all
-four cells saturate on this system --- the exterior comparison is compressed by saturation,
-and a difference that shows \emph{despite} compression is evidence about graceful
+four cells saturate on this system. The exterior comparison is therefore compressed by
+saturation, and a difference that shows \emph{despite} compression is evidence about graceful
 degradation, not about extrapolation capacity. A held-out-IC study on a mean-reverting system can thus report an ``extrapolation''
 improvement that is, on measurement, an in-support one; the fix is to report the
 out-of-support occupancy beside the metric, as Table~\ref{tab:transient} does by construction. One pattern
@@ -78,25 +78,25 @@ stratum); out of support the sign pattern is suggestive but not resolved at this
   $4$). Right: from one exterior IC $z_0$ (cross), $32$ true paths (grey) and their
   mean, vs.\ mean paths of trained \mpinsde{} ($\lambda_{\mathrm{phys}}{=}0.01$) and
   \base{} checkpoints (seed 0): the state returns to the wells within about one
-  observation interval --- the exterior stratum measures recovery, not sustained
+  observation interval: the exterior stratum measures recovery, not sustained
   extrapolation.}
   \label{fig:setup}
 \end{figure}
 
 
-\paragraph{The winner did not win by shrinking its noise --- it recovers the noise.}
+\paragraph{The winner did not win by shrinking its noise: it recovers the noise.}
 A strong error under common random numbers penalises a collapsed diffusion
 (Section~\ref{sec:protocol}), so the accuracy result predicts that the worst cell should
 also carry the worst noise; the one quantity specific to being an SDE confirms it
 (Table~\ref{tab:gnorm}, Appendix~\ref{app:perseed}; per-state in Table~\ref{tab:sixaxis}): at
 the evaluated checkpoint the plain
-baseline \emph{under-estimates} the true diffusion magnitude by \GnormBaseRelErr{} ---
-partially collapsing toward an ODE --- while \mpinsde{} carries the \emph{largest} learned
+baseline \emph{under-estimates} the true diffusion magnitude by \GnormBaseRelErr{},
+partially collapsing towards an ODE: while \mpinsde{} carries the \emph{largest} learned
 diffusion of the four cells (\GnormRatio$\times$ the baseline's) and recovers the true
 value to \GnormMpinsdeRelErr{} ($d_z = \GnormMpinsdeDz$, $p_t = \GnormMpinsdeP$, $10/10$
-seeds). The attribution is stated plainly: \mic{} alone recovers the diffusion to
+seeds). The attribution is clear: \mic{} alone recovers the diffusion to
 \GnormMicRelErr{}, and \mpinsde{} vs.\ \mic{} head-to-head is a tie ($d_z =
-\GnormHtoHDz$, $p = \GnormHtoHP$) --- the MIC curriculum recovers the noise, and the
+\GnormHtoHDz$, $p = \GnormHtoHP$): the MIC curriculum recovers the noise, and the
 physics term neither adds to nor detracts from that recovery.
 
 \input{sections/sixaxis}
@@ -128,13 +128,13 @@ whose log-uniform half concentrates where the cubic drift is small
 \phys{} cell's exterior deficit from \PhysBrokenRatio$\times$ to
 \PhysBrokenRatioLow$\times$ the baseline, and at $n=10$ the interaction contrast is within
 its floor on every stratum (Table~\ref{tab:sweep}): we find no evidence of synergy, and
-the improvements are consistent with additivity --- in-support, \mic{} alone supplies
+the improvements are consistent with additivity; in-support, \mic{} alone supplies
 essentially all of the gain. Two limits of that reading: sub-floor component effects summing to a supra-floor combined
 effect is also consistent with no component effect plus a real combination effect, and the
 contrast inherits the \phys{} cell's heavy tail (one run in \PhysNRuns{} fails at
-\PhysOutlierFactor$\times$ the typical error at $\lambda = 0.01$). Stated once, plainly:
-the preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
+\PhysOutlierFactor$\times$ the typical error at $\lambda = 0.01$). For the record, once: the
+preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
 correction; the headline comes from the \emph{exploratory} $\lambda = 0.01$ arm, reached
 after diagnosing the artefact, and from a seed raise to $n=10$ that was decided after the
-$n=5$ look --- a second look, with its stopping rule (seeds 5--9 to completion, reported
+$n=5$ look, a second look with its stopping rule (seeds 5--9 to completion, reported
 either way) fixed before those seeds ran.

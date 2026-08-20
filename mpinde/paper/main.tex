@@ -77,15 +77,15 @@ in-support (\IntRelReduction{}/\BndRelReduction{} lower held-out error at $n=10$
 Holm correction), degrades most gracefully out of support, is the only cell never worse than
 the baseline on any accuracy measure, and recovers the true diffusion to
 \GnormMpinsdeRelErr{} per state where the baseline under-estimates it by \GnormBaseRelErr{}
-and is under-dispersed --- the MIC-trained cells are calibrated to the finite-ensemble null.
-The measurable gain is the curriculum's --- MIC alone is indistinguishable from MPINSDE
+and is under-dispersed, while the MIC-trained cells are calibrated to the finite-ensemble null.
+The measurable gain is the curriculum's, MIC alone is indistinguishable from MPINSDE
 in-support, the physics residual's own contributions (out-of-support robustness, physics
-consistency) are directional and unresolved at this $n$ --- and every treated cell crosses
+consistency) are directional and unresolved at this $n$, and every treated cell crosses
 the barrier faster than the truth. Two measurements the field should adopt: a single physics weight can
 manufacture a synergy verdict that a sweep over two decades of $\lambda_{\mathrm{phys}}$
-dissolves, and a held-out-IC ``extrapolation'' score can be almost entirely in-support ---
-only \ExtOccupancyPct{} of the evaluated samples here lie outside the training support ---
-so out-of-support occupancy should be reported beside any such metric.
+dissolves, and a held-out-IC ``extrapolation'' score can be almost entirely in-support (only
+\ExtOccupancyPct{} of the evaluated samples here lie outside the training support), so
+out-of-support occupancy should be reported beside any such metric.
 \end{abstract}
 
 \input{sections/intro}

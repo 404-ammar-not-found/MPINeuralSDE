@@ -260,8 +260,8 @@ The remainder sharpens to $O(\Delta^2)$ under one more derivative ($f \in C^3_b$
 state-dependent $g$ adds the generator term $\tfrac{\Delta}{2}\mathcal{L}G$ at the same order.
 The double well's cubic drift has unbounded derivatives, so the theorem applies to it only
 after the standard localisation (its solution has all moments and the expansion holds on
-compacts); the sign statement --- a drift that contracts toward the wells makes EM
-under-estimate the noise at first order --- is what the paper means by ``an $O(\Delta
+compacts); the sign statement, a drift that contracts towards the wells makes EM
+under-estimate the noise at first order, is what the paper means by ``an $O(\Delta
 t_{\mathrm{obs}})$ bias in the recovered noise amplitude''. The first-order value is not
 quantitatively usable at the paper's $\Delta t_{\mathrm{obs}} = 0.1$: the eigenvalues of
 $-\nabla^2 V$ at the wells are $-16$ and $-4$, so $\kappa\Delta \in \{1.6, 0.4\}$ there
@@ -375,14 +375,14 @@ $n=10$ for the \FamilySize-hypothesis accuracy family; and $42 \times 2^{-9} \ap
 
 At the registered $\lambda_{\mathrm{phys}} = 1$ and $3000$ epochs, the drift residual at
 initialisation averages $\MechPhysOnly$ over the five \phys{} runs (uniform collocation
-ICs) against \MechBoth{} over the five \mpinsde{} runs (MIC collocation ICs) --- a
+ICs) against \MechBoth{} over the five \mpinsde{} runs (MIC collocation ICs), a
 \MechRatio$\times$ difference in the \emph{same} term at the \emph{same} weight, caused
 entirely by where the collocation points are drawn: the MIC sampler's log-uniform half
 concentrates near the origin, where the double well's cubic drift is small, while
 uniform sampling covers the corners of the box, where it is large. The scale of
 $\lambda_{\mathrm{phys}}\mathcal{L}_{\mathrm{phys}}$ against a likelihood in nats is
 therefore not a property of $\lambda$ alone, and no single value of $\lambda$ can be
-``the'' registered setting for both cells --- the reason Table~\ref{tab:sweep} is a
+``the'' registered setting for both cells, which is why Table~\ref{tab:sweep} is a
 sweep.
 
 \section{Per-seed results, and the registered-$\lambda$ window analysis}
@@ -432,12 +432,12 @@ analysis \citep{kloeden1992} applied to a learned solution map. It tests drift a
 jointly as functions, is the sharpest comparison available, and is admissible only under
 common random numbers, for horizons short against the mixing time (after the first
 barrier crossing a single wrong crossing dominates the error), and with the model's noise
-dimension equal to the truth's --- otherwise no shared path exists. It is this paper's
+dimension equal to the truth's; otherwise no shared path exists. It is this paper's
 preregistered primary measurement (Table~\ref{tab:sweep}: \texttt{oos\_mse} per stratum,
 with its Monte-Carlo error beside the seed spread). Under common random numbers it
 penalises a collapsed diffusion (a collapsed model pays the full variance against the shared
-path); Proposition~\ref{prop:factor2} --- squared error against an \emph{independent}
-realisation is minimised by the conditional mean --- applies to training objectives and to
+path); Proposition~\ref{prop:factor2}, squared error against an \emph{independent}
+realisation is minimised by the conditional mean, applies to training objectives and to
 mean-path comparisons, not to this measurement.
 
 \paragraph{2. Weak (distributional) error.}
@@ -446,7 +446,7 @@ Wasserstein distance, kernel MMD \citep{gretton2012}, energy distance \citep{sze
 Kolmogorov--Smirnov tests on marginals, and, on path space, signature-kernel scores, which
 are strictly proper \citep{issa2023,chevyrev2022}; neural-SDE papers report these as the
 standard weak check \citep{kidger2021gan,issa2023}. They test the distribution a pathwise
-error cannot see --- a collapsed or mis-widened ensemble, a bimodal law whose mean sits on
+error cannot see: a collapsed or mis-widened ensemble, a bimodal law whose mean sits on
 the barrier. Known pitfalls \citep{bischoff2024}: MMD is bandwidth-sensitive (we fix one
 bandwidth by the pooled median heuristic and use it for every cell), all need of order
 $10^3$ samples to stabilise, and marginal tests are blind to temporal dependence. We report
@@ -466,7 +466,7 @@ its exact normaliser, and $W_2$ to exact stationary samples (axis~2), from a lon
 The mean first-passage time between wells, escape rates and dwell-time distributions
 \citep{callaham2021,zhu2023} are what a double well is \emph{for}. They scale as
 $e^{\Delta V / D}$, so a small drift or diffusion error is amplified exponentially
-\citep{fabiani2023} --- the reason to report a relative or log-ratio error with its
+\citep{fabiani2023}, the reason to report a relative or log-ratio error with its
 uncertainty rather than the raw time. We report the MFPT from one well into the other, for
 model and truth on the same long rollout, as a relative error with a censored-exponential
 standard error (axis~3a).
@@ -528,7 +528,7 @@ checkpoints; nothing was retrained. \SixNIncomplete{} of the evaluations were in
 Every number in this paper is generated into the manuscript by script from run
 artefacts (per-run \texttt{config.json}, seed, git revision, and raw metric files);
 no number was typed by hand, and slots whose backing run has not completed render as
-visible placeholders. Random streams are named and seeded --- training, validation, and
+visible placeholders. Random streams are named and seeded: training, validation, and
 evaluation Brownian paths are disjoint by construction, and evaluation pairs model and
 reference under common random numbers. The variance-collapse guard
 ($\mathbb{E}\lVert g_\phi\rVert$ per epoch) was clean on all \NCollapseRuns{} runs

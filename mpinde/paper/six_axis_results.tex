@@ -5,15 +5,15 @@
 Three findings, each paired by seed at $n=10$ (Table~\ref{tab:sixaxis}); on the fourteen
 measurements \mpinsde{} is worse than the baseline by mean on exactly one, and carries the
 best point value of the four cells on the two noise-recovery measures. \emph{First, the
-noise is recovered per state, not only in norm:} the plain baseline's diffusion is wrong by
+noise is recovered per state, not just in norm:} the plain baseline's diffusion is wrong by
 \SixGerrBase{} relative (FDT residual \SixFdtBase), \mpinsde's by \SixGerrMpinsde{}
 (\SixGerrMpinsdeRed, $d_z = \SixGerrMpinsdeDz$, \SixGerrMpinsdeWins{} seeds; FDT residual
-\SixFdtMpinsde), \mic{} alone \SixGerrMic, and \phys{} alone \SixGerrPhys{} --- the MIC
+\SixFdtMpinsde), \mic{} alone \SixGerrMic, and \phys{} alone \SixGerrPhys{}: the MIC
 curriculum recovers the diffusion and the physics term does not touch it. \emph{Second, the
 baseline is under-dispersed and the MIC-trained cells are calibrated:} against the
 finite-ensemble nulls of \SixCovFiftyNull{} and \SixCovNinetyNull, the baseline's $50\%$ and
 $90\%$ bands cover \SixCovFiftyRawBase{} and \SixCovNinetyRawBase{} of held-out truth draws
---- the collapsed noise made visible as too-narrow prediction bands --- while \mpinsde{}
+the collapsed noise made visible as too-narrow prediction bands: while \mpinsde{}
 covers \SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (coverage error
 \SixCovFiftyMpinsdeRed{}/\SixCovNinetyMpinsdeRed, \SixCovNinetyMpinsdeWins{} seeds), and its
 rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull) where the
@@ -33,10 +33,10 @@ the noise, and the same soft barrier then shows as a \SixMfptMpinsde{} too-fast 
 have not measured the barrier directly, so this is the consistent reading, not a
 demonstrated mechanism.
 Terminal-time weak error ($W_2$, MMD$^2$), entropy production and detailed balance do not
-separate the cells (every $|d_z| < 0.5$): by then all four have relaxed into the wells. Two cautions. The family is \SixFamilySize{} tests at $n=10$, so the
+separate the cells (every $|d_z| < 0.5$): by then all four have relaxed into the wells. Two cautions apply. The family is \SixFamilySize{} tests at $n=10$, so the
 smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the \SixWinCountMpinsde{}
-measurements on which \mpinsde{} beats the baseline by mean --- ten with every seed in
-favour --- sit on that floor and none survives correction, a limit of the design, not
+measurements on which \mpinsde{} beats the baseline by mean, ten with every seed in
+favour, sit on that floor and none survives correction, a limit of the design, not
 evidence of absence. And the attribution is unchanged. An \emph{exploratory} (not preregistered) paired
 re-analysis tested it directly: \mpinsde{} vs \mic{} clears the floor on none of the $14$
 measurements (largest $d_z = \SixDbHtoHDz$, detailed balance, \SixDbHtoHWins{} seeds, $p =
@@ -46,7 +46,7 @@ the physics-consistency ones included. \phys{} alone changes nothing on accuracy
 calibration (worse than the baseline by mean on \SixWorseCountPhys{} of $14$, within
 noise); on detailed balance and entropy production \mic{} alone is worse than the baseline
 by mean and the combination repairs it (\SixDbBase{} $\to$ \SixDbMic{} $\to$
-\SixDbMpinsde), the direction a gradient-drift residual predicts --- recorded as a
+\SixDbMpinsde), the direction a gradient-drift residual predicts, recorded as a
 descriptive pattern for future work, not a resolved effect. The registered $\lambda = 1$ arm
 shows the same pattern, with the \phys{} cell's weak error broken as in
 Table~\ref{tab:sweep} (Appendix~\ref{app:perseed}, Table~\ref{tab:sixaxis-registered}).
