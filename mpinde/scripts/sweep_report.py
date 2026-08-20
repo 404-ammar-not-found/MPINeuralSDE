@@ -1,0 +1,211 @@
+r"""The lambda_phys sweep as one table, with family-wise error control.
+
+Paper section: §6 axis 1, §8.4 (>= 5 seeds), §8.5 (MC error beside every number), §8.7.
+
+    python scripts/sweep_report.py --arm 1.0=runs/conv3000 --arm 0.01=runs/merged_lam0.01
+    python scripts/sweep_report.py --arm ... --reuse runs/conv3000   # fill non-physics cells
+
+WHY A SEPARATE REPORT
+=====================
+`analyse_extrapolation.py` rules on ONE arm.  Once `lambda_phys` is swept, three things a
+reviewer asks are not answerable from single-arm output:
+
+1. **Was the winning lambda chosen after seeing the result?**  Only a table with every arm
+   in it answers that, so this refuses to print a single arm.
+2. **How many tests produced the reported wins?**  The family here is
+   (#arms x #strata x 3 cells-vs-baseline) and every one of them is a directional test.
+   Reporting the best of them uncorrected is the standard way to manufacture a result.
+3. **Is the effect monotone in lambda, or a knife-edge?**  A win at one lambda flanked by
+   losses at 10x either side is a different claim from a plateau.
+
+WHAT IS CORRECTED, AND WHAT IS NOT
+==================================
+`GapStat.wins` is a **noise-floor** rule, not a p-value: it asks whether the gap exceeds the
+larger of the seed spread and the Monte-Carlo error.  It is reported first because it is
+what the preregistration registered, and it is NOT multiplicity-corrected -- correcting a
+non-p-value quantity would be a category error.
+
+Beside it, the sign-flip permutation p is corrected by **Holm-Bonferroni** over the whole
+family.  Holm rather than Bonferroni because it is uniformly more powerful and needs no
+independence assumption, which matters here: the arms share their baseline cell outright, so
+the tests are strongly positively dependent.  At n=5 the smallest attainable sign-flip p is
+2^(1-n) = 0.0625, so **no corrected p can reach 0.05 and the corrected column is expected to
+be empty of significances**.  That is a statement about the design, not about the effect, and
+it is printed rather than hidden -- it is precisely why the seed count is being raised.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from mpinde.experiments.power import (
+    closure_interaction,
+    exact_permutation_p,
+    paired_gap,
+    required_seeds,
+)
+
+ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
+STRATA = ("interior", "boundary", "exterior")
+
+
+def load(target: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for f in sorted(target.glob("*.json")):
+        payload = json.loads(f.read_text(encoding="utf-8"))
+        rows.extend(payload["rows"] if isinstance(payload, dict) else payload)
+    return rows
+
+
+def series(rows: list[dict[str, Any]], cell: str, stratum: str) -> tuple[np.ndarray, np.ndarray]:
+    hits = sorted((r for r in rows if r["cell"] == cell and stratum in r["strata"]),
+                  key=lambda r: r["seed"])
+    v = np.array([r["strata"][stratum]["oos_mse"] for r in hits], dtype=float)
+    mc = np.array([r["strata"][stratum].get("oos_mse_mc", 0.0) for r in hits], dtype=float)
+    return v, mc
+
+
+def holm(pvals: list[float]) -> list[float]:
+    """Holm-Bonferroni adjusted p-values, order preserved.
+
+    Step-down: sort ascending, multiply the k-th smallest by (m - k), then enforce
+    monotonicity by a running maximum, then clip at 1.  Uniformly more powerful than
+    Bonferroni and valid under arbitrary positive dependence -- which is the situation here,
+    since every arm is compared against the *same* baseline runs.
+    """
+    m = len(pvals)
+    order = sorted(range(m), key=lambda i: pvals[i])
+    out = [0.0] * m
+    running = 0.0
+    for k, i in enumerate(order):
+        running = max(running, (m - k) * pvals[i])
+        out[i] = min(1.0, running)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--arm", action="append", required=True,
+                    help="LABEL=DIR, repeatable; LABEL is the lambda_phys value")
+    ap.add_argument("--reuse", type=Path, default=None,
+                    help="directory supplying NeuralSDE / NeuralSDE+MIC rows for arms that "
+                         "only ran the two physics cells. Legitimate because those cells "
+                         "carry lambda_phys=0 by construction, so their config_hash is "
+                         "identical at every lambda -- they are the SAME runs, not a proxy.")
+    args = ap.parse_args(argv)
+
+    arms: dict[str, list[dict[str, Any]]] = {}
+    reuse = load(args.reuse) if args.reuse else []
+    for spec in args.arm:
+        label, _, path = spec.partition("=")
+        rows = load(Path(path))
+        have = {r["cell"] for r in rows}
+        for c in ("NeuralSDE", "NeuralSDE+MIC"):
+            if c not in have:
+                rows += [r for r in reuse if r["cell"] == c]
+        arms[label] = rows
+
+    if len(arms) < 2:
+        print("REFUSING: a sweep table needs >= 2 arms. Reporting one arm invites exactly "
+              "the question the sweep exists to answer -- was this lambda chosen after "
+              "seeing the result?")
+        return 2
+
+    # ---- the family, collected before anything is printed ----
+    tests: list[dict[str, Any]] = []
+    for lab, rows in arms.items():
+        for st in STRATA:
+            base, base_mc = series(rows, "NeuralSDE", st)
+            for cell in ORDER[1:]:
+                v, mc = series(rows, cell, st)
+                if v.size < 2 or v.size != base.size:
+                    continue
+                g = paired_gap(base, v, float(base_mc.mean()), float(mc.mean()))
+                d = base - v
+                dz = float(d.mean() / d.std(ddof=1)) if d.std(ddof=1) > 0 else 0.0
+                # Sign-flip permutation on the per-seed differences -- the correct
+                # randomisation for a paired design, and the same one `power` uses. `pmin`
+                # is 2^(1-n), the smallest p the design can produce; it is carried so the
+                # multiplicity block can say whether a null result is an absence of effect
+                # or an absence of resolution.
+                pval, pmin = exact_permutation_p(base, v, paired=True)
+                tests.append({"lam": lab, "stratum": st, "cell": cell, "n": int(v.size),
+                              "mean": float(v.mean()), "base": float(base.mean()),
+                              "gap": g.gap, "floor": g.noise_floor, "wins": g.wins,
+                              "p": float(pval), "pmin": float(pmin),
+                              "dz": dz, "n_req": required_seeds(dz, paired=True),
+                              "seeds_favour": int((d > 0).sum())})
+    ps = [t["p"] for t in tests]
+    if all(np.isfinite(ps)):
+        for t, adj in zip(tests, holm(ps), strict=True):
+            t["p_holm"] = adj
+
+    print("=" * 100)
+    print("  LAMBDA_PHYS SWEEP -- axis 1 oos_mse, per stratum, all arms")
+    print(f"  family = {len(tests)} directional cell-vs-baseline tests "
+          f"({len(arms)} arms x {len(STRATA)} strata x 3 cells)")
+    print("=" * 100)
+    for st in STRATA:
+        print(f"\n  --- {st} ---")
+        print(f"  {'lam':>6s} {'n':>2s} {'base':>8s} {'+phys':>8s} {'+MIC':>8s} {'MPINSDE':>8s}"
+              f"  {'gap(MPI)':>9s} {'floor':>8s} {'verdict':>9s} {'seeds':>5s} {'n_req':>5s}")
+        for lab in arms:
+            r = arms[lab]
+            vals = {c: series(r, c, st)[0] for c in ORDER}
+            hits = [x for x in tests if x["lam"] == lab and x["stratum"] == st
+                    and x["cell"] == "MPINeuralSDE"]
+            if not hits:
+                print(f"  {lab:>6s}  -- incomplete --")
+                continue
+            t = hits[0]
+            print(f"  {lab:>6s} {t['n']:>2d} {vals['NeuralSDE'].mean():8.5f} "
+                  f"{vals['NeuralSDE+phys'].mean():8.5f} {vals['NeuralSDE+MIC'].mean():8.5f} "
+                  f"{vals['MPINeuralSDE'].mean():8.5f}  {t['gap']:+9.5f} {t['floor']:8.5f} "
+                  f"{'WINS' if t['wins'] else 'in floor':>9s} {t['seeds_favour']:>3d}/{t['n']:<2d}"
+                  f" {t['n_req']!s:>5s}")
+
+    print("\n" + "=" * 100)
+    print("  CLOSURE INTERACTION, per arm and stratum")
+    print("=" * 100)
+    for lab, rows in arms.items():
+        for st in STRATA:
+            s = {c: series(rows, c, st)[0] for c in ORDER}
+            if len({v.size for v in s.values()}) != 1 or min(v.size for v in s.values()) < 2:
+                continue
+            ci = closure_interaction(
+                both=s["MPINeuralSDE"], phys_only=s["NeuralSDE+phys"],
+                mic_only=s["NeuralSDE+MIC"], baseline=s["NeuralSDE"])
+            print(f"  lam={lab:>5s} {st:9s} {ci.verdict:14s} "
+                  f"S_log={ci.primary.stat.gap:+.4f} floor={ci.primary.stat.noise_floor:.4f}")
+
+    if all(np.isfinite(ps)):
+        print("\n" + "=" * 100)
+        print("  MULTIPLICITY -- Holm-Bonferroni over the whole family")
+        print("  The registered rule is the noise floor above and is NOT corrected (it is not")
+        print("  a p-value). This is the secondary.")
+        pmin = min(t["pmin"] for t in tests)
+        nmin = min(t["n"] for t in tests)
+        print(f"  Smallest ATTAINABLE sign-flip p at n={nmin} is 2^(1-n) = {pmin:.4f}; after Holm")
+        print(f"  over {len(tests)} tests the smallest attainable ADJUSTED p is "
+              f"{min(1.0, len(tests)*pmin):.4f}.")
+        if len(tests) * pmin >= 0.05:
+            print("  => No corrected p CAN reach 0.05 in this design. An empty column below is")
+            print("     a statement about resolution, not about the effect.")
+        print("=" * 100)
+        surviving = [t for t in tests if t.get("p_holm", 1.0) < 0.05]
+        for t in sorted(tests, key=lambda x: x["p_holm"])[:8]:
+            print(f"  lam={t['lam']:>5s} {t['stratum']:9s} {t['cell']:16s} "
+                  f"p={t['p']:.4f} -> Holm {t['p_holm']:.4f}"
+                  f"{'  *' if t['p_holm'] < 0.05 else ''}")
+        print(f"\n  surviving Holm at 0.05: {len(surviving)}/{len(tests)}"
+              f"{'  (expected 0 at n=5 -- see header)' if not surviving else ''}")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
