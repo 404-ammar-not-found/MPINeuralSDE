@@ -54,7 +54,7 @@ Why the ``IMPLEMENTED`` / ``NOT YET IMPLEMENTED`` flag exists
 Most of this grid cannot be run today.  ``sde/train.py`` implements one data loss
 (``pathwise_mse``, which §4 F1 says is *inadmissible* without declared common random
 numbers), one physics anchor (``drift``) and one continuity form (``pointwise``, which §4 F2
-says is the variance-collapse failure mode).  ``baselines/`` is empty.
+says is the variance-collapse failure mode).  ``mpinde.baselines`` does not exist yet.
 
 The dangerous alternative is a runner that silently substitutes what it has for what was
 asked: the ledger row then names an objective that was never optimised (§8.1) and the missing

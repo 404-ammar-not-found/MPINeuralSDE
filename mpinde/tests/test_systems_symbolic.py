@@ -16,6 +16,11 @@ Contents map to:
 * §5 Tier 0  -- OU transition mean/covariance/stationary covariance satisfy their defining
   ODEs and the Lyapunov equation; the log-densities are proper; entropy production is zero
   exactly in the reversible preset and positive in the non-normal one.
+* §5 Tier 1b -- the Langevin pendulum: ``T = sigma^2/(2 gamma)`` is the *unique* stationary
+  Fokker-Planck root; the closed-form ``log Z`` and its error bound; the exact ``rho_inf``
+  sampler's marginals, independence and seeding; the Ito energy rate and its stationary zero;
+  ``e_p = 0``; the FDT residual's zero and its slope; and the correctly *non-zero* detailed
+  balance residual.
 * §5 Tier 2  -- ``b = -grad U``; Milstein's commutativity condition **fails**; the
   Ito-Stratonovich correction.
 * §5 Tier 4  -- Hormander's condition holds at every point with noise on ``p`` only.
@@ -35,6 +40,7 @@ import torch
 
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 from mpinde.systems.sde.double_well_multiplicative import DoubleWellMultiplicative
+from mpinde.systems.sde.langevin_pendulum import LangevinPendulum
 from mpinde.systems.sde.ou import OrnsteinUhlenbeck
 from mpinde.systems.sde.stochastic_van_der_pol import StochasticVanDerPol
 
@@ -637,8 +643,9 @@ def test_van_der_pol_torch_drift_matches_sympy() -> None:
         lambda: DoubleWell2D(circulation=0.5),
         DoubleWellMultiplicative,
         StochasticVanDerPol,
+        LangevinPendulum,
     ],
-    ids=["ou_rev", "ou_nonnormal", "dw2d", "dw2d_circ", "dw_mult", "svdp"],
+    ids=["ou_rev", "ou_nonnormal", "dw2d", "dw2d_circ", "dw_mult", "svdp", "langevin_pendulum"],
 )
 def test_systems_satisfy_the_shape_and_type_contract(build: object) -> None:
     """Convention 1 shapes, ``NOISE_TYPES``/``SDE_TYPES`` membership, and ``is_stochastic``.
@@ -697,3 +704,315 @@ def test_systems_satisfy_the_shape_and_type_contract(build: object) -> None:
     assert out.shape == (6, batch, system.state_dim)  # type: ignore[attr-defined]
     assert torch.equal(out[0], z0)  # Convention 1: out[0] == z0 exactly
     assert torch.isfinite(out).all()
+
+
+# =====================================================================================
+# Tier 1b -- Langevin pendulum: forced temperature, closed-form log Z, exact rho_inf
+# =====================================================================================
+#
+# Every closed form the class ships is pinned here (§8.8).  Three of these are pure
+# regression guards with no derivation content to re-litigate, and they are the ones worth
+# naming: `..._no_overflow` guards `ive` against a revert to `i0`; `..._is_seeded` guards the
+# sampler against a revert to `torch.distributions.VonMises`, whose `sample()` takes no
+# `generator=` and would silently draw from the global RNG; and `..._db_residual_target` exists
+# purely to stop somebody "fixing" a metric that is correctly non-zero at truth.
+
+
+def _lp_sym_fp_residual() -> tuple[sp.Expr, sp.Symbol]:
+    """Stationary Fokker-Planck residual of ``rho = exp(-H/T)``, divided by ``rho``."""
+    q, p, t_sym, gam, sig = sp.symbols("q p T gamma sigma", real=True, positive=True)
+    q = sp.Symbol("q", real=True)
+    p = sp.Symbol("p", real=True)
+    ham = p**2 / 2 - sp.cos(q)
+    rho = sp.exp(-ham / t_sym)
+    fp = (
+        -sp.diff(p * rho, q)
+        - sp.diff((-sp.sin(q) - gam * p) * rho, p)
+        + sig**2 / 2 * sp.diff(rho, p, 2)
+    )
+    return sp.simplify(fp / rho), t_sym
+
+
+def test_langevin_temperature_is_the_unique_fokker_planck_root() -> None:
+    r"""``T = sigma^2/(2 gamma)`` is **necessary and sufficient**, symbolically.
+
+    Sufficient: the residual vanishes identically after the substitution.  Necessary: solving
+    the residual for ``T`` returns ``{p^2, sigma^2/(2 gamma)}``, and ``p^2`` is not a constant,
+    so the second root is the only temperature that works at *every* state.  This is the whole
+    content of the §3 drift-diffusion coupling target -- if it were merely sufficient, the FDT
+    residual would not identify sigma.
+    """
+    residual, t_sym = _lp_sym_fp_residual()
+    gam, sig = sp.Symbol("gamma", real=True, positive=True), sp.Symbol(
+        "sigma", real=True, positive=True
+    )
+    assert sp.simplify(residual.subs(t_sym, sig**2 / (2 * gam))) == 0
+    roots = sp.solve(sp.Eq(residual, 0), t_sym)
+    assert sig**2 / (2 * gam) in roots
+    # The other root is p-dependent, i.e. not a temperature.  Asserted so a future SymPy that
+    # returns only one root cannot make the necessity claim vacuously true.
+    assert all(r == sp.Symbol("p", real=True) ** 2 or r == sig**2 / (2 * gam) for r in roots)
+
+
+def test_langevin_log_partition_matches_2d_quadrature() -> None:
+    """``log Z = 0.5 log(2 pi T) + log(2 pi) + log I0(1/T)`` vs an independent ``dblquad``.
+
+    The closed form routes through ``scipy.special.ive`` and a Bessel identity; the reference
+    is a 2-D adaptive quadrature of ``exp(-H/T)`` over ``[-pi, pi] x [-12 sqrt(T), 12 sqrt(T)]``
+    (the Gaussian tail beyond 12 sd is below 1e-32 relative, far under the quadrature's own
+    error).  Independent code path, so this is not a self-consistency check.
+
+    The tolerance is the class's own ``log_partition_abs_error()``, which is the assertion that
+    matters: a bound nobody checks is decoration.  It must also be non-vacuous.
+    """
+    from scipy.integrate import dblquad
+
+    for sigma, gamma in ((0.7, 1.3), (0.5, 1.0), (1.0, 0.5), (0.3, 2.0)):
+        sys = LangevinPendulum(sigma=sigma, gamma=gamma)
+        temperature = sigma**2 / (2 * gamma)
+        assert abs(sys.temperature - temperature) < 1e-15
+        lim = 12.0 * math.sqrt(temperature)
+
+        def rho(p: float, q: float, t: float = temperature) -> float:
+            return math.exp(-(0.5 * p * p - math.cos(q)) / t)
+
+        ref, ref_err = dblquad(rho, -math.pi, math.pi, -lim, lim, epsabs=1e-13, epsrel=1e-13)
+        bound = sys.log_partition_abs_error()
+        assert 0.0 < bound < 1e-9, "bound must be real and non-vacuous"
+        # Quadrature error enters log Z as a relative error, hence the ref_err/ref term.
+        assert abs(sys.log_partition() - math.log(ref)) <= bound + 10 * ref_err / ref
+
+        # THE DTYPE THE HARNESS ACTUALLY RUNS AT. `CoreConfig.dtype` defaults to float32 and
+        # `six_axis_report` does `system.to(dtype=...)`, so `sigma`/`gamma` -- and therefore T
+        # -- carry ~1e-7 relative error, which `log Z ~ 1/T` amplifies by 1/T. The realised
+        # error is then ~1e-8 to ~1e-5, six to seven orders above the float64-only round-off
+        # term. This is the assertion the bound exists for: `axis2_log_partition_abs_error` is
+        # a *reported* §8.5 error bar, and a bound that only holds at float64 is fiction.
+        f32 = LangevinPendulum(sigma=sigma, gamma=gamma).to(torch.float32)
+        f32_err = abs(f32.log_partition() - math.log(ref))
+        assert f32_err <= f32.log_partition_abs_error() + 10 * ref_err / ref
+        assert f32.log_partition_abs_error() > bound, "the float32 bound must be the wider one"
+
+
+def test_langevin_log_partition_does_not_overflow_at_small_temperature() -> None:
+    """Regression guard: ``ive``, not ``i0``.
+
+    ``math.log(scipy.special.i0(1/T))`` overflows to ``+inf`` at ``T <= 1e-3`` (kappa = 1000),
+    which would make ``log Z`` -- and therefore axis 2's KL -- ``inf`` with no warning.  The
+    exponentially scaled form is finite to at least kappa = 1e4.  Checked against the
+    large-kappa asymptotic ``log I0(k) ~ k - 0.5 log(2 pi k)``, so this pins the value and not
+    merely its finiteness.
+    """
+    for temperature in (1e-3, 1e-4):
+        sigma = math.sqrt(2.0 * temperature)  # gamma = 1
+        value = LangevinPendulum(sigma=sigma, gamma=1.0).log_partition()
+        kappa = 1.0 / temperature
+        asymptotic = (
+            0.5 * math.log(2.0 * math.pi * temperature)
+            + math.log(2.0 * math.pi)
+            + kappa
+            - 0.5 * math.log(2.0 * math.pi * kappa)
+        )
+        assert math.isfinite(value)
+        # Leading correction to the asymptotic is 1/(8k); allow 4x of it.
+        assert abs(value - asymptotic) < 4.0 / (8.0 * kappa)
+
+
+def test_langevin_stationary_density_normalises_to_the_partition_function() -> None:
+    """``int exp(stationary_log_density) dq dp == exp(log_partition())``.
+
+    Guards the domain measure: ``q`` is integrated over ``[-pi, pi)`` (the circle), and a
+    ``log Z`` computed on a different domain -- a stray ``2 pi``, say -- would shift axis 2's
+    KL by a constant while every *relative* comparison still looked fine.
+    """
+    from scipy.integrate import dblquad
+
+    sys = LangevinPendulum()
+    lim = 12.0 * math.sqrt(sys.temperature)
+
+    def rho(p: float, q: float) -> float:
+        z = torch.tensor([q, p], dtype=torch.float64)
+        return float(torch.exp(sys.stationary_log_density(z)))
+
+    ref, ref_err = dblquad(rho, -math.pi, math.pi, -lim, lim, epsabs=1e-13, epsrel=1e-13)
+    assert abs(ref - math.exp(sys.log_partition())) <= max(10 * ref_err, 1e-11 * ref)
+
+
+def test_langevin_sample_stationary_reproduces_the_exact_marginals() -> None:
+    r"""The sampler draws from ``rho_inf``: exact moments, exact independence, wrapped ``q``.
+
+    ``rho_inf`` factorises exactly (``exp(-H/T)`` is a product on a product domain), so all
+    three targets are closed form: ``E[p^2] = T``, ``E[cos q] = I1(1/T)/I0(1/T)`` and
+    ``E[H] = stationary_mean_energy()``.  Tolerances are 5 standard errors of the estimator.
+
+    ``q`` must come back **wrapped** into ``[-pi, pi)``: on the real line there is no
+    normalisable invariant measure at all, so an unwrapped sampler would be a reference for a
+    distribution that does not exist.
+    """
+    from scipy.special import ive
+
+    n = 200_000
+    sys = LangevinPendulum()
+    temperature = sys.temperature
+    z = sys.sample_stationary(n, generator=torch.Generator().manual_seed(0))
+    q, p = z[:, 0].numpy(), z[:, 1].numpy()
+
+    assert q.min() >= -math.pi and q.max() < math.pi, "q must be wrapped to [-pi, pi)"
+
+    p2 = p**2
+    assert abs(float(p2.mean()) - temperature) < 5 * float(p2.std()) / math.sqrt(n)
+    assert abs(float(p.mean())) < 5 * math.sqrt(temperature / n)
+
+    kappa = 1.0 / temperature
+    cos_q = np.cos(q)
+    exact_cos = float(ive(1, kappa)) / float(ive(0, kappa))
+    assert abs(float(cos_q.mean()) - exact_cos) < 5 * float(cos_q.std()) / math.sqrt(n)
+
+    energy = sys.hamiltonian(z).numpy()
+    exact_energy = sys.stationary_mean_energy()
+    assert abs(exact_energy - (0.5 * temperature - exact_cos)) < 1e-15
+    assert abs(float(energy.mean()) - exact_energy) < 5 * float(energy.std()) / math.sqrt(n)
+
+    # Independence is exact here, not asymptotic, so a *correlation* is the right probe: the
+    # grid sampler could reproduce both marginals and still couple them through a shared draw.
+    assert abs(float(np.corrcoef(cos_q, p2)[0, 1])) < 0.02
+
+
+def test_langevin_sample_stationary_is_seeded() -> None:
+    """§8.1 reproducibility, and the reason the sampler is not ``torch.distributions.VonMises``.
+
+    ``VonMises.sample()`` accepts no ``generator=`` -- it draws from the global RNG inside
+    ``@torch.no_grad()`` -- so a revert to it would pass every moment test above and silently
+    make each run's axis-2 reference unreproducible from the seed.  Bitwise equality under
+    equal seeds is the only thing that catches it.
+    """
+    sys = LangevinPendulum()
+    a = sys.sample_stationary(512, generator=torch.Generator().manual_seed(7))
+    b = sys.sample_stationary(512, generator=torch.Generator().manual_seed(7))
+    c = sys.sample_stationary(512, generator=torch.Generator().manual_seed(8))
+    assert torch.equal(a, b)
+    assert not torch.equal(a, c)
+    # No `generator=` must NOT silently reuse the previous stream either.
+    assert sys.sample_stationary(512).shape == (512, 2)
+
+
+def test_langevin_ito_hamiltonian_rate_matches_the_closed_form() -> None:
+    r"""``L H = -gamma p^2 + sigma^2/2``, and its stationary mean is ``0``.
+
+    The repo's autograd generator (Hessian-vector products through ``g``) is checked against
+    the hand derivation: ``grad H = (sin q, p)``, ``grad H . f = -gamma p^2``, and
+    ``tr(g g^T Hess H) = sigma^2`` because the ``cos q`` entry of ``Hess H`` is annihilated by
+    the structural zero in ``g``.  A sign flip in the drift or a doubled ``T`` breaks this.
+
+    The second assertion is the F4 statement itself: at stationarity ``E[p^2] = T`` makes the
+    energy rate exactly zero, which is what gives ``invariant_drift`` a *flat* target here.
+    """
+    from mpinde.metrics import deterministic
+
+    sys = LangevinPendulum()
+    z = sys.sample_stationary(20_000, generator=torch.Generator().manual_seed(1))
+    rate = deterministic.ito_hamiltonian_rate(sys, z)
+    closed = -float(sys.gamma) * z[:, 1] ** 2 + 0.5 * float(sys.sigma) ** 2
+    assert float((rate - closed).abs().max()) < 1e-12
+
+    stderr = float(rate.std()) / math.sqrt(rate.numel())
+    assert abs(float(rate.mean())) < 4 * stderr, "stationary energy rate must be 0"
+
+
+def test_langevin_entropy_production_rate_is_exactly_zero() -> None:
+    """``e_p = 0`` exactly, for every ``(gamma, sigma)`` -- a structural zero, not a choice.
+
+    ``DoubleWell2D``'s zero is tunable (``circulation``); this one follows from detailed
+    balance under momentum reversal and cannot be moved.  Asserted as exact equality because
+    the method returns a literal: any arithmetic appearing here would be a bug.
+    """
+    for sigma, gamma in ((0.7, 1.3), (0.2, 5.0), (2.0, 0.1)):
+        assert LangevinPendulum(sigma=sigma, gamma=gamma).entropy_production_rate() == 0.0
+
+
+def test_langevin_fdt_residual_is_zero_at_truth_and_discriminating() -> None:
+    r"""The momentum-slice FDT call: ``0`` at truth, ``|a^2 - 1|`` under ``sigma -> a sigma``.
+
+    This is the §3 coupling claim's measurable form, and the *only* exact call on this system:
+    the full 2-D form would need ``gamma_arg^{-1} = diag(0, gamma)``, which is singular.  On
+    the 1-D slice ``M = 2 T gamma = sigma^2``, so the residual is zero iff the learned noise
+    reproduces sigma exactly.
+
+    The discrimination half is the point: a 5% error in sigma is a 10.25% residual, so the
+    metric is not merely zero at truth but *steep* there.  A collapsed ``g`` scores exactly 1,
+    the documented scale anchor.
+    """
+    from mpinde.metrics import thermo
+
+    sys = LangevinPendulum()
+    sigma, gamma = float(sys.sigma), float(sys.gamma)
+    g_true = torch.full((4096, 1), sigma, dtype=torch.float64)
+
+    def residual(scale: float) -> float:
+        return thermo.fdt_residual(
+            g_true * scale, gamma=1.0 / gamma, temperature=sys.temperature
+        ).value
+
+    assert residual(1.0) == 0.0
+    for scale in (1.05, 0.95, 1.20):
+        assert abs(residual(scale) - abs(scale**2 - 1.0)) < 1e-12
+    assert abs(residual(0.0) - 1.0) < 1e-12
+
+
+def test_langevin_wells_contract() -> None:
+    r"""``(K, D)`` on ``sigma``'s device/dtype, row 0 a genuine equilibrium of the drift.
+
+    Only ``wells[0]`` is ever read (``evaluation.six_axis_report``), and it must be a state in
+    the source basin -- here the potential minimum, where the drift vanishes exactly.  Row 1 is
+    the covering-space image at ``q = 2 pi``; on the circle it is the *same point*, which is
+    why this system has one well and not two.  Asserted so the docstring's claim is machine-
+    checked: ``H(wells[0]) = -1`` and ``H`` at the separatrix is ``+1``.
+    """
+    sys = LangevinPendulum()
+    wells = sys.wells
+    assert wells.shape == (2, 2)
+    assert wells.dtype == sys.sigma.dtype and wells.device == sys.sigma.device
+    zero = torch.zeros(2, dtype=wells.dtype)
+    assert torch.equal(wells[0], zero)
+    assert torch.allclose(sys.drift(torch.zeros(()), wells[0]), zero, atol=1e-15)
+    # Row 1 is q = 2 pi: the same point of the circle, hence the same drift and the same energy.
+    assert torch.allclose(sys.drift(torch.zeros(()), wells[1]), zero, atol=1e-15)
+    assert float(sys.hamiltonian(wells[0])) == -1.0
+    separatrix = torch.tensor([math.pi, 0.0], dtype=wells.dtype)
+    assert abs(float(sys.hamiltonian(separatrix)) - 1.0) < 1e-15
+
+
+def test_langevin_detailed_balance_residual_is_correctly_non_zero() -> None:
+    r"""``R_db = sqrt(3/2 + 2 I1/I0 + I2/(2 I0))``, **not** zero -- and that is correct.
+
+    The drift is Hamiltonian-plus-friction, which is not a gradient field, even though the
+    system is in perfect thermodynamic equilibrium (``e_p = 0``).  With
+    ``diffusion_matrix=None`` the metric reports ``rms|curl f|`` and
+    ``curl f = -cos q - 1``, so the target is the closed form above.
+
+    This test exists purely so that nobody "fixes" the non-zero value by carrying
+    ``DoubleWell2D``'s intuition across.  Note the harness does *not* call it this way: axis 3b
+    passes ``diffusion_matrix = d_model``, which rescales the residual by ``1/d``.
+    """
+    from scipy.special import ive
+
+    from mpinde.metrics import thermo
+
+    sys = LangevinPendulum()
+    kappa = 1.0 / sys.temperature
+    i0, i1, i2 = (float(ive(order, kappa)) for order in (0, 1, 2))
+    target = math.sqrt(1.5 + 2 * i1 / i0 + i2 / (2 * i0))
+
+    z = sys.sample_stationary(20_000, generator=torch.Generator().manual_seed(2))
+    measured = thermo.detailed_balance_residual(
+        lambda s: sys.drift(torch.zeros(()), s), z, diffusion_matrix=None
+    )
+    assert abs(measured.value - target) < 4 * measured.mc_stderr
+    assert target > 1.0, "a zero here would be the DoubleWell2D intuition, and it is wrong"
+
+    # The harness's call is 1/d times this. Pinned so the two are never confused.
+    d_model = 0.5 * float(sys.sigma) ** 2 / 2
+    scaled = thermo.detailed_balance_residual(
+        lambda s: sys.drift(torch.zeros(()), s), z, diffusion_matrix=d_model
+    )
+    assert abs(scaled.value - measured.value / d_model) < 1e-9

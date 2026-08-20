@@ -1,0 +1,16 @@
+\section{Related work}
+\label{sec:related}
+
+SPINODE \citep{spinode} propagates uncertainty through \emph{known} SDE structure to
+obtain deterministic moment equations and identifies parameters by moment matching;
+MPINSDE learns both coefficients freely and uses physics as a residual. Latent SDEs
+with the stochastic adjoint \citep{li2020}, SDE-GANs \citep{kidger2021gan}, and
+signature-kernel-scored neural SDEs \citep{issa2023} supply alternative training
+objectives; the last is a strictly proper path-space scoring rule and the strongest
+alternative to our transition pseudo-likelihood. Physics-constrained neural SDEs
+\citep{djeumou2023} and Hamilton--Jacobi-regularised neural SDEs \citep{pisde} inject
+prior structure by other routes. Multiple shooting for stochastic systems under the
+linear-noise approximation \citep{mss} is the established form of our continuity term.
+None of these works, to our knowledge, reports the out-of-support occupancy of its
+evaluation --- the measurement Section~\ref{sec:experiments} argues such comparisons
+need.

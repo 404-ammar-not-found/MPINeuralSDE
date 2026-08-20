@@ -1,0 +1,9 @@
+# Anonymised for double-blind review. The camera-ready version will carry the authors.
+cff-version: 1.2.0
+message: "If you use this software, please cite the accompanying workshop paper."
+title: "MPINSDE: Physics-Informed Multiple-Shooting Neural Stochastic Differential Equations"
+authors:
+  - name: "Anonymous Author(s)"
+version: 0.1.0
+date-released: 2026-08-29
+license: MIT

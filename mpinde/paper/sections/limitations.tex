@@ -1,0 +1,28 @@
+\section{Limitations and conclusion}
+\label{sec:limitations}
+
+\paragraph{Limitations.}
+The corrected in-support results come from the exploratory $\lambda = 0.01$ arm, not
+the preregistered $\lambda = 1$, which shows no significant contrast --- the rescaled
+weight would need preregistration and a re-run for confirmatory status. The exterior
+result did not survive the seed raise's stabilised estimate, and the
+$\lambda_{\mathrm{phys}}$ sweep is incomplete at submission time
+(Table~\ref{tab:sweep} shows which arms ran). Everything is measured on one
+two-dimensional testbed chosen for exact solvability, on the accuracy axis alone ---
+calibration, invariant-measure, and rare-event comparisons across the $2{\times}2$ are
+future work, as is the drift--diffusion consistency head of Section~\ref{sec:method}.
+The transition pseudo-likelihood carries an $O(\Delta t_{\mathrm{obs}})$ bias in the
+recovered noise amplitude; the bounded coefficient heads cannot represent dynamics that
+keep growing with the state, which is the measured reason no cell distinguishes itself
+out of support; and the headline has not yet been re-run at a finer solver step, a
+registered falsifier that remains open.
+
+\paragraph{Conclusion.}
+Combining a physics residual with multiple-IC multiple shooting --- each rebuilt for the
+stochastic setting --- yields the most accurate cell of the $2{\times}2$ on every
+support stratum, with the gain concentrated at short horizon in-support and no
+measurable out-of-support gain. Two measurements matter beyond this testbed: a single
+untuned loss weight can manufacture a synergy verdict (only a sweep exposes it), and a
+held-out-IC evaluation can label an in-support improvement as extrapolation (only an
+occupancy measurement exposes it). Physics-informed neural SDE comparisons should
+report both.

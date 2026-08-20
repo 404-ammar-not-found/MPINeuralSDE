@@ -1,0 +1,14 @@
+{
+  "mpinsde": "results/extrap.MPINeuralSDE-4033bdca050c-0",
+  "baseline": "results/extrap.NeuralSDE-4307d3bcd30c-0",
+  "ic": [
+    1.8,
+    1.4
+  ],
+  "n_paths": 32,
+  "dt": 0.001,
+  "seed": 0,
+  "lambda_phys": 0.01,
+  "train_seed": 0,
+  "epochs": 3000
+}

@@ -1,0 +1,76 @@
+\appendix
+
+\section{Proofs}
+\label{app:proofs}
+
+\begin{proof}[Proof sketch of the well-posedness claim (\S\ref{sec:method})]
+The drift wrapper $x \mapsto L\tanh(x/L) + 0.01x$ is globally Lipschitz with linear
+growth; the diffusion head composes affine maps, $\tanh$, and softplus, all globally
+Lipschitz, and its trunk's terminal $\tanh$ bounds the final layer's input in
+$[-1,1]^h$, so every entry is bounded by
+$g_{\min} + \mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ (H\"older's
+inequality on the unit sup-norm ball, then monotonicity of softplus). Globally Lipschitz
+coefficients of linear growth give existence and uniqueness of a strong solution without
+finite-time explosion \citep[Thm.~5.2.1]{oksendal2003}\citep[\S5.2]{karatzas1991}, with
+no condition on the parameter values.
+\end{proof}
+
+\begin{proposition}[Pathwise squared error is minimised by collapse]
+\label{prop:factor2}
+Let $X, \hat{X}$ be independent draws from the same law with mean $\mu$ and total
+variance $V = \mathbb{E}\lVert X - \mu\rVert^2$. Then
+$\mathbb{E}\lVert X - \hat{X}\rVert^2 = 2V$, while the deterministic predictor $\mu$
+attains $\mathbb{E}\lVert X - \mu\rVert^2 = V$.
+\end{proposition}
+
+\begin{proof}
+$\mathbb{E}\lVert X - \hat{X}\rVert^2
+= \mathbb{E}\lVert (X-\mu) - (\hat{X}-\mu)\rVert^2
+= \mathbb{E}\lVert X-\mu\rVert^2 + \mathbb{E}\lVert \hat{X}-\mu\rVert^2 = 2V$,
+the cross term vanishing by independence.
+\end{proof}
+
+A correctly calibrated stochastic model is therefore charged exactly the variance it
+represents correctly, so gradient descent on a rollout MSE shrinks $g_\phi$; the same
+argument applies to a pointwise shooting-continuity penalty, which is why
+Section~\ref{sec:method}'s continuity term is a transition density.
+
+\section{The $\lambda_{\mathrm{phys}}$ artefact, per seed}
+\label{app:artefact}
+
+At the registered $\lambda_{\mathrm{phys}} = 1$ and $3000$ epochs, the drift residual at
+initialisation averages $\MechPhysOnly$ over the five \phys{} runs (uniform collocation
+ICs) against \MechBoth{} over the five \mpinsde{} runs (MIC collocation ICs) --- a
+\MechRatio$\times$ difference in the \emph{same} term at the \emph{same} weight, caused
+entirely by where the collocation points are drawn: the MIC sampler's log-uniform half
+concentrates near the origin, where the double well's cubic drift is small, while
+uniform sampling covers the corners of the box, where it is large. The scale of
+$\lambda_{\mathrm{phys}}\mathcal{L}_{\mathrm{phys}}$ against a likelihood in nats is
+therefore not a property of $\lambda$ alone, and no single value of $\lambda$ can be
+``the'' registered setting for both cells --- the reason Table~\ref{tab:sweep} is a
+sweep.
+
+\section{Per-seed results, and the registered-$\lambda$ window analysis}
+\label{app:perseed}
+
+Table~\ref{tab:perseed} reports every seed behind Table~\ref{tab:sweep}'s populated
+arms. No seed was excluded from any aggregate; losing seeds are visible.
+Table~\ref{tab:transient-registered} repeats the leading-window analysis of
+Table~\ref{tab:transient} at the registered $\lambda_{\mathrm{phys}} = 1$.
+
+\input{table2}
+\input{transient_table_registered}
+
+\section{Reproducibility}
+\label{app:repro}
+
+Every number in this paper is generated into the manuscript by script from run
+artefacts (per-run \texttt{config.json}, seed, git revision, and raw metric files);
+no number was typed by hand, and slots whose backing run has not completed render as
+visible placeholders. Random streams are named and seeded --- training, validation, and
+evaluation Brownian paths are disjoint by construction, and evaluation pairs model and
+reference under common random numbers. The variance-collapse guard
+($\mathbb{E}\lVert g_\phi\rVert$ per epoch) was clean on all \NCollapseRuns{} runs
+(\NCollapsed{} collapsed; final norms $\ge \GNormMinRatio\times$ the representable
+floor). Code, configuration files, and the artefact-to-table generators:
+\todo{anon repo link (anonymous.4open.science)}.

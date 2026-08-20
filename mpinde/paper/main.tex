@@ -1,0 +1,95 @@
+% MPINSDE --- 4-page workshop short paper (AI for Stochastic Dynamics @ NeurIPS 2026).
+% Double-blind: anonymous submission build (no [final]/[preprint] option).
+%
+% Every number is generated from run artefacts: table1.tex / table2.tex /
+% transient_table.tex / numbers.tex are written by scripts/build_workshop_table.py and
+% figures by scripts/fig_workshop_*.py. Do not edit generated files; re-run the scripts.
+
+\documentclass{article}
+
+\usepackage{neurips_2026}          % anonymous submission mode
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{todonotes}
+\presetkeys{todonotes}{inline, size=\small}{}
+
+\newtheorem{proposition}{Proposition}
+
+% Method names, exactly as in the released code.
+\newcommand{\base}{NeuralSDE}
+\newcommand{\phys}{{+}phys}
+\newcommand{\mic}{{+}MIC}
+\newcommand{\mpinsde}{MPINSDE}
+
+% Numbers generated from run artefacts -- see header comment.
+\input{numbers}
+\input{robustness_macros}
+
+% Marks a cell that is worse than the plain baseline. The minus sign carries the
+% meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
+\newcommand{\worse}[1]{\textcolor{red!65!black}{#1}}
+
+\title{MPINSDE: Physics-Informed Multiple-Shooting\\Neural Stochastic Differential
+Equations, and What\\Held-Out Initial Conditions Actually Test}
+
+\author{%
+  Anonymous Author(s)\\
+  Affiliation\\
+  \texttt{email}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Learning a stochastic differential equation means identifying a drift and a diffusion,
+and physical prior knowledge constrains both. We present MPINSDE, which pairs a physics
+residual with a multiple-initial-condition (MIC) multiple-shooting curriculum, each
+ingredient rebuilt for the stochastic setting: a transition pseudo-likelihood replaces
+pathwise squared error (provably minimised by a model with no noise), continuity is
+scored under a transition density, and both coefficient networks are bounded and
+globally Lipschitz by construction, so a strong solution exists at every reachable
+parameter value. On a bistable double well, with held-out initial conditions stratified
+by distance from the training support and decision rules preregistered, MPINSDE is the
+only cell of the resulting $2{\times}2$ ablation whose gains survive multiplicity
+correction (Holm $p = \IntHolm$ at $n=10$, the design's attainable minimum, on both
+in-support strata); the gain is short-horizon and in-support (\TransientShortInt{}
+relative error reduction on the leading \TransientShortWindow{} of the horizon) and
+\emph{several-fold smaller out of support}, where it survives neither the preregistered
+gate nor correction. On the one metric specific to being an SDE, the plain baseline
+under-estimates the true diffusion magnitude by \GnormBaseRelErr{} --- partially
+collapsing toward an ODE --- while the MIC-trained cells recover it to
+\GnormMpinsdeRelErr{}--\GnormMicRelErr{} ($d_z$ up to \GnormMpinsdeDz), a gain attributable to the MIC curriculum. Three cautions travel with this. The corrected results arise in an
+exploratory physics-weight arm --- the preregistered weight shows none, for a measured
+reason: a single $\lambda_{\mathrm{phys}}$ can manufacture a synergy verdict that a
+sweep dissolves. The ingredients combine \emph{additively} on every stratum at $n=10$
+--- the closure hypothesis is not supported. And the standard held-out-IC protocol
+mislabels in-support gains as extrapolation: only \ExtOccupancyPct{} of the evaluated
+samples here lie outside the training support. We propose reporting out-of-support
+occupancy beside any extrapolation metric.
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/related}
+\input{sections/limitations}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\newpage
+\input{appendix}
+
+\end{document}

@@ -1,0 +1,67 @@
+"""The extrapolation study's configuration -- the one the workshop paper reports.
+
+Everything the paper's runs share lives here: the four cells of the 2x2 (baseline NeuralSDE,
++phys, +MIC, MPINSDE) and the :func:`build_cfg` that turns a cell and a seed into one
+:class:`~mpinde.core.config.RunConfig`.  Nothing is hardcoded in the runner; anything not
+named by the cell is a dataclass default from ``mpinde.core.config``.
+
+The paper's shards were launched as (see ``scripts/run_queue.sh``)::
+
+    python scripts/run_extrapolation.py --epochs 3000 --seeds S --cells CELL \
+        [--lambda-phys L] --weighting pinned_phys --n-ics 32 --n-paths 32 \
+        --out runs/<tag>/<cell>.s<seed>.json
+
+with ``--lambda-phys`` omitted for the lambda_phys = 1.0 arm (``conv3000``) and set to
+0.01 / 0.1 / 10 for the others.  ``tests/test_smoke_pipeline.py`` pins this module to the
+stored ``config.json`` of a shipped run directory: if the config here drifts, the paper's run
+directories stop being addressable and the test fails.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
+from mpinde.core.protocols import ICRegionName
+
+#: The four cells of the 2x2, as (label, physics anchor, MIC).  ``phys=None`` means the
+#: physics term is absent from the objective, not merely down-weighted.
+CELLS: tuple[tuple[str, str | None, bool], ...] = (
+    ("NeuralSDE", None, False),
+    ("NeuralSDE+phys", "drift", False),
+    ("NeuralSDE+MIC", None, True),
+    ("MPINeuralSDE", "drift", True),
+)
+
+
+def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
+              ic_region: ICRegionName, n_ics: int, n_paths: int,
+              dt_eval: float, weighting: str = "gradnorm",
+              device: str = "cpu", lambda_phys: float | None = None,
+              t1: float | None = None) -> RunConfig:
+    """One cell's config.  Everything not named by the cell is a dataclass default.
+
+    ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
+    """
+    return RunConfig(
+        name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
+        method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
+                else "NeuralSDE+MIC" if mic else "NeuralSDE"),
+        system="double_well_2d",
+        notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
+        core=replace(
+            CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
+            mic=mic, ic_sampler="mic" if mic else "uniform",
+            ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
+            device=device, **({} if t1 is None else {"t1": t1}),
+        ),
+        sde=replace(
+            SDEConfig(), data_loss="em_nll", continuity_loss="lna",
+            physics_anchor=phys or "drift",
+            lambda_phys=0.0 if phys is None else (
+                SDEConfig().lambda_phys if lambda_phys is None else lambda_phys),
+            weighting="gradnorm" if weighting == "pinned_phys" else weighting,
+            pinned_terms=(("reg", "phys") if weighting == "pinned_phys" else ("reg",)),
+        ),
+        eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
+    )

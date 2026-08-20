@@ -968,7 +968,7 @@ def six_axis_report(
 #:
 #: **Absolute units, deliberately.**  ``cfg.system == "double_well_2d"`` holds for the graded
 #: grid (``ic_high = 1.0``) *and* for exp 1 (``configs/exp1_sanity.py``, ``ic_high = 0.6``)
-#: and for ``configs/a2_decision.py``.  A box-normalised constant would name two different
+#: and for ``configs/legacy/a2_decision.py``.  A box-normalised constant would name two different
 #: physical regions in two configs that share a system name, and the value measured against
 #: one box would be applied silently to the other.  :func:`_stratum_bounds` converts.
 #:

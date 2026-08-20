@@ -52,6 +52,11 @@ from mpinde.experiments.power import (
 )
 
 ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
+#: Storage key (as written in every config.json / shard ``cell`` field / run-dir name) ->
+#: display name (as the paper spells it).  The keys are data and never change; every
+#: table, figure and printout labels a cell through this map and nowhere else.
+DISPLAY = {"NeuralSDE": "NeuralSDE", "NeuralSDE+phys": "+phys",
+           "NeuralSDE+MIC": "+MIC", "MPINeuralSDE": "MPINSDE"}
 
 REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
 #: The only cells `--reuse` may fill. Both carry ``lambda_phys = 0`` by construction, so
@@ -253,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 100)
     for st in STRATA:
         print(f"\n  --- {st} ---")
-        print(f"  {'lam':>6s} {'n':>2s} {'base':>8s} {'+phys':>8s} {'+MIC':>8s} {'MPINSDE':>8s}"
+        print(f"  {'lam':>6s} {'n':>2s} {DISPLAY['NeuralSDE']:>9s} {DISPLAY['NeuralSDE+phys']:>8s} "
+              f"{DISPLAY['NeuralSDE+MIC']:>8s} {DISPLAY['MPINeuralSDE']:>8s}"
               f"  {'gap(MPI)':>9s} {'floor':>8s} {'verdict':>9s} {'seeds':>5s} {'n_req':>5s}")
         for lab in arms:
             r = arms[lab]
@@ -264,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
             hits = [x for x in tests if x["lam"] == lab and x["stratum"] == st
                     and x["cell"] == "MPINeuralSDE"]
             if not hits:
-                counts = ", ".join(f"{c.replace('NeuralSDE', 'NN')}~{vals[c].size}"
+                counts = ", ".join(f"{DISPLAY[c]}~{vals[c].size}"
                                    for c in ORDER)
                 print(f"  {lab:>6s}  INCOMPLETE (seeds: {counts}) -- no row; a partial arm "
                       f"is reported, never filled")

@@ -1,0 +1,49 @@
+\section{Introduction}
+\label{sec:intro}
+
+Many physical systems are stochastic constitutively, not incidentally, and their noise
+carries physical content: it sets the equilibrium distribution, the barrier-crossing
+rate, the degree of irreversibility. Learning such a system means learning a drift
+\emph{and} a diffusion, and being judged on both. Neural SDEs
+\citep{li2020,kidger2021gan} supply the model class,
+$dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly --- diffusion
+is second-order information at the observation scale, drift first-order --- so a model
+can fit trajectories well while quietly misrepresenting the noise. In the deterministic
+setting a recipe exists for injecting prior knowledge: a physics residual on the vector
+field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
+residual pinning the field where the curriculum supplies support\todo{cite: the
+deterministic MPINeuralODE predecessor}. This paper carries that recipe to SDEs as
+\textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
+pseudo-likelihood replaces trajectory MSE (which is provably minimised by a model with
+no noise), shooting continuity is scored under a transition density (a segment now ends
+in a random variable), and both coefficient networks are bounded and globally Lipschitz
+by construction, so a strong solution exists at every parameter value the optimiser can
+reach.
+
+We evaluate the resulting $2{\times}2$ --- \{no physics, physics\} $\times$ \{single-IC,
+MIC\} --- on a bistable double well, with held-out initial conditions \emph{stratified
+by distance from the training support} and with decision rules, seed counts, and null
+outcomes registered before the comparison runs.
+
+\paragraph{Contributions.}
+(1)~\textbf{A neural SDE well-posed by architecture} (\S\ref{sec:method}), with a
+per-run certificate of its bound and Lipschitz constants and a registered
+variance-collapse guard. (2)~\textbf{Findings under preregistered rules}
+(\S\ref{sec:experiments}): \mpinsde{} is the only cell of the four whose gains survive
+multiplicity correction, and the advantage is short-horizon and in-support --- a
+\TransientShortInt{} relative error reduction over the plain neural SDE on the leading
+\TransientShortWindow{} of the horizon, \TransientFullInt{}--\IntRelReduction{} over
+the full rollout, Holm-corrected at $n=10$, and several-fold smaller out of support,
+where it survives neither the registered gate nor correction; the baseline
+under-estimates the true diffusion magnitude by \GnormBaseRelErr{} while the
+MIC-trained cells recover it to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} --- the study's largest effect, and specific to
+the model being an SDE; the physics and MIC ingredients combine \emph{additively} on
+every stratum (the closure hypothesis is not supported, and in-support MIC alone
+supplies essentially all of the gain); and the corrected results arise in an
+exploratory physics-weight arm, the preregistered weight showing none --- a
+$\lambda_{\mathrm{phys}}$ scale artefact that only a sweep exposes.
+(3)~\textbf{A measurement of what ``out-of-support ICs'' actually test}: on this
+testbed \ExtOccupancyPct{} of the evaluated samples lie outside the training support,
+so the standard held-out-IC protocol mislabels in-support gains as extrapolation; we
+propose reporting the out-of-support occupancy of the evaluation window beside any such
+metric.

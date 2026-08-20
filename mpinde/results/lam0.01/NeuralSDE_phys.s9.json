@@ -1,0 +1,53 @@
+[
+  {
+    "cell": "NeuralSDE+phys",
+    "seed": 9,
+    "ic_region": "full",
+    "epochs": 3000,
+    "best_val_mse": 0.007630048785358667,
+    "seconds": 6282.379788725999,
+    "strata": {
+      "interior": {
+        "n_paths": 384,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.01824243739247322,
+        "oos_mse_mc": 0.001377537613734603,
+        "n_samples": 384,
+        "rel_mse": 0.2676835430247593,
+        "rel_mse_mc": 0.02021353699507629
+      },
+      "boundary": {
+        "n_paths": 384,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.013851966708898544,
+        "oos_mse_mc": 0.0012217055773362517,
+        "n_samples": 384,
+        "rel_mse": 0.1887668263661908,
+        "rel_mse_mc": 0.016648719803764457
+      },
+      "exterior": {
+        "n_paths": 256,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.04640471190214157,
+        "oos_mse_mc": 0.0035830773413181305,
+        "n_samples": 256,
+        "rel_mse": 0.309134877872566,
+        "rel_mse_mc": 0.02386943351914023
+      }
+    },
+    "bands": {
+      "interior": [
+        0.0,
+        0.5
+      ],
+      "boundary": [
+        0.5,
+        1.0
+      ],
+      "exterior": [
+        1.0,
+        4.0
+      ]
+    }
+  }
+]

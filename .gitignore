@@ -81,6 +81,15 @@ pip-log.txt
 
 # The paper source is a deliverable, so it survives the blanket *.tex rule above.
 !mpinde/paper/*.tex
+!mpinde/paper/sections/*.tex
+# latexmk by-products of the paper build
+mpinde/paper/main.aux
+mpinde/paper/main.bbl
+mpinde/paper/main.blg
+mpinde/paper/main.fdb_latexmk
+mpinde/paper/main.fls
+mpinde/paper/main.out
+mpinde/paper/main.pdf
 
 # Internal working notes and planning documents. Kept locally, not published.
 # The design and the registered plan are published, restated for a reader, in
@@ -99,6 +108,11 @@ mpinde/PREREGISTRATION.md
 mpinde/REVIEWER_CONCERNS.md
 mpinde/RESULTS_LEDGER.md
 OUTSTANDING.md
+/DECISIONS.md
+/FINDINGS.md
+/MISSING.md
+# Prior-work PDF (carries its authors in the metadata); cite it, do not ship it.
+/2605.13305v2.pdf
 docs/cloud_plan.md
 scratch*
 **/A2_REPORT_*.md

@@ -1,0 +1,68 @@
+\section{Method}
+\label{sec:method}
+
+MPINSDE learns the It\^o SDE $dz = f_\theta(z)\,dt + g_\phi(z)\,dW_t$, minimising
+\begin{equation}
+  \mathcal{L} \;=\; \mathcal{L}_{\mathrm{data}}
+  \;+\; \lambda_{\mathrm{phys}}\,\mathcal{L}_{\mathrm{phys}}
+  \;+\; \lambda_{\mathrm{cont}}\,\mathcal{L}_{\mathrm{cont}}
+  \;+\; \lambda_{\mathrm{reg}}\,\lVert\theta\rVert_1 .
+  \label{eq:objective}
+\end{equation}
+Ablating the second and third terms yields the $2{\times}2$ of
+Section~\ref{sec:experiments}: \base{} (neither), \phys{}, \mic{}, \mpinsde{} (both).
+
+\paragraph{Model, well-posed by construction.}
+$f_\theta$ is an MLP with a soft output clamp $L\tanh(\cdot/L) + 0.01\,(\cdot)$;
+$g_\phi$ is a diagonal head $g_{\min} + \mathrm{softplus}(\cdot)$ whose trunk ends in
+$\tanh$, so every entry obeys $\lvert g_{ij}(z)\rvert \le g_{\min} +
+\mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ uniformly in $z$, and
+both coefficient maps are globally Lipschitz. Bounded, globally Lipschitz coefficients
+give a unique strong solution with no finite-time explosion \emph{at every value of}
+$(\theta,\phi)$ \citep{oksendal2003,karatzas1991} (Appendix~\ref{app:proofs}): there is
+no well-posedness penalty to tune, and the model logs its own constants per run. The
+price is a bias the experiments make visible: a bounded head cannot represent
+coefficients that keep growing with the state.
+
+\paragraph{Data term.}
+Pathwise squared error against a stochastic target is minimised by collapse: for
+independent same-law draws with total variance $V$,
+$\mathbb{E}\lVert X - \hat{X}\rVert^2 = 2V$ while the conditional mean attains $V$
+(Proposition~\ref{prop:factor2}, Appendix~\ref{app:proofs}), so a rollout MSE charges a
+calibrated model exactly the variance it got right and gradient descent shrinks
+$g_\phi$. We therefore use the Euler--Maruyama transition pseudo-likelihood, scoring
+consecutive observation pairs under
+$\mathcal{N}\!\big(z_k + f_\theta(z_k)\Delta,\; g_\phi g_\phi^\top(z_k)\,\Delta\big)$:
+it identifies drift and diffusion jointly and needs no rollout. Its $O(\Delta)$ bias in
+the recovered noise amplitude is stated with any $\sigma$ we report.
+
+\paragraph{Physics residual.}
+$\mathcal{L}_{\mathrm{phys}} = \tfrac12\big[\mathrm{MSE}(f_\theta,
+f_{\mathrm{phys}})\rvert_{\mathrm{pred}} + \mathrm{MSE}(f_\theta,
+f_{\mathrm{phys}})\rvert_{\mathrm{true}}\big]$, a drift residual over collocation states
+from the model's own rollout \emph{and} from the data, so it cannot be satisfied merely
+where the model happens to go. Where physics also constrains the noise ---
+fluctuation--dissipation, or the chemical Langevin equation's
+$gg^\top = S\,\mathrm{diag}\{h\}\,S^\top$ --- the anchor extends to a drift--diffusion
+consistency head; the experiments here use the drift residual
+(Section~\ref{sec:limitations}). A squared residual in state units shares no scale with
+a likelihood in nats, so $\lambda_{\mathrm{phys}}$ has no natural value ---
+Section~\ref{sec:experiments} shows this is a result, not a detail.
+
+\paragraph{Multiple-IC shooting, with distributional continuity.}
+MIC cells resample the training initial conditions every epoch --- half uniform over
+the training box, half log-uniform reaching small magnitudes --- and split each
+trajectory into $K=4$ shooting segments. A segment ends at a \emph{random variable}, so
+stitching it pointwise to one observed state reproduces the collapse pathology of
+Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
+scores the segment endpoint under a linear-noise-approximation transition density, the
+established stochastic multiple-shooting treatment \citep{mss}.
+
+\paragraph{Term weighting, and a guard on the diffusion.}
+$\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (gradient-balancing a deliberately
+negligible penalty asks the optimiser to make it matter, which we measured crippling
+the plain baseline); $\lambda_{\mathrm{cont}}$ is gradient-norm balanced;
+$\lambda_{\mathrm{phys}}$ is pinned and \emph{swept}. $\mathbb{E}\lVert g_\phi\rVert$
+is logged every epoch of every run, and monotone decay toward the representable floor
+--- the signature of variance collapse --- is registered as disqualifying that run's
+claims, not as a diagnostic to consult at our discretion.

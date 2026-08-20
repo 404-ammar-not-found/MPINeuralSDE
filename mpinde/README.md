@@ -1,99 +1,147 @@
-# mpinde
+# MPINSDE — physics-informed multiple-shooting neural SDEs, and what held-out initial conditions test
 
-Physics-informed, multiple-shooting neural differential equations — deterministic and stochastic,
-on one shared core.
+Anonymous code and data release for the NeurIPS 2026 workshop submission *MPINSDE: Physics-Informed
+Multiple-Shooting Neural Stochastic Differential Equations, and What Held-Out Initial Conditions
+Actually Test*. The package learns an Itô SDE `dz = f_θ(z,t) dt + g_φ(z,t) dW_t` from trajectories
+with a physics residual on the drift and a multiple-initial-condition (MIC) multiple-shooting
+curriculum, and scores the four cells of the 2×2 ablation (NeuralSDE / +phys / +MIC / MPINSDE) on
+held-out initial conditions stratified by distance from the training support. Everything the paper
+reports is regenerated from `results/` by the commands in [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 
-**The method, the experimental design and the commands to run are documented in the
-[repository README](../README.md).** This file is the package-level reference.
+## Installation
 
-Two method packages live here:
+Python 3.12 (tested: 3.12.13); CPU is sufficient — nothing here needs a GPU.
 
-- **MPINeuralSDE** (`src/mpinde/sde/`) — the contribution. Learn an Itô SDE
-  `dz = f_θ(z,t) dt + g_φ(z,t) dW_t` from trajectories, with a physics anchor that constrains
-  **both** the drift and the noise, plus multiple-initial-condition (MIC) multiple shooting.
-- **MPINeuralODE** (`src/mpinde/ode/`) — the published deterministic predecessor, present as a
-  required baseline and as the `σ → 0` limit the stochastic stack is checked against. It is not a
-  research target here and its results are not re-derived.
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-lock.txt     # exact versions the numbers were produced with
+pip install -e ".[dev]"                  # the package + pytest/ruff/mypy
+```
 
-Both are described by the same `BaseSystem` ABC and integrated through the same `Solver`
-interface. That is what makes the two correctness gates real differential tests rather than
-tautologies.
+`pyproject.toml` carries the lower bounds (`torch>=2.0`, `torchsde>=0.2.6`, `torchdiffeq>=0.2.3`,
+`numpy`, `scipy`, `POT`, `matplotlib`); `requirements-lock.txt` is the pinned superset
+(torch 2.13.0, torchsde 0.2.6, torchdiffeq 0.2.5, numpy 2.5.1, scipy 1.18.0, matplotlib 3.11.1).
 
-## Layout
+## Quickstart: smoke test (≈ 25 s on a laptop CPU)
+
+```bash
+pytest tests/test_smoke_pipeline.py -q
+```
+
+It (i) rebuilds every shipped run directory's configuration from `configs/extrapolation.py` and
+checks the hash in the directory name, and (ii) trains the baseline and MPINSDE for 6 epochs on a
+short horizon into a temporary directory, writes the shard JSON the tables are built from, and draws
+Figure 1 from those checkpoints. The same thing by hand:
+
+```bash
+python scripts/run_extrapolation.py --epochs 6 --seeds 0 --cells NeuralSDE MPINeuralSDE --t1 2 \
+    --n-ics 4 --n-paths 4 --weighting pinned_phys --lambda-phys 0.01 \
+    --runs-root /tmp/smoke/runs --ledger /tmp/smoke/LEDGER.md --out /tmp/smoke/shard.json
+```
+
+The full test suite (`pytest`, ≈ 2 min) includes the two correctness gates (analytic OU; `g = 0`
+recovers the ODE stack) and SymPy checks of every system's derivations.
+
+## Repository layout
 
 ```
+configs/extrapolation.py   the paper's configuration: the four cells and build_cfg (nothing hardcoded in the runner)
+configs/exp1_sanity.py     registered Experiment-1 config (programme, not the paper)
+configs/legacy/            superseded pilot config (kept for the record)
 src/mpinde/
-├── core/          the ODE↔SDE contract and everything both stacks share
-│   ├── protocols.py   System / Loss / Metric / Solver ABCs; shape and Itô conventions
-│   ├── config.py      frozen hashable dataclasses; one config → one run directory
-│   ├── nets.py        MLP drift field, diffusion heads, output wrappers
-│   ├── seeding.py     one call seeds torch/numpy/Brownian; named entropy streams
-│   ├── ic_samplers.py MIC initial-condition distributions, shared by both stacks
-│   ├── weighting.py   λ balancing: fixed, GradNorm, NTK, uncertainty
-│   └── ledger.py      run directories, git SHA capture, config serialisation
-├── ode/           model, losses, torchdiffeq wrappers, train
-├── sde/           model, torchsde wrappers, brownian.py (common random numbers), train
-│   └── losses/      data_.py, physics.py, continuity.py
-├── systems/       ode/ (pendulum, lorenz63, fitzhugh_nagumo)
-│                  sde/ (ou, double_well_2d, double_well_multiplicative,
-│                        chemical_langevin, stochastic_van_der_pol)
-├── metrics/       deterministic, distributional, calibration, rare_events, thermo
-├── baselines/     external comparisons (registered; not yet implemented)
-└── experiments/   grid, evaluation, exp1_sanity, exp2_pilot, exp3_full, power, costing
-
-configs/           the entry configuration per experiment stage; nothing hardcoded. Grid and
-                   pilot configurations are derived from grid.Cell.config(), not stored.
-tests/             18 modules, including both gates and the SymPy derivation checks
-scripts/           run_exp1, run_exp2, run_exp3, probe_throughput, build_tables
+  core/        config (frozen, hashed), nets, seeding (named entropy streams), IC samplers, λ weighting, ledger
+  sde/         model, torchsde wrappers, Brownian CRN, train loop, losses/ (data, physics, continuity)
+  ode/         the σ→0 deterministic stack (Gate-2 fixture; not trained by the paper)
+  systems/     sde/ (double_well_2d = the paper's testbed; ou, chemical_langevin, … = gates/programme), ode/
+  metrics/     deterministic (axis 1, used), distributional / calibration / rare_events / thermo (six-axis, unused here)
+  experiments/ evaluation (strata), power (paired tests, Holm), grid / exp1–3 / costing (registered programme)
+scripts/
+  run_extrapolation.py     trains one (cell, seed, λ) shard and scores the strata   ← the paper's driver
+  run_queue.sh             drains a job file of shards (how the sweep was run)
+  eval_transient.py, gnorm_report.py, probe_support_occupancy.py   eval-only derived artefacts from checkpoints
+  sweep_report.py          the statistics (paired gaps, floors, Holm) — stdout
+  build_workshop_table.py, build_robustness_table.py, fig_workshop_setup.py, fig_workshop_sweep.py   paper tables/figures
+  run_exp1/2/3.py, build_tables.py, probe_*.py   registered programme (not used by the paper)
+  legacy/                  superseded by the above (kept, not maintained)
+results/     IMMUTABLE: what the paper reads (see below); ≈ 64 MB, 420 files
+runs/        raw outputs of new runs (gitignored)
+paper/       LaTeX source; every number-bearing .tex file in it is generated
+tests/       the suite; tests/test_smoke_pipeline.py is the reviewer smoke test
+docs/        REPRODUCE.md, MISSING.md, CHECKLIST.md, overview.md (programme), preregistration.md, design-decisions.md
 ```
 
-## Install
+### What `results/` contains (and its naming schema)
+
+A curated, byte-for-byte copy of the run outputs the paper reads — nothing is edited, nothing else
+is added. Per-run directories are named `extrap.<cell>-<sha256(config)[:12]>-<seed>` (the hash
+is over the full `RunConfig`; `config.json`, `meta.json`, `metrics.json`, `history.json`,
+`best.pt`, `grad_snr.json`, `g_norm_trajectory.json` inside). Method and seed are in the name;
+λ_phys and the system are in `config.json`. Sweep shards are `results/<tag>/<cell, '+'→'_'>.s<seed>.json`
+with tag ∈ {`conv3000` (λ_phys = 1.0), `lam0.01`, `lam0.1`, `lam10`}. Derived, eval-only
+artefacts: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json`. The two
+λ-independent cells (NeuralSDE, +MIC) are trained once and reused across arms by `(cell, seed)`
+(`--reuse`). On disk: `conv3000/` 20 shards (4 cells × seeds 0–4), `lam0.01/` 30 shards (MPINSDE
+and +phys seeds 0–9; NeuralSDE and +MIC seeds 5–9, with 0–4 reused from `conv3000`), `lam0.1/`
+2 shards (+phys seeds 0–1), `lam10/` empty — the λ = 0.1 arm is incomplete and the λ = 10 arm was
+not run; both are reported as such in the paper (Table 1 caption), never filled.
+
+## Reproducing the paper
+
+One command per artefact, all from the repository root, all reading `results/` — see
+[`docs/REPRODUCE.md`](docs/REPRODUCE.md) for the full artefact → command table with runtimes.
+In short:
 
 ```bash
-pip install -e ".[dev]"          # from this directory
-uv pip install -e ".[dev]"       # or with uv
+python scripts/build_workshop_table.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 \
+    --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 \
+    --runs-root results --out paper                       # table1/2, transient, gnorm tables, numbers.tex
+python scripts/build_robustness_table.py --runs-root results --out paper/robustness_table.tex
+python scripts/fig_workshop_sweep.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 \
+    --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 --out paper/figures/fig_sweep.pdf
+python scripts/fig_workshop_setup.py --mpinsde results/extrap.MPINeuralSDE-4033bdca050c-0 \
+    --baseline results/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf
+cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex
 ```
 
-Dependencies: `torch`, `torchsde`, `torchdiffeq`, `numpy`, `scipy`, `POT`, `matplotlib`. JAX is
-not used. `sigkernel` is declared as the optional `sig` extra to put the dependency decision on
-the record; it is not installed. It has no PyPI release at all and installs only from its git URL,
-which is outside this repository's PyPI-only dependency policy.
+The generated `.tex` files are committed; rebuilding them from `results/` reproduces them exactly
+except for the provenance stamp in the header comment.
 
-## Tests
+## Running the λ_phys sweep (retraining)
 
 ```bash
-pytest                                    # the whole suite — this is the gate
-pytest tests/test_gate1_ou.py tests/test_gate2_limit.py -v
-MPINDE_TEST_SEED=7 pytest                 # permuted collection order and re-seeded RNGs
-pytest -m 'not slow'                      # development shortcut, ~35 s cheaper, NOT the gate
-ruff check src tests
-mypy src
+cat > jobs.txt <<'JOBS'
+conv3000 NeuralSDE 0 -
+conv3000 MPINeuralSDE 0 -
+lam0.01 MPINeuralSDE 0 0.01
+JOBS
+JOBS=jobs.txt SLOTS=7 EPOCHS=3000 bash scripts/run_queue.sh    # job line: <tag> <cell> <seed> <lambda_phys|->
+python scripts/sweep_report.py --arm 0.01=runs/lam0.01 --arm 1.0=runs/conv3000 --reuse runs/conv3000
 ```
 
-Every test runs on CPU in seconds and is deterministic given a seed. Anything longer is marked
-`@pytest.mark.slow`, which does *not* remove it from the default selection —
-`tests/test_selfchecks.py` fails if the default selection ever becomes a strict subset of the
-suite, and `tests/test_conftest_ordering.py` fails if `MPINDE_TEST_SEED` stops permuting
-collection order. Both are subprocess collections, so they fail when the mechanism is unwired
-rather than merely misconfigured.
+`-` means the CoreConfig default λ_phys = 1.0. Each shard is one process
+(`OMP_NUM_THREADS=2`); measured wall-clock per 3000-epoch shard on the uncontended run
+(`results/conv3000/*.json`, field `seconds`, medians): NeuralSDE 22 min, +phys 63 min, +MIC 67 min,
+MPINSDE 111 min. Resume is by artefact: an existing shard JSON is skipped.
 
-`filterwarnings` promotes `RuntimeWarning` **and** `UserWarning` to errors: `torchsde` signals an
-out-of-span Brownian query as a `UserWarning` and then silently clamps it.
+## Known limitations
 
-## Conventions
+- **Seeds / arms.** λ_phys = 0.01 has n = 10 seeds, λ_phys = 1.0 has n = 5, λ_phys = 0.1 is
+  incomplete (2 of 10 shards, `results/lam0.1/`), λ_phys = 10 was not run (`results/lam10/` is
+  empty). The paper reports the incomplete arms as incomplete.
+- **One testbed, one axis.** Only the Tier-1 double well and the axis-1 held-out-IC error were
+  run at paper grade; the six-axis evaluator, the other testbeds and the external baselines in
+  `docs/overview.md` are implemented but not part of the reported study.
+- **Provenance of the shipped runs.** They were produced on a remote Linux CPU host from a
+  non-git copy of the tree: each `meta.json` records `git.sha = "unavailable"`, and the host's
+  CPU model and thread count are not recorded. Re-training reproduces the *procedure* and the
+  seeds; bitwise-identical losses across machines are not promised (see REPRODUCE.md).
+- **Diffusion recovery is a scalar** (Frobenius norm of `g_φ` at the evaluated checkpoint,
+  `results/gnorm_lam0.01.json`), not per component.
 
-Three, all enforced in `core/protocols.py` and all repository-wide:
+See [`docs/MISSING.md`](docs/MISSING.md) for the full list of what is not in this repository and
+what is still pending.
 
-1. **Shapes are time-first `(T, B, D)`.** `z0` is `(B, D)`, `ts` is `(T,)`, output is `(T, B, D)`
-   with `out[0] == z0` exactly. Both `torchdiffeq` and `torchsde` return time-first, so this needs
-   zero permutes in either stack — a batch-first convention would require a transpose in exactly
-   one of them, which is the asymmetry Gate 2 exists to catch.
-2. **Itô is the default.** Every system, loss and metric is written in the Itô convention unless
-   its docstring says otherwise. In `torchsde` only `euler`, `milstein` (Itô variant) and `srk` are
-   Itô schemes; every other method — `reversible_heun`, `midpoint`, `heun`, `euler_heun`,
-   `log_ode` — is Stratonovich-**only**, and pairing one with `sde_type="ito"` is a silent
-   convention error, not a solver preference. Spell the log-ODE scheme `log_ode`, not
-   `log_ode_midpoint`: `torchsde` dispatches on the *value* of `settings.METHODS.log_ode_midpoint`,
-   which is `'log_ode'`, so the longer spelling is the one string in that table that never runs.
-3. **Monte-Carlo error is mandatory, not decorative.** `MetricResult` has no default for
-   `mc_stderr`. A difference below Monte-Carlo error is a null result and is reported as one.
+## License
+
+MIT — see [LICENSE](LICENSE). Anonymised for review; `CITATION.cff` will carry the authors in
+the camera-ready version.

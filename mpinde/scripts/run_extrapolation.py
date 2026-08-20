@@ -38,17 +38,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import torch
 
-from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
+from mpinde.core.config import RunConfig
 from mpinde.core.ic_samplers import IC_REGIONS, HalfSpaceSampler, MICSampler, UniformSampler
 from mpinde.core.ledger import LEDGER_PATH, RUNS_ROOT, open_run
-from mpinde.core.protocols import ICRegionName
 from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.experiments.evaluation import (
     EXTRAP_CEILING_DT,
@@ -64,43 +63,10 @@ from mpinde.sde.solvers import SDESolver
 from mpinde.sde.train import train
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-#: The four cells of the 2x2, as (label, physics anchor, MIC).  ``phys=None`` means the
-#: physics term is absent from the objective, not merely down-weighted.
-CELLS: tuple[tuple[str, str | None, bool], ...] = (
-    ("NeuralSDE", None, False),
-    ("NeuralSDE+phys", "drift", False),
-    ("NeuralSDE+MIC", None, True),
-    ("MPINeuralSDE", "drift", True),
-)
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_REPO_ROOT))  # configs/ is a plain directory, not a package
 
-
-def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int,
-              ic_region: ICRegionName, n_ics: int, n_paths: int,
-              dt_eval: float, weighting: str = "gradnorm",
-              device: str = "cpu", lambda_phys: float | None = None) -> RunConfig:
-    """One cell's config.  Everything not named by the cell is a dataclass default."""
-    return RunConfig(
-        name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}"),
-        method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
-                else "NeuralSDE+MIC" if mic else "NeuralSDE"),
-        system="double_well_2d",
-        notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
-        core=replace(
-            CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
-            mic=mic, ic_sampler="mic" if mic else "uniform",
-            ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
-            device=device,
-        ),
-        sde=replace(
-            SDEConfig(), data_loss="em_nll", continuity_loss="lna",
-            physics_anchor=phys or "drift",
-            lambda_phys=0.0 if phys is None else (
-                SDEConfig().lambda_phys if lambda_phys is None else lambda_phys),
-            weighting="gradnorm" if weighting == "pinned_phys" else weighting,
-            pinned_terms=(("reg", "phys") if weighting == "pinned_phys" else ("reg",)),
-        ),
-        eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
-    )
+from configs.extrapolation import CELLS, build_cfg  # noqa: E402
 
 
 def sampler_for(cfg: RunConfig) -> Any:
@@ -206,6 +172,9 @@ def main(argv: list[str] | None = None) -> int:
                          "paper (arXiv:2605.13305 Table II) swept this over [0.1, 100] "
                          "and found 10 optimal with the HIGHEST sensitivity of any "
                          "hyperparameter; the SDE port has never swept it.")
+    ap.add_argument("--t1", type=float, default=None,
+                    help="training horizon override (smoke test only; the paper uses the "
+                         "CoreConfig default)")
     ap.add_argument("--out", default="runs/extrapolation.json")
     ap.add_argument("--runs-root", default=str(RUNS_ROOT))
     ap.add_argument("--ledger", default=str(LEDGER_PATH))
@@ -220,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
                       n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
                       weighting=args.weighting, device=args.device,
-                      lambda_phys=args.lambda_phys)
+                      lambda_phys=args.lambda_phys, t1=args.t1)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -238,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
                             ic_region=args.ic_region, n_ics=args.n_ics,
                             n_paths=args.n_paths, dt_eval=args.dt_eval,
                             weighting=args.weighting, device=args.device,
-                            lambda_phys=args.lambda_phys)
+                            lambda_phys=args.lambda_phys, t1=args.t1)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,
