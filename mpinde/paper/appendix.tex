@@ -3,29 +3,356 @@
 \section{Proofs}
 \label{app:proofs}
 
-\begin{proof}[Proof sketch of the well-posedness claim (\S\ref{sec:method})]
-The drift wrapper $x \mapsto L\tanh(x/L) + 0.01x$ is globally Lipschitz with linear
-growth; the diffusion head composes affine maps, $\tanh$, and softplus, all globally
-Lipschitz, and its trunk's terminal $\tanh$ bounds the final layer's input in
-$[-1,1]^h$, so every entry is bounded by
-$g_{\min} + \mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ (H\"older's
-inequality on the unit sup-norm ball, then monotonicity of softplus). Globally Lipschitz
-coefficients of linear growth give existence and uniqueness of a strong solution without
-finite-time explosion \citep[Thm.~5.2.1]{oksendal2003}\citep[\S5.2]{karatzas1991}, with
-no condition on the parameter values.
+Throughout, $\lVert\cdot\rVert$ is the Euclidean norm on vectors and the Frobenius norm on
+matrices, $\lVert\cdot\rVert_{\mathrm{op}}$ the operator (spectral) norm, and
+$(\Omega,\mathcal{F},(\mathcal{F}_t),\mathbb{P})$ a filtered probability space carrying an
+$m$-dimensional Brownian motion $W$. The results are stated for the architecture that was
+trained (Section~\ref{sec:method}): the drift is $f_\theta = \Phi_L \circ h_\theta$ with
+$h_\theta$ a fully connected network with $\tanh$ activations and $\Phi_L(u) = L\tanh(u/L)
++ \epsilon u$ applied componentwise ($L = 20$, $\epsilon = 0.01$); the diffusion is the
+diagonal head $g_\phi(x) = \mathrm{diag}\big(g_{\min} + \mathrm{softplus}(A\,k_\phi(x) +
+b)\big)$, where $k_\phi: \mathbb{R}^d \to [-1,1]^h$ is a $\tanh$ network whose last layer is
+a $\tanh$, $A \in \mathbb{R}^{d\times h}$, $b \in \mathbb{R}^d$, $g_{\min} > 0$.
+
+\subsection{Well-posedness by architecture}
+
+\begin{lemma}[Lipschitz and growth constants of the coefficient networks]
+\label{lem:lip}
+Let $h(x) = W_n \sigma(W_{n-1} \cdots \sigma(W_1 x + c_1) \cdots + c_{n-1}) + c_n$ with
+$\sigma = \tanh$ applied componentwise. Then
+\begin{enumerate}
+\item[(i)] $h$ is globally Lipschitz with $\mathrm{Lip}(h) \le \prod_{i=1}^n
+\lVert W_i\rVert_{\mathrm{op}}$, and of linear growth: $\lVert h(x)\rVert \le C_h(1 +
+\lVert x\rVert)$ for some $C_h < \infty$ depending only on the weights;
+\item[(ii)] $\Phi_L$ is globally Lipschitz with constant $1+\epsilon$ and $\lVert
+\Phi_L(u)\rVert \le L\sqrt{d} + \epsilon\lVert u\rVert$; hence $f_\theta = \Phi_L\circ
+h_\theta$ is globally Lipschitz with $\mathrm{Lip}(f_\theta) \le (1+\epsilon)\prod_i
+\lVert W_i\rVert_{\mathrm{op}}$ and of linear growth;
+\item[(iii)] every entry of $g_\phi$ satisfies $g_{\min} < (g_\phi)_{ii}(x) \le g_{\min} +
+\mathrm{softplus}\big(\max_i (\lVert A_{i\cdot}\rVert_1 + |b_i|)\big) =: \bar g$ for all
+$x$, and $g_\phi$ is globally Lipschitz with $\mathrm{Lip}(g_\phi) \le
+\lVert A\rVert_{\mathrm{op}} \prod_j \lVert W^{(k)}_j\rVert_{\mathrm{op}}$, the product
+running over the linear layers of $k_\phi$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) $\tanh$ is $1$-Lipschitz ($|\tanh'| = \mathrm{sech}^2 \le 1$) and so is its
+componentwise application; an affine map $x \mapsto W x + c$ is $\lVert
+W\rVert_{\mathrm{op}}$-Lipschitz; Lipschitz constants multiply under composition. For the
+growth bound, $\lVert h(x)\rVert \le \lVert h(x) - h(0)\rVert + \lVert h(0)\rVert \le
+\mathrm{Lip}(h)\lVert x\rVert + \lVert h(0)\rVert$, so $C_h = \max(\mathrm{Lip}(h), \lVert
+h(0)\rVert)$ works.
+(ii) $\Phi_L'(u) = \mathrm{sech}^2(u/L) + \epsilon \in (\epsilon, 1+\epsilon]$
+componentwise, so by the mean value theorem $\Phi_L$ is $(1+\epsilon)$-Lipschitz; $|L
+\tanh(u/L)| \le L$ gives the growth bound. The composition claims follow from (i).
+(iii) The last layer of $k_\phi$ is a $\tanh$, so $k_\phi(x) \in [-1,1]^h$ and by H\"older's
+inequality on the unit $\ell_\infty$ ball, $|(A k_\phi(x) + b)_i| \le \lVert A_{i\cdot}
+\rVert_1 + |b_i|$. Softplus is increasing and strictly positive, giving the two-sided bound
+with the strict lower inequality because $\mathrm{softplus}(r) > 0$ for every finite $r$.
+Softplus is $1$-Lipschitz ($0 < \mathrm{softplus}' = \mathrm{sigmoid} < 1$), $x \mapsto
+\mathrm{diag}(x)$ is an isometry onto its image in Frobenius norm, and the rest is (i).
+\end{proof}
+
+\begin{theorem}[Strong well-posedness at every parameter value]
+\label{thm:wellposed}
+For every $(\theta,\phi)$ and every $\mathcal{F}_0$-measurable $X_0$ with
+$\mathbb{E}\lVert X_0\rVert^2 < \infty$, the SDE $dX_t = f_\theta(X_t)\,dt + g_\phi(X_t)\,
+dW_t$ has a unique $t$-continuous strong solution on $[0,\infty)$, adapted to the filtration
+of $(X_0, W)$, with $\mathbb{E}\int_0^T \lVert X_t\rVert^2\,dt < \infty$ for every $T$; in
+particular there is no finite-time explosion. The constants $\mathrm{Lip}(f_\theta)$,
+$\mathrm{Lip}(g_\phi)$ and $\bar g$ of Lemma~\ref{lem:lip} are computable from the weights
+and are the per-run certificate logged by the implementation.
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:lip} there are constants $K, C$ with $\lVert f_\theta(x) -
+f_\theta(y)\rVert + \lVert g_\phi(x) - g_\phi(y)\rVert \le K\lVert x - y\rVert$ and $\lVert
+f_\theta(x)\rVert + \lVert g_\phi(x)\rVert \le C(1 + \lVert x\rVert)$ for all $x, y$
+(boundedness of $g_\phi$ gives its linear growth trivially). These are exactly the global
+Lipschitz and linear-growth hypotheses of the It\^o existence and uniqueness theorem
+\citep[Thm.~5.2.1]{oksendal2003}, see also \citep[\S5.2]{karatzas1991}, which yields a
+unique strong solution with the stated moment bound on every $[0,T]$; non-explosion is the
+existence on $[0,T]$ for every $T$. No hypothesis involves the numerical values of the
+weights, so the conclusion holds for every reachable parameter value, and the constants are
+those of Lemma~\ref{lem:lip}.
+\end{proof}
+
+\subsection{Pathwise squared error against an independent realisation is minimised by collapse}
+
+\begin{proposition}[general form of Proposition~\ref{prop:factor2}]
+\label{prop:collapse-general}
+Let $X$ be an $\mathbb{R}^d$-valued random variable with $\mathbb{E}\lVert X\rVert^2 <
+\infty$, mean $\mu$ and total variance $V = \mathbb{E}\lVert X - \mu\rVert^2$. Let $\hat X$
+be any $\mathbb{R}^d$-valued random variable \emph{independent} of $X$ with $\mathbb{E}\lVert
+\hat X\rVert^2 < \infty$, mean $m$ and total variance $\hat V$. Then
+\[
+  \mathbb{E}\lVert X - \hat X\rVert^2 \;=\; V + \hat V + \lVert \mu - m\rVert^2 .
+\]
+Consequently $\inf_{\hat X \perp X}\mathbb{E}\lVert X - \hat X\rVert^2 = V$, attained if and
+only if $\hat X = \mu$ almost surely, and an independent draw from the law of $X$ attains
+$2V$.
+\end{proposition}
+
+\begin{proof}
+Write $X - \hat X = (X - \mu) - (\hat X - m) + (\mu - m)$ and expand the square. The three
+squared terms have expectations $V$, $\hat V$ and $\lVert\mu - m\rVert^2$. The cross term
+$\mathbb{E}\langle X - \mu, \hat X - m\rangle$ vanishes by independence and
+$\mathbb{E}[X-\mu] = 0$; the cross terms with the constant $\mu - m$ vanish because $X -
+\mu$ and $\hat X - m$ are centred. The displayed identity follows. Since $\hat V \ge 0$ and
+$\lVert\mu - m\rVert^2 \ge 0$, the infimum is $V$, attained iff $\hat V = 0$ and $m = \mu$,
+i.e.\ iff $\hat X = \mu$ a.s. For $\hat X \sim X$ independent, $\hat V = V$ and $m = \mu$.
 \end{proof}
 
 \begin{proof}[Proof of Proposition~\ref{prop:factor2}]
-$\mathbb{E}\lVert X - \hat{X}\rVert^2
-= \mathbb{E}\lVert (X-\mu) - (\hat{X}-\mu)\rVert^2
-= \mathbb{E}\lVert X-\mu\rVert^2 + \mathbb{E}\lVert \hat{X}-\mu\rVert^2 = 2V$,
-the cross term vanishing by independence.
+The case $\hat X \sim X$ of Proposition~\ref{prop:collapse-general}.
 \end{proof}
 
-A correctly calibrated stochastic model is therefore charged exactly the variance it
-represents correctly, so gradient descent on a rollout MSE shrinks $g_\phi$; the same
-argument applies to a pointwise shooting-continuity penalty, which is why
-Section~\ref{sec:method}'s continuity term is a transition density.
+\begin{corollary}[rollout MSE and pointwise shooting continuity reward collapse]
+Let the target be a trajectory $(X_{t_k})_k$ of an SDE with non-degenerate diffusion and
+let the model produce a trajectory $(\hat X_{t_k})_k$ driven by noise independent of the
+target's. Then for each $k$, among all models whose $\hat X_{t_k}$ is independent of
+$X_{t_k}$, the squared error $\mathbb{E}\lVert X_{t_k} - \hat X_{t_k}\rVert^2$ is minimised
+by a model whose $\hat X_{t_k}$ is deterministic, and a model that reproduces the law of
+$X_{t_k}$ pays twice the minimum. The same holds for a shooting-continuity penalty that
+scores a segment endpoint against a single observed state.
+\end{corollary}
+
+\begin{proof}
+Apply Proposition~\ref{prop:collapse-general} at each $k$ with $X = X_{t_k}$ and $\hat X =
+\hat X_{t_k}$; for the continuity penalty, take $X$ the observed state at the segment
+boundary and $\hat X$ the segment endpoint.
+\end{proof}
+
+\subsection{Under common random numbers the strong error is minimised by the truth and penalises collapse}
+\label{app:crn}
+
+\begin{proposition}[CRN strong error]
+\label{prop:crn}
+Let $f, g$ and $\hat f, \hat g$ be globally Lipschitz, let $X$ solve $dX = f(X)\,dt +
+g(X)\,dW$ and $\hat X$ solve $d\hat X = \hat f(\hat X)\,dt + \hat g(\hat X)\,dW$ with the
+\emph{same} Brownian motion $W$ and the same initial condition $x_0$, and let $e_t = X_t -
+\hat X_t$ be the common-random-numbers error on $[0,T]$.
+\begin{enumerate}
+\item[(i)] If $(\hat f, \hat g) = (f, g)$ then $e \equiv 0$ almost surely.
+\item[(ii)] If $\hat g \equiv 0$ (a collapsed model, with any drift $\hat f$) and
+$\mathbb{P}\big(\int_0^T \lVert g(X_s)\rVert^2\,ds > 0\big) > 0$, then $\mathbb{P}(\sup_{t
+\le T}\lVert e_t\rVert > 0) > 0$ and $\int_0^T \mathbb{E}\lVert e_t\rVert^2\,dt > 0$.
+\item[(iii)] (Ornstein--Uhlenbeck) For $f(x) = -\kappa x$, $g \equiv \sigma$ on $\mathbb{R}$
+and the collapsed model $\hat f = f$, $\hat g = 0$: $\mathbb{E}\,e_t^2 = \sigma^2(1 -
+e^{-2\kappa t})/(2\kappa)$, which increases to the stationary variance $V = \sigma^2/(2\kappa)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) Under global Lipschitz coefficients pathwise uniqueness holds \citep[Thm.~5.2.1]{oksendal2003}:
+two solutions driven by the same $W$ from the same initial condition are indistinguishable.
+(ii) Subtracting the two equations,
+\[
+  e_t = \int_0^t \big(f(X_s) - \hat f(\hat X_s)\big)\,ds + M_t, \qquad
+  M_t := \int_0^t g(X_s)\,dW_s .
+\]
+$M$ is a continuous local martingale with quadratic variation $\langle M\rangle_t = \int_0^t
+\lVert g(X_s)\rVert^2\,ds$ \citep[\S3.2]{karatzas1991}. Suppose, for contradiction, that
+$e \equiv 0$ a.s.\ on $[0,T]$. Then $M_t = -\int_0^t (f(X_s) - \hat f(\hat X_s))\,ds$ is a
+continuous process of finite variation on $[0,T]$ (the integrand is continuous in $s$, hence
+bounded on $[0,T]$ pathwise). A continuous local martingale of finite variation is
+indistinguishable from its initial value \citep[\S1.5]{karatzas1991}, so $M \equiv 0$
+and hence $\langle M\rangle_T = 0$ a.s., i.e.\ $\int_0^T \lVert g(X_s)\rVert^2\,ds = 0$
+a.s., contradicting the hypothesis. Therefore $\mathbb{P}(\sup_t\lVert e_t\rVert > 0) > 0$.
+Since $e$ is continuous, $\{\sup_t \lVert e_t\rVert > 0\} = \{\int_0^T \lVert e_t\rVert^2\,dt
+> 0\}$, and a non-negative random variable that is positive with positive probability has
+positive expectation; by Tonelli, $\int_0^T\mathbb{E}\lVert e_t\rVert^2\,dt =
+\mathbb{E}\int_0^T \lVert e_t\rVert^2\,dt > 0$.
+(iii) Here $de_t = -\kappa e_t\,dt + \sigma\,dW_t$, $e_0 = 0$, so $e$ is itself an OU
+process started at $0$: $e_t = \sigma\int_0^t e^{-\kappa(t-s)}\,dW_s$, and the It\^o
+isometry gives $\mathbb{E}e_t^2 = \sigma^2\int_0^t e^{-2\kappa(t-s)}\,ds = \sigma^2(1 -
+e^{-2\kappa t})/(2\kappa)$.
+\end{proof}
+
+\begin{remark*}
+Propositions~\ref{prop:collapse-general} and~\ref{prop:crn} are not in tension: the first
+concerns a predictor \emph{independent} of the target (a model rollout with its own noise,
+or a training objective against observed data), the second a model driven by the
+\emph{same} Brownian path. Against an independent draw the deterministic mean is optimal
+and a same-law draw pays $2V$; under common random numbers the true coefficients attain
+zero error and a collapsed model pays a strictly positive error, equal to $V$ in the
+Ornstein--Uhlenbeck limit. This is why the paper rejects rollout MSE as a \emph{training}
+objective (Proposition~\ref{prop:factor2}) while using the CRN strong error as a
+\emph{measurement}, and why the baseline's under-estimated diffusion and worse CRN error in
+Section~\ref{sec:results} are the same finding seen twice.
+\end{remark*}
+
+\subsection{The Euler--Maruyama pseudo-likelihood is $O(\Delta)$-biased in the diffusion}
+\label{app:embias}
+
+\begin{assumption}
+\label{ass:em}
+$dX = f(X)\,dt + g\,dW$ on $\mathbb{R}^d$ with $g \in \mathbb{R}^{d\times m}$ constant,
+$G := gg^\top$, and $f \in C^2(\mathbb{R}^d;\mathbb{R}^d)$ with bounded first and second
+derivatives; $J := \nabla f$.
+\end{assumption}
+
+Under Assumption~\ref{ass:em} the solution has moments of all orders and
+$\mathbb{E}\lVert X_{t+s} - X_t\rVert^{2} \le C s$ for $s \le 1$, with $C$ depending only
+on the bounds \citep[Ch.~5]{karatzas1991}. The Euler--Maruyama transition pseudo-likelihood
+used in Section~\ref{sec:method} scores the increment $Y := X_{t+\Delta} - X_t -
+f(X_t)\Delta$ under $\mathcal{N}(0, G\Delta)$; with the drift known, its conditional maximum
+is the moment estimator $\hat G(x) := \mathbb{E}[Y Y^\top \mid X_t = x]/\Delta$.
+
+\begin{theorem}[diffusion bias of the EM pseudo-likelihood at the true drift]
+\label{thm:embias}
+Under Assumption~\ref{ass:em}, for every $x$,
+\[
+  \hat G(x) \;=\; G + \tfrac{\Delta}{2}\big(J(x)\,G + G\,J(x)^\top\big) + O(\Delta^{3/2}),
+\]
+with the constant in $O(\cdot)$ depending only on the bounds in Assumption~\ref{ass:em}. In
+particular for a contracting linear drift $f(x) = -\kappa x$ the leading bias is
+$-\kappa\Delta\,G$: the recovered diffusion is too small, by a fraction $\kappa\Delta$ of
+itself at first order.
+\end{theorem}
+
+\begin{proof}
+Take $t = 0$, $X_0 = x$. Write $Y = A + B$ with $A := \int_0^\Delta (f(X_s) - f(x))\,ds$
+and $B := g\,W_\Delta$. Then $\mathbb{E}[BB^\top] = G\Delta$ exactly, and
+\[
+  \mathbb{E}[YY^\top] = G\Delta + \mathbb{E}[AB^\top] + \mathbb{E}[BA^\top] +
+  \mathbb{E}[AA^\top].
+\]
+\emph{The term $AA^\top$.} By Cauchy--Schwarz and the Lipschitz bound $\lVert f(X_s) -
+f(x)\rVert \le \lVert J\rVert_\infty \lVert X_s - x\rVert$,
+$\mathbb{E}\lVert A\rVert^2 \le \Delta \int_0^\Delta \lVert J\rVert_\infty^2\,
+\mathbb{E}\lVert X_s - x\rVert^2\,ds \le C\Delta^3$, so $\lVert\mathbb{E}[AA^\top]\rVert =
+O(\Delta^3)$.
+\emph{The term $AB^\top$.} By It\^o's formula applied to $f \in C^2$,
+\[
+  f(X_s) - f(x) = \underbrace{\int_0^s \Big(J(X_u) f(X_u) + \tfrac12\,\mathrm{Tr}\big(G\,
+  \nabla^2 f(X_u)\big)\Big) du}_{R_s}
+  + \underbrace{\int_0^s J(X_u)\,g\,dW_u}_{N_s},
+\]
+with $\mathbb{E}\lVert R_s\rVert^2 \le C s^2$ (bounded integrand) and $N$ a square-integrable
+martingale. Hence $\mathbb{E}[AB^\top] = \int_0^\Delta \mathbb{E}[R_s B^\top]\,ds +
+\int_0^\Delta \mathbb{E}[N_s B^\top]\,ds$. For the first integral, Cauchy--Schwarz gives
+$\lVert\mathbb{E}[R_s B^\top]\rVert \le (\mathbb{E}\lVert R_s\rVert^2)^{1/2}(\mathbb{E}\lVert
+B\rVert^2)^{1/2} \le C s\,\Delta^{1/2}$, so the integral is $O(\Delta^{5/2})$. For the second,
+the It\^o isometry (cross-variation of two stochastic integrals against the same $W$) gives
+$\mathbb{E}[N_s W_\Delta^\top] = \mathbb{E}\int_0^s J(X_u)\,g\,du$, hence
+$\mathbb{E}[N_s B^\top] = \int_0^s \mathbb{E}[J(X_u)]\,G\,du$. Since $J$ is Lipschitz
+(bounded second derivative), $\lVert\mathbb{E}[J(X_u)] - J(x)\rVert \le C\,\mathbb{E}\lVert
+X_u - x\rVert \le C u^{1/2}$, so $\mathbb{E}[N_s B^\top] = s\,J(x)G + O(s^{3/2})$ and
+$\int_0^\Delta \mathbb{E}[N_s B^\top]\,ds = \tfrac{\Delta^2}{2} J(x) G + O(\Delta^{5/2})$.
+Collecting terms, $\mathbb{E}[YY^\top] = G\Delta + \tfrac{\Delta^2}{2}(J(x)G + GJ(x)^\top) +
+O(\Delta^{5/2})$, and dividing by $\Delta$ gives the claim. For $f(x) = -\kappa x$, $J = -\kappa
+I$ and $\tfrac{\Delta}{2}(JG + GJ^\top) = -\kappa\Delta G$.
+\end{proof}
+
+\begin{remark*}
+The remainder sharpens to $O(\Delta^2)$ under one more derivative ($f \in C^3_b$), and a
+state-dependent $g$ adds the generator term $\tfrac{\Delta}{2}\mathcal{L}G$ at the same order.
+The double well's cubic drift has unbounded derivatives, so the theorem applies to it only
+after the standard localisation (its solution has all moments and the expansion holds on
+compacts); the sign statement --- a drift that contracts toward the wells makes EM
+under-estimate the noise at first order --- is what the paper means by ``an $O(\Delta
+t_{\mathrm{obs}})$ bias in the recovered noise amplitude'', and is one reason a recovered
+$\sigma$ is reported with the bias stated.
+\end{remark*}
+
+\subsection{The exact references supplied by the double well}
+\label{app:exact}
+
+\begin{proposition}[stationary law, detailed balance, entropy production, FDT]
+\label{prop:exact}
+Let $dZ = -\nabla V(Z)\,dt + \sigma\,dW$ on $\mathbb{R}^d$ with $V \in C^2$, $\sigma > 0$
+constant, and $\mathcal{Z} := \int e^{-2V/\sigma^2}\,dx < \infty$. Then
+\begin{enumerate}
+\item[(i)] $\rho_\infty(x) := \mathcal{Z}^{-1} e^{-2V(x)/\sigma^2}$ is a stationary density:
+it solves the stationary Fokker--Planck equation $\nabla\!\cdot\! J[\rho] = 0$ with $J[\rho]
+:= -\nabla V\,\rho - \tfrac{\sigma^2}{2}\nabla\rho$;
+\item[(ii)] the stationary probability current vanishes identically, $J[\rho_\infty] \equiv
+0$ (detailed balance), and therefore the stationary entropy production rate
+$\dot S := \int J[\rho_\infty]^\top D^{-1} J[\rho_\infty]/\rho_\infty\,dx$, with $D =
+\tfrac{\sigma^2}{2} I$, is zero;
+\item[(iii)] the drift is the gradient of a potential, so its Jacobian $-\nabla^2 V$ is
+symmetric: the curl (antisymmetric part of the Jacobian) of the true drift is zero;
+\item[(iv)] in the overdamped-Langevin parametrisation $dZ = -\gamma^{-1}\nabla V\,dt +
+\sqrt{2 k_B T \gamma^{-1}}\,dW$ with $\gamma = 1$, the fluctuation--dissipation relation
+$gg^\top = 2k_BT\gamma^{-1} I$ is satisfied exactly by $k_B T = \sigma^2/2$, so the FDT
+residual of the true diffusion at that temperature is $0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i)--(ii) $\nabla\rho_\infty = -\tfrac{2}{\sigma^2}\nabla V\,\rho_\infty$, hence
+$J[\rho_\infty] = -\nabla V\rho_\infty + \nabla V\rho_\infty = 0$ pointwise, and a fortiori
+$\nabla\cdot J[\rho_\infty] = 0$, which is the stationary Fokker--Planck equation $\partial_t
+\rho = -\nabla\cdot J[\rho] = 0$. The entropy production functional is a non-negative
+integral of $J^\top D^{-1}J/\rho$ and vanishes when $J \equiv 0$.
+(iii) $\nabla(-\nabla V) = -\nabla^2 V$ is symmetric for $V \in C^2$ (Schwarz).
+(iv) With $\gamma = 1$, $gg^\top = \sigma^2 I = 2k_BT\,I$ iff $k_BT = \sigma^2/2$.
+\end{proof}
+
+The paper's double well, $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 + 4(x_1{-}x_2)^2\big)/4$, is
+$C^\infty$ and grows quartically, so $\mathcal{Z} < \infty$ and Proposition~\ref{prop:exact}
+supplies the exact $\rho_\infty$, the zero entropy-production target, the zero-curl target
+and the FDT temperature used as references in Table~\ref{tab:sixaxis}; the mean first-passage
+time is obtained by simulation of the true SDE, not in closed form.
+
+\subsection{The closure rule and the interaction contrast}
+
+\begin{lemma}[the registered ``beats both singles'' rule fires under pure additivity]
+\label{lem:additive}
+Let the (lower-is-better) score of the $2{\times}2$ be additive, $s(p, m) = \mu + a p + b m$
+for $p, m \in \{0, 1\}$ with $a, b < 0$ (each ingredient helps, neither interacts). Then
+\begin{gather*}
+  \Delta_{\mathrm{old}} := \min\{s(1,0), s(0,1)\} - s(1,1) = \min\{|a|, |b|\} > 0, \\
+  S := \big(s(1,0) + s(0,1)\big) - \big(s(1,1) + s(0,0)\big) = 0 .
+\end{gather*}
+\end{lemma}
+
+\begin{proof}
+$s(1,0) = \mu + a$, $s(0,1) = \mu + b$, $s(1,1) = \mu + a + b$, $s(0,0) = \mu$. Hence
+$\Delta_{\mathrm{old}} = \min\{a, b\} - a - b = -\max\{a, b\} = \min\{|a|, |b|\}$, which is
+strictly positive; and $S = (2\mu + a + b) - (2\mu + a + b) = 0$.
+\end{proof}
+
+Lemma~\ref{lem:additive} is why closure is tested by the interaction contrast $S$ and not by
+``the combination beats both single ingredients'': the latter is bounded away from zero by
+the weaker main effect whenever both ingredients help, with no interaction at all, and
+therefore cannot distinguish closure from additivity. Under additivity $S = 0$ on every
+scale on which the score is additive; the paper reports it on the raw and log scales, each
+of which catches the false-positive regime of the other.
+
+\subsection{Attainable $p$-values under the sign-flip test}
+
+\begin{lemma}[smallest attainable sign-flip and Holm-adjusted $p$]
+\label{lem:pmin}
+Let $d_1, \dots, d_n$ be paired per-seed differences, not all zero, and let the two-sided
+sign-flip permutation $p$-value be $p = 2^{-n}\,\#\{\varepsilon \in \{\pm 1\}^n : |\sum_i
+\varepsilon_i d_i| \ge |\sum_i d_i|\}$. Then $p \ge 2^{1-n}$, with equality if and only if
+all $d_i$ have the same sign and no proper sub-sum of the $|d_i|$ reaches $\sum_i|d_i|$ (in
+particular whenever all $d_i \ne 0$ share a sign). Consequently, over a family of $m$
+hypotheses each tested at $n$ seeds, the smallest Holm-adjusted $p$ is $\min(1, m\,2^{1-n})$.
+\end{lemma}
+
+\begin{proof}
+The sign vectors $\varepsilon = (1,\dots,1)$ and $\varepsilon = (-1,\dots,-1)$ both give
+$|\sum_i \varepsilon_i d_i| = |\sum_i d_i|$, so the counted set always has at least two
+elements and $p \ge 2\cdot 2^{-n}$. If all $d_i$ have the same sign, $|\sum_i d_i| = \sum_i
+|d_i|$ and any other $\varepsilon$ gives $|\sum_i \varepsilon_i d_i| < \sum_i |d_i|$ when
+every $d_i \neq 0$, so exactly two vectors are counted and $p = 2^{1-n}$. Conversely, if
+some $d_i$ have opposite signs then $|\sum_i d_i| < \sum_i |d_i|$, and flipping the sign of
+a smallest-magnitude term on the minority side does not decrease $|\sum_i\varepsilon_i d_i|$
+below $|\sum_i d_i|$ --- the counted set has more than two elements and $p > 2^{1-n}$. Holm's
+step-down procedure multiplies the $k$-th smallest of $m$ $p$-values by $m - k + 1$ and
+enforces monotonicity; the smallest adjusted value is therefore $m\,p_{(1)} \ge m\,2^{1-n}$,
+capped at $1$.
+\end{proof}
+
+For the paper's families this gives the numbers quoted in Sections~\ref{sec:protocol}
+and~\ref{sec:results}: $2^{1-5} = 0.0625$ and $15 \times 0.0625 = \HolmMinAttainable$ at
+$n=5$; $2^{1-10} \approx 0.00195$ and $15 \times 2^{-9} \approx \HolmMinAttainableAtTen$ at
+$n=10$ for the \FamilySize-hypothesis accuracy family; and $42 \times 2^{-9} \approx
+\SixHolmMinAttainable$ for the \SixFamilySize-test six-axis family.
 
 \section{The $\lambda_{\mathrm{phys}}$ artefact, per seed}
 \label{app:artefact}
