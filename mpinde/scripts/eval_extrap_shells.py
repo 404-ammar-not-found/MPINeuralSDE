@@ -15,6 +15,9 @@ shell, ``n_paths`` CRN paths per IC over ``[0, t1]`` at ``dt_eval``:
   share), and ``mse_full`` over all samples;
 * ``mse_step1`` -- strong error after ONE observation interval (``dt_obs``) from the shell ICs,
   i.e. extrapolation before any recovery;
+* ``train_occupancy`` (top level, per distinct training box) -- the share of (time x path)
+  samples of TRUE trajectories from ICs uniform in the training box whose sup-radius exceeds
+  each shell edge: which shells the training data can have visited at all;
 * ``drift_err`` -- RMS-relative drift error ``sqrt(E|f_theta-f|^2/E|f|^2)`` on a grid of
   states on the shell, ``sigma_err`` -- mean |g_theta - sigma| / sigma there, and
   ``f_over_L`` -- the true drift's sup-norm on the shell over the clamp ``L``: the
@@ -72,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     if edges[0] > 0.0:
         edges = [0.0, *edges]
     rows = []
+    occupancy: dict[str, dict[str, float]] = {}
     for d in sorted(args.runs_root.glob("extrap.*")):
         if args.filter not in d.name or not (d / "best.pt").exists():
             continue
@@ -89,6 +93,18 @@ def main(argv: list[str] | None = None) -> int:
         solver = SDESolver(method=cfg.eval.solver, dt=cfg.eval.dt_eval)
         gen = split_context("val").fork(split_stream("val", "shell_ics"))
         ctx = SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed))
+        if f"{h:g}" not in occupancy:
+            occ_gen = torch.Generator().manual_seed(1)
+            z_tr = (torch.rand(2048, 2, generator=occ_gen) * 2.0 - 1.0) * h
+            occ_bm = BrownianSpec(size=(2048, 2), t0=cfg.core.t0, t1=cfg.core.t1,
+                                  stream="eval:train_occupancy", dt=cfg.core.dt).build(
+                SeedContext(0, torch.Generator().manual_seed(0)))
+            with torch.no_grad():
+                tr = SDESolver(method="euler", dt=cfg.core.dt).integrate(
+                    system, z_tr, torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs),
+                    bm=occ_bm)
+            rad = tr.abs().amax(-1)
+            occupancy[f"{h:g}"] = {f"{e:g}": float((rad > e).float().mean()) for e in edges}
         row = {"cell": cfg.method, "seed": cfg.core.seed, "lambda_phys": cfg.sde.lambda_phys,
                "run_dir": d.name, "box_half_width": h, "L": cfg.core.wrapper_limit,
                "physics_norm": cfg.sde.physics_norm, "shells": {}}
@@ -126,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         print(d.name, {k: round(v["mse_oos"], 4) for k, v in row["shells"].items()}, flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps({"edges": edges, "n_ics": args.n_ics, "n_paths": args.n_paths,
-                                    "rows": rows}, indent=1))
+                                    "train_occupancy": occupancy, "rows": rows}, indent=1))
     print(f"wrote {args.out} ({len(rows)} runs)")
     return 0
 
