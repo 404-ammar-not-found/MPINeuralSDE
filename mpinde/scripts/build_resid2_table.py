@@ -80,8 +80,11 @@ def main(argv: list[str] | None = None) -> int:
             base = series(rows, "NeuralSDE", st)[0]
             cells.append(m(base))
             for c in PHYS:
-                v1 = series(rows, c, st)[0]
-                v2 = series(rows, c + "#v2", st)[0]
+                # v1 and v2 are shown over the seeds they SHARE, so the displayed means and
+                # the paired contrast describe the same runs (the v1 arm may hold more seeds)
+                common = cell_seeds(rows, c) & cell_seeds(rows, c + "#v2")
+                v1 = series(rows, c, st, seeds=common)[0]
+                v2 = series(rows, c + "#v2", st, seeds=common)[0]
                 macros[f"Rtwo{label}{TAG[c]}{STAG[st]}VOne"] = m(v1)
                 macros[f"Rtwo{label}{TAG[c]}{STAG[st]}"] = m(v2)
                 k = contrast(rows, c, c + "#v2", st)          # v2 better than v1?
