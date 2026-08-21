@@ -68,23 +68,18 @@ A segment ends at a \emph{random variable}, so
 stitching it pointwise to one observed state reproduces the collapse pathology of
 Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
 scores the segment endpoint under a linear-noise-approximation (LNA) transition density, the
-established stochastic multiple-shooting treatment \citep{mss}. What is new relative to
-\citet{mss} is not the continuity term but what surrounds it: there the LNA stitches
-segments of a \emph{known} mechanistic model with a handful of rate parameters; here both
-coefficients are neural, the LNA is propagated through $(f_\theta, g_\phi)$ themselves, the
-segment initial conditions are a resampled \emph{curriculum} over the state space rather
-than the observed data, and a physics residual pins the drift where that curriculum supplies
-support.
+established stochastic multiple-shooting treatment \citep{mss}; new relative to \citet{mss}
+is what surrounds it: both coefficients are neural, the LNA is propagated through $(f_\theta,
+g_\phi)$ themselves, the initial conditions are a resampled curriculum over the state space,
+and a physics residual pins the drift where that curriculum supplies support.
 
 \paragraph{Term weighting, and a guard on the diffusion.}
-$\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (gradient-balancing a negligible penalty
-asks the optimiser to make it matter, which we measured crippling the plain baseline);
-$\lambda_{\mathrm{cont}}$ is gradient-norm balanced; $\lambda_{\mathrm{phys}}$ is pinned
-and \emph{swept}. Balancing one term while pinning another makes the effective objective epoch-dependent; we
-did not analyse that schedule's interaction with the $\lambda_{\mathrm{phys}}$ scale problem. The continuity
-term is scored interval-wise over the observation grid, so the LNA is applied over
-$\Delta t_{\mathrm{obs}} = 0.1$, not over a whole $K=4$ segment of the bistable horizon
-(over which a Gaussian transition would be a poor approximation).
+$\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (balancing a negligible penalty crippled the
+plain baseline when we tried it); $\lambda_{\mathrm{cont}}$ is gradient-norm balanced;
+$\lambda_{\mathrm{phys}}$ is pinned and \emph{swept}; the resulting epoch-dependent objective
+was not analysed further. The continuity term is scored interval-wise over the observation
+grid, so the LNA is applied over $\Delta t_{\mathrm{obs}} = 0.1$, not over a whole $K=4$
+segment of the bistable horizon.
 $\mathbb{E}\lVert g_\phi\rVert$ is logged every epoch, and monotone decay to the
 representable floor is registered as disqualifying a run. The guard catches collapse to the floor, not the partial under-estimate the baseline turns
 out to have (Section~\ref{sec:results}); we claim no more for it.

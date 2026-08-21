@@ -2,8 +2,8 @@
 \label{sec:intro}
 
 Many physical systems are stochastic constitutively, and their noise carries physical
-content: the equilibrium distribution, the barrier-crossing rate, the irreversibility. Learning such a system means learning a drift
-\emph{and} a diffusion, and being judged on both. Neural stochastic differential equations (SDEs)
+content: the equilibrium distribution, the barrier-crossing rate, the irreversibility.
+Learning such a system means learning a drift \emph{and} a diffusion and being judged on both. Neural stochastic differential equations (SDEs)
 \citep{li2020,kidger2021gan} supply the model class,
 $dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly, diffusion
 is second-order information at the observation scale, drift first-order, so a model can
@@ -27,18 +27,19 @@ dynamics uses, and the physics residual tested in two data regimes.
 \paragraph{Contributions.}
 (1)~\textbf{A support-stratified evaluation protocol} (\S\ref{sec:protocol}): held-out ICs
 stratified by distance from the training support, preregistered floors, a measured
-out-of-support occupancy, and the same checkpoints re-scored on six further axes and on
-drift recovery. (2)~\textbf{Findings, with their provenance stated} (\S\ref{sec:results}):
-the preregistered arm returned null under correction; in an exploratory arm MPINSDE and MIC
-alone beat the plain neural SDE in-support (\IntRelReduction{}/\BndRelReduction{} at $n=10$;
-every seed in favour for MPINSDE, nine of ten for MIC alone) and are indistinguishable from each
-other;
-the MIC-trained cells recover the diffusion (\GnormMpinsdeRelErr{}--\GnormMicRelErr{} vs the
-baseline's \GnormBaseRelErr{} under-estimate), are calibrated, and recover the drift's barrier
-(\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier); the physics residual,
-toward the exact drift, adds nothing measurable on any axis with fresh data, is the best
-single ingredient in-support when data is scarce (\FixEightPhysIntRel{} at $N=8$), and
-loses that benefit when combined with MIC; and on first-passage time every treated cell is
-worse than the baseline. (3)~\textbf{Two methodological measurements}: out-of-support
-occupancy (\ExtOccupancyPct{} here) beside any held-out-IC metric, and the physics weight
-treated as a sweep variable, one value of which manufactures a synergy verdict.
+out-of-support occupancy, the same checkpoints re-scored on six further axes and on drift
+recovery, and an arm in which extrapolation is representable and unvisited.
+(2)~\textbf{Findings, with their provenance stated} (\S\ref{sec:results}): the preregistered
+arm returned null under correction; in an exploratory arm MPINSDE and MIC alone beat the
+plain neural SDE in-support (\IntRelReduction{}/\BndRelReduction{} at $n=10$; every seed in
+favour for MPINSDE, nine of ten for MIC alone) and are indistinguishable from each other; the
+MIC-trained cells recover the diffusion (\GnormMpinsdeRelErr{}--\GnormMicRelErr{} vs the
+baseline's \GnormBaseRelErr{} under-estimate), are calibrated, recover the drift's barrier
+(\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier) and extrapolate where the
+baseline does not; the physics residual, toward the exact drift, adds nothing measurable on
+any axis with fresh data, in-support or out, helps alone when data is scarce
+(\FixEightPhysIntRel{} at $N=8$) or once reweighted at large weight, and never on top of MIC;
+and on first-passage time every treated cell is worse than the baseline. (3)~\textbf{Two
+methodological measurements}: out-of-support occupancy (\ExtOccupancyPct{} here) beside any
+held-out-IC metric, and the physics weight treated as a sweep variable, one value of which
+manufactures a synergy verdict.

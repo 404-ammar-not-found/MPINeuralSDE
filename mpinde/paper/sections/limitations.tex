@@ -12,28 +12,26 @@ the $n=5$ floor; the fixed-data arm is post-review, at $n=5$, with every contras
 floor. Over the four-arm family no contrast can survive Holm correction (the smallest
 attainable adjusted $p$ is \HolmMinAttainableAtTen).
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
-scoring are cited, not compared, and a classical parametric estimator (polynomial drift with
-constant $\sigma$ by EM maximum likelihood) would very likely solve this two-dimensional
-testbed, which is one architecture's four cells against itself. \textbf{On first-passage
+scoring are cited, not compared, and a parametric estimator (polynomial drift, constant
+$\sigma$, EM maximum likelihood) would very likely solve this testbed, which is one
+architecture's four cells against itself. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
 \SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds), the axis this audience cares most about; the
 drift measurement rules out our first reading of it and supplies no replacement. The
 truth's noise is constant and isotropic, so diffusion recovery is not a demanding test of
-the head; no multiplicative or correlated noise was tried. The exterior stratum is a regime
-set by the clamp $L$, and the collapse guard detects collapse to the floor, not the
-baseline's partial under-estimate. The weighting schedule (one term balanced, two pinned)
-and the LNA over bistable dynamics were not analysed beyond the statements in
-Section~\ref{sec:method}. Training cost, median wall-clock per $3000$-epoch shard on two CPU
+the head; no multiplicative or correlated noise was tried. The collapse guard detects
+collapse to the floor, not the baseline's partial under-estimate; the weighting schedule and
+the LNA over bistable dynamics were not analysed beyond Section~\ref{sec:method}. Training cost, median wall-clock per $3000$-epoch shard on two CPU
 threads: \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
 \base/\phys/\mic/\mpinsde. The theory in Appendix~\ref{app:proofs} is routine and is offered as support, not as a
 contribution.
 
 \paragraph{Conclusion.}
-On a bistable double well with fresh data every epoch, the MIC multiple-shooting curriculum
-is what improves a neural SDE: it and MPINSDE beat the plain neural SDE in-support (every
-seed in favour for MPINSDE, nine of ten for MIC alone), recover the diffusion and most of the drift's barrier where the
-baseline under-estimates both, and are calibrated; the physics residual, toward the exact
-drift, adds nothing measurable on any axis there, helps on its own when data is scarce and
-not once MIC is present; and every treated cell crosses the barrier faster than the truth, the one axis
-on which the baseline is closest. Report the data regime, the occupancy, the weight, and
-the noise.
+On a bistable double well with fresh data, the MIC treatment is what improves a neural SDE:
+it and MPINSDE beat the plain neural SDE in-support (every seed in favour for MPINSDE, nine
+of ten for MIC alone), recover the diffusion and most of the drift's barrier, are calibrated
+and extrapolate where the baseline does not; the physics residual, toward the exact drift,
+adds nothing measurable on any axis there, helps on its own when data is scarce and not once
+MIC is present; and every treated cell crosses the barrier faster than the truth, the one
+axis on which the baseline is closest. Report the data regime, the occupancy, the weight,
+and the noise.

@@ -1,15 +1,14 @@
 \section{Related work}
 \label{sec:related}
 
-SPINODE \citep{spinode} propagates uncertainty through \emph{known} SDE structure to
-obtain deterministic moment equations and identifies parameters by moment matching;
-MPINSDE learns both coefficients freely and uses physics as a residual. Latent SDEs
-\citep{li2020}, SDE generative adversarial networks (SDE-GANs) \citep{kidger2021gan}, and signature-kernel-scored neural SDEs
-\citep{issa2023} supply alternative training objectives; the last is a strictly proper
-path-space scoring rule and the strongest alternative to our pseudo-likelihood, and none of
-them is run here. Physics-constrained neural SDEs
-\citep{djeumou2023} and Hamilton--Jacobi-regularised neural SDEs \citep{pisde} inject
-prior structure by other routes. Multiple shooting for stochastic systems under the
-linear-noise approximation \citep{mss} is the established form of our continuity term.
-None, to our knowledge, reports the out-of-support occupancy of its evaluation, nor an
-out-of-distribution-IC protocol.
+SPINODE \citep{spinode} propagates uncertainty through \emph{known} SDE structure into
+deterministic moment equations and fits by moment matching; MPINSDE learns both coefficients
+freely and uses physics as a residual. Latent SDEs \citep{li2020}, SDE generative adversarial
+networks (SDE-GANs) \citep{kidger2021gan} and signature-kernel-scored neural SDEs
+\citep{issa2023} supply alternative objectives, the last a strictly proper path-space scoring
+rule and the strongest alternative to our pseudo-likelihood; none is run here.
+Physics-constrained \citep{djeumou2023} and Hamilton--Jacobi-regularised \citep{pisde} neural
+SDEs inject prior structure by other routes; multiple shooting under the linear-noise
+approximation \citep{mss} is the established form of our continuity term. None, to our
+knowledge, reports the out-of-support occupancy of its evaluation or an out-of-distribution-IC
+protocol.

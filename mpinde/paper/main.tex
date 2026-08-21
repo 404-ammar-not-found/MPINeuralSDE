@@ -55,6 +55,17 @@
 \input{drift_resid2_small_macros}
 \input{drift_resid2_reg_macros}
 \input{drift_resid2_fixed8_macros}
+\input{smallbox_table_macros}
+\input{shell_Oos_A_macros}
+\input{shell_Step_A_macros}
+\input{shell_Drift_A_macros}
+\input{shell_Oos_B_macros}
+\input{shell_Step_B_macros}
+\input{shell_Drift_B_macros}
+\input{shell_Oos_One_macros}
+\input{shell_Step_One_macros}
+\input{drift_smallbox_macros}
+\input{drift_smallbox_reg_macros}
 
 % Marks a cell that is worse than the plain baseline. The minus sign carries the
 % meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
@@ -87,18 +98,19 @@ a fixed dataset of 8 or 32 trajectories. The preregistered experiment ($\lambda_
 SDE in-support by \IntRelReduction{}/\BndRelReduction{} (every seed in favour for MPINSDE, nine of
 ten for MIC alone); the two are indistinguishable from each other, so the gain is the MIC treatment's. The MIC-trained cells
 recover the diffusion to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} where the baseline
-under-estimates it by \GnormBaseRelErr{}, are calibrated, and recover the drift's barrier to
-\BarrierMpinsde{} of the true \DriftTrueBarrier{} where the baseline learns \BarrierBase. The
-physics residual, a squared error toward the \emph{exact} drift, adds nothing measurable on
-any axis with fresh data (a reweighted residual repairs its single-ingredient failure at large
-weight and still adds nothing over MIC); with a fixed dataset of 8 or 32 trajectories it is
-the best single ingredient in-support (\FixEightPhysIntRel{}/\FixThirtyTwoPhysIntRel{} vs the
-baseline, within the $n=5$ floor) but its benefit does not survive combination with MIC. On the rare-event
-axis every treated cell is worse than the baseline (mean first-passage time
-\SixMfptMpinsde{} vs \SixMfptBase{} relative error), the result this venue should weigh
-first. Two measurements we recommend: a held-out-IC ``extrapolation'' score can be almost
-entirely in-support (only \ExtOccupancyPct{} of the samples from exterior ICs here lie outside
-the training support), and a single physics weight can manufacture a synergy verdict that a
+under-estimates it by \GnormBaseRelErr{}, are calibrated, recover the drift's barrier
+(\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier) and, in an arm where the
+out-of-support drift is representable and unvisited, extrapolate where the baseline does not.
+The physics residual, a squared error toward the \emph{exact} drift, adds nothing measurable
+on any axis with fresh data, in-support or out (a reweighted residual repairs its
+single-ingredient failure at large weight and still adds nothing over MIC); with a fixed
+dataset of 8 or 32 trajectories it is the best single ingredient in-support
+(\FixEightPhysIntRel{}/\FixThirtyTwoPhysIntRel{} vs the baseline, within the $n=5$ floor) but
+not in combination. On the rare-event axis every treated cell is worse than the baseline
+(mean first-passage time \SixMfptMpinsde{} vs \SixMfptBase{} relative error). Two
+measurements we recommend: a held-out-IC ``extrapolation'' score can be almost entirely
+in-support (only \ExtOccupancyPct{} of the samples from exterior ICs here lie outside the
+training support), and a single physics weight can manufacture a synergy verdict that a
 second weight dissolves.
 \end{abstract}
 

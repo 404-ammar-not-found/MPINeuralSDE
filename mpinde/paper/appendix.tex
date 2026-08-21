@@ -398,11 +398,27 @@ cell behind Table~\ref{tab:pairwise-compact}, with gaps, floors, $d_z$ and exact
 $p$-values.
 
 \input{table2}
+\input{drift_table}
 \input{transient_table}
 \input{transient_table_registered}
 \input{pairwise_table}
 \input{resid2_table}
+\input{smallbox_table}
+\input{shell_Oos_A}
+\input{shell_Step_A}
+\input{shell_Oos_B}
+\input{shell_Step_B}
 
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_sweep.pdf}
+  \caption{Held-out MSE by stratum across the $\lambda_{\mathrm{phys}}$ arms (mean $\pm$ 1
+  s.e.; per-arm seed counts as in Table~\ref{tab:sweep} and its caption note). \base{} and
+  \mic{} carry no physics term: drawn as reference bands (identical runs at every $\lambda$).
+  \phys{} degrades monotonically with $\lambda$; \mpinsde{} does not, and at $\lambda = 10$
+  it is the best cell on every stratum.}
+  \label{fig:sweep}
+\end{figure}
 \input{pairwise_compact}
 \begin{figure}[h]
   \centering

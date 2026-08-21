@@ -1,31 +1,22 @@
 % Findings of the six-axis re-evaluation. Every number is a macro from
-% six_axis_table_macros.tex (scripts/build_six_axis_table.py); the prose is written to the
-% values those macros took on 2026-08-20 and must be re-read if the artefacts change.
+% six_axis_table_macros.tex (scripts/build_six_axis_table.py).
 \paragraph{What the six axes add.}
-Paired by seed at $n=10$ (Table~\ref{tab:sixaxis}). \emph{Noise:} the baseline's diffusion
-is wrong by \SixGerrBase{} (fluctuation--dissipation (FDT) residual \SixFdtBase),
-\mpinsde's by \SixGerrMpinsde{} (\SixGerrMpinsdeRed, $d_z = \SixGerrMpinsdeDz$,
-\SixGerrMpinsdeWins{} seeds), \mic{} alone \SixGerrMic, \phys{} alone \SixGerrPhys.
-\emph{Calibration:} against finite-ensemble nulls of \SixCovFiftyNull{} and
-\SixCovNinetyNull, the baseline's $50\%$ and $90\%$ bands cover \SixCovFiftyRawBase{} and
-\SixCovNinetyRawBase{} of held-out truth draws (under-dispersed), \mpinsde's
-\SixCovFiftyRawMpinsde{} and \SixCovNinetyRawMpinsde{} (\SixCovNinetyMpinsdeWins{} seeds),
-and its rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull)
-where the baseline's (\SixRankBase) does not; CRPS does not separate the cells
-(\SixCrpsBase{} vs \SixCrpsMpinsde). \emph{Invariant law:} Kullback--Leibler (KL)
-divergence to the exact $\rho_\infty$ \SixKlBase{} $\to$ \SixKlMpinsde{} (\SixKlMpinsdeRed,
-\SixKlMpinsdeWins{} seeds), not resolved by $W_2$. Terminal-time weak error ($W_2$ and the
-squared maximum mean discrepancy, MMD$^2$), entropy production and detailed balance do not
-separate the cells (every $|d_z| < 0.5$). Two cautions. The family is \SixFamilySize{}
-tests at $n=10$, so the smallest attainable Holm-adjusted $p$ is \SixHolmMinAttainable: the
-\SixWinCountMpinsde{} measurements on which \mpinsde{} beats the baseline by mean, four with
-every seed in favour, none survives correction, a limit of the design. And an
-\emph{exploratory} (not preregistered) paired re-analysis of \mpinsde{} vs \mic{} clears the
-floor on none of the $14$ measurements (largest $d_z = \SixDbHtoHDz$, detailed balance,
-\SixDbHtoHWins{} seeds, $p = \SixDbHtoHP$), and the $2{\times}2$ interaction is within its
-floor on all $14$ axes; \phys{} alone changes nothing on accuracy or calibration (worse than
-the baseline by mean on \SixWorseCountPhys{} of $14$, within noise), while on detailed
-balance and entropy production \mic{} alone is worse than the baseline by mean and the
-combination repairs it (\SixDbBase{} $\to$ \SixDbMic{} $\to$ \SixDbMpinsde), recorded as
-descriptive. The registered $\lambda = 1$ arm shows the same pattern
-(Appendix~\ref{app:perseed}, Table~\ref{tab:sixaxis-registered}).
+Paired by seed at $n=10$ (Table~\ref{tab:sixaxis}). \emph{Noise:} the baseline's diffusion is
+wrong by \SixGerrBase{} (fluctuation--dissipation (FDT) residual \SixFdtBase), \mpinsde's by
+\SixGerrMpinsde{} (\SixGerrMpinsdeWins{} seeds), \mic{} alone \SixGerrMic, \phys{} alone
+\SixGerrPhys. \emph{Calibration:} against finite-ensemble nulls of \SixCovFiftyNull{} and
+\SixCovNinetyNull, the baseline's $50\%$/$90\%$ bands cover \SixCovFiftyRawBase{}/\SixCovNinetyRawBase{}
+(under-dispersed), \mpinsde's \SixCovFiftyRawMpinsde{}/\SixCovNinetyRawMpinsde{}
+(\SixCovNinetyMpinsdeWins{} seeds), and its rank-histogram index (\SixRankMpinsde) sits at the
+sampling floor (\SixRankNull) where the baseline's (\SixRankBase) does not; CRPS does not
+separate the cells. \emph{Invariant law:} Kullback--Leibler (KL) divergence to the exact
+$\rho_\infty$ \SixKlBase{} $\to$ \SixKlMpinsde{} (\SixKlMpinsdeWins{} seeds), not resolved by
+$W_2$; terminal-time weak error ($W_2$, squared maximum mean discrepancy, MMD$^2$), entropy
+production and detailed balance do not separate the cells ($|d_z| < 0.5$). The family is
+\SixFamilySize{} tests at $n=10$, so the smallest attainable Holm-adjusted $p$ is
+\SixHolmMinAttainable: of the \SixWinCountMpinsde{} measures on which \mpinsde{} beats the
+baseline by mean, four with every seed in favour, none survives correction. An exploratory
+paired re-analysis of \mpinsde{} vs \mic{} clears the floor on none of the $14$ (largest $d_z
+= \SixDbHtoHDz$), the $2{\times}2$ interaction is within its floor on all $14$, and \phys{}
+alone changes nothing on accuracy or calibration; the registered $\lambda = 1$ arm shows the
+same pattern (Table~\ref{tab:sixaxis-registered}).

@@ -10,11 +10,11 @@ each cell are in Table~\ref{tab:pairwise-compact} (Appendix~\ref{app:perseed}). 
 \base, \mpinsde{} is ahead on all twelve (stratum, $\lambda$) cells and clears the floor
 in-support at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and
 \BndRelReduction{} lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and
-\BndSeedsFavour{} seeds) and at the registered $\lambda = 1$ ($n=5$:
-\IntRelReductionRegistered{} and \BndRelReductionRegistered, $5/5$ seeds). At $n=10$ all
-ten seeds agree, the most the design can show: over the \FamilySize-hypothesis family the
-Holm-adjusted $p$ is \IntHolm{}, the smallest attainable (Section~\ref{sec:protocol}). \mic{} alone clears the same gate with
-means within half a percent, and the direct \mpinsde-vs-\mic{} contrast in-support is zero
+\BndSeedsFavour{} seeds; Holm-adjusted $p$ \IntHolm{}, the smallest the
+\FamilySize-hypothesis family allows) and at the registered $\lambda = 1$ ($n=5$:
+\IntRelReductionRegistered{} and \BndRelReductionRegistered, $5/5$ seeds). \mic{} alone
+clears the same gate with means within half a percent, and the direct \mpinsde-vs-\mic{}
+contrast in-support is zero
 (\PwMicInteriorLamSmallRel{}, $d_z = \PwMicInteriorLamSmallDz$,
 \PwMicInteriorLamSmallWins{} seeds): in-support the gain is the MIC treatment's (the IC
 curriculum together with the interval-wise LNA transition term, which the $2{\times}2$ does
@@ -23,10 +23,10 @@ not separate). Out of support
 $\lambda=0.01$, \ExtSeedsFavour{} seeds, $p_t = \ExtPT$; \PwMicExteriorLamSmallRel{} ahead
 of \mic, \PwMicExteriorLamSmallWins{} seeds), both gaps within the floor ($d_z$ against the
 baseline $\ExtDz$ at $n=10$; \ExtHolm{} after correction): a lead, not a resolved win.
-Against \phys, \mpinsde{} is ahead on every stratum at both arms, clearing the floor
-everywhere at $\lambda=1$, where \phys{} is \PhysBrokenRatio$\times$ worse than the
-baseline out of support (\PwPhysExteriorLamRegRatio$\times$ worse than \mpinsde). On the held-out-MSE measures \mpinsde{} is never worse than
-the baseline; on the six axes it is worse on one (first-passage time) and tied on several.
+Against \phys, \mpinsde{} is ahead on every stratum at every arm, clearing the floor
+everywhere at $\lambda=1$ (\phys{} is \PhysBrokenRatio$\times$ worse than the baseline out of
+support). On the held-out-MSE measures \mpinsde{} is never worse than the baseline; on the six
+axes it is worse on one (first-passage time) and tied on several.
 
 \paragraph{The rare-event axis is negative, and the drift measurement shows why it is not a
 cancellation.}
@@ -37,68 +37,53 @@ seeds favour it), with \mic{} and \phys{} alike (\SixMfptMic, \SixMfptPhys;
 Table~\ref{tab:sixaxis}); at the registered $\lambda=1$ the picture is the same
 (\SixRegMfptMpinsde{} vs \SixRegMfptBase, \SixRegMfptMpinsdeWins{} seeds). Every treated
 cell escapes faster than the truth, and the baseline is the closest. Measuring the learned
-drift directly (Table~\ref{tab:drift}) rules out the reading that the baseline is right by
+drift directly (Table~\ref{tab:drift}, Appendix~\ref{app:perseed}) rules out the reading that the baseline is right by
 cancellation: its effective barrier along $x_1 = x_2$ is \BarrierBase{} against a true
 \DriftTrueBarrier{} and its well curvature \CurvWellBase{} against \DriftTrueCurvWell, so its
 Kramers exponent $2\Delta V_{\mathrm{eff}}/\hat\sigma^2$ is \KramersBase{} against the true
 \DriftTrueKramers{}; the MIC cells recover the barrier to \BarrierMic{}/\BarrierMpinsde{} and
 the exponent to \KramersMic{}/\KramersMpinsde, \emph{closer} to the truth, yet escape faster.
-The one-dimensional Kramers picture along the diagonal does not order the cells; the
-two-dimensional escape path does something the diagonal barrier does not capture, and we do
-not claim a mechanism. What the table does establish: the baseline's drift is wrong by
-\DriftErrBase{} (RMS-relative over stationary states) and its barrier is less than half the
+The one-dimensional Kramers picture along the diagonal does not order the cells and we
+claim no mechanism. What the table does establish: the baseline's drift is wrong by
+\DriftErrBase{} (RMS-relative over stationary states) with a barrier less than half the
 truth; the MIC cells halve the drift error (\DriftErrMic, \DriftErrMpinsde); and \phys{}
 alone, whose residual is toward the \emph{exact} drift, is no better than the baseline
-(\DriftErrPhys; barrier \BarrierPhys), and at $\lambda=1$ has lost the barrier altogether
-(\BarrierPhysReg). The residual is a squared error in state units over collocation states, dominated by the
-corners of the box where $\lVert\nabla V\rVert$ is largest and the clamp saturates; near the
-wells and the saddle, where the barrier lives, it contributes almost nothing: a fact about
-the term, not about physics priors.
+(\DriftErrPhys; barrier \BarrierPhys) and at $\lambda=1$ has lost the barrier altogether
+(\BarrierPhysReg), for the reason measured below.
 
-\input{drift_table}
-
-\paragraph{The in-support gain is short-horizon, and the exterior stratum measures graceful
-degradation in a regime no cell can represent.}
+\paragraph{The in-support gain is short-horizon; the exterior stratum measures recovery, not
+extrapolation.}
 Re-scored over leading windows of the horizon (Table~\ref{tab:transient},
 Appendix~\ref{app:perseed}), the in-support reduction over the baseline is
-\TransientShortInt{} on the first \TransientShortWindow{} (five observation steps, so mostly
-drift accuracy at the IC; \mic{} alone: \TransientShortIntMic) and \TransientFullInt{} over
-the full rollout, as every cell relaxes into the wells. The full-horizon exterior score
-suggests \TransientFullExt; on the windows that are genuinely out of support it is
-\TransientShortExt. The reason is occupancy: only \ExtOccupancyPct{} of (time $\times$
-path) samples from exterior ICs are out of support (median \ExtMedianStepsOut{} of
-\ExtNObs{} steps per path), because the cubic drift returns a distant state to the wells
-within about one observation interval (Figure~\ref{fig:setup}, Appendix~\ref{app:perseed}).
-That was knowable in advance; the measurement adds the number and the recommendation to
-report it beside any held-out-IC ``extrapolation'' score. The exterior band is a regime no
-cell in our class can represent: the true drift's sup-norm is
-\DriftAtBoxEdge{}--\DriftAtCeiling{} there against a head soft-clamped at $L =
-\DriftClampLimit$, a hyperparameter that sets the whole comparison. Exterior numbers measure
-graceful degradation under saturation, not extrapolation. Within that regime, on every
-out-of-support window \mic{} alone is worse than the baseline (\MicWinExtMin{} to
-\MicWinExtMax) while the combination is better (\MpinsdeWinExtMin{} to
-\MpinsdeWinExtMax); the windows are nested and count as one observation, and the
-interaction contrast is within its floor: a description, not a resolved effect.
+\TransientShortInt{} on the first \TransientShortWindow{} (five observation steps, mostly
+drift accuracy at the IC; \mic{} alone \TransientShortIntMic) and \TransientFullInt{} over
+the full rollout, as every cell relaxes into the wells. From exterior ICs only
+\ExtOccupancyPct{} of (time $\times$ path) samples are out of support (median
+\ExtMedianStepsOut{} of \ExtNObs{} steps per path): the cubic drift returns a distant state
+to the wells within about one observation interval (Figure~\ref{fig:setup}), and the true
+drift there is \DriftAtBoxEdge{}--\DriftAtCeiling{} against a head soft-clamped at $L =
+\DriftClampLimit$, so exterior numbers measure graceful degradation under saturation. Within
+that regime \mic{} alone is worse than the baseline on every out-of-support window
+(\MicWinExtMin{} to \MicWinExtMax) while the combination is better (\MpinsdeWinExtMin{} to
+\MpinsdeWinExtMax); the windows are nested and the interaction is within its floor, a
+description, not a resolved effect. We report the occupancy beside any held-out-IC
+``extrapolation'' score, and test extrapolation proper below.
 
 
 \paragraph{The winner did not win by shrinking its noise; the baseline did shrink it.}
 A strong error under common random numbers penalises a collapsed diffusion
-(Section~\ref{sec:protocol}), so the accuracy result predicts that the worst cell carries the
-worst noise, and it does (Table~\ref{tab:gnorm}, Appendix~\ref{app:perseed}): at the
-evaluated checkpoint the plain baseline under-estimates the true diffusion magnitude by
-\GnormBaseRelErr{}, while \mpinsde{} recovers it to \GnormMpinsdeRelErr{} ($d_z =
-\GnormMpinsdeDz$, $10/10$ seeds) and \mic{} alone to \GnormMicRelErr{}; head-to-head the two
-are a tie ($d_z = \GnormHtoHDz$). The truth's noise is constant and isotropic, so a diagonal
-head that learns one number recovers it; ``per state'' is not a demanding claim here and we
-do not make it one. The baseline's under-estimate matches Theorem~\ref{thm:embias}: at the
-true drift and $\Delta t_{\mathrm{obs}} = 0.1$ the EM estimate of $\sigma^2$ on stationary
-states is \EmBiasStat{} of the truth (the baseline sits at $\GnormBaseRelErr$ in $\sigma$).
-Why the MIC cells escape that bias we measured but cannot close: it is not that their
-sampler puts data where the bias is small (at the true drift the EM estimate is
-\EmBiasBox$\times$ the truth on uniform-box states and \EmBiasMic$\times$ on the MIC
-sampler's, because far from the wells the drift changes within one observation step), so
-the recovery must come through the learned drift, which for the MIC cells is closer to the
-truth (Table~\ref{tab:drift}); the mechanism is open.
+(Section~\ref{sec:protocol}), and the worst cell carries the worst noise (Table~\ref{tab:gnorm},
+Appendix~\ref{app:perseed}): the baseline under-estimates the true diffusion magnitude by
+\GnormBaseRelErr{}, \mpinsde{} recovers it to \GnormMpinsdeRelErr{} ($d_z = \GnormMpinsdeDz$,
+$10/10$ seeds) and \mic{} alone to \GnormMicRelErr{}, a tie head-to-head ($d_z =
+\GnormHtoHDz$). The baseline's under-estimate matches Theorem~\ref{thm:embias}: at the true drift and
+$\Delta t_{\mathrm{obs}} = 0.1$ the EM estimate of $\sigma^2$ on stationary states is
+\EmBiasStat{} of the truth. It is not the MIC sampler's placement of data that escapes the
+bias (at the true drift the EM estimate is \EmBiasBox$\times$ the truth on uniform-box
+states and \EmBiasMic$\times$ on the MIC sampler's); the MIC cells' second transition term,
+the interval-wise LNA density, is far less $\Delta$-biased (its $\sigma$ optimum at the true
+drift is within $3\%$ of $\sigma$ where the EM term's is $15\%$ low), and we read the
+recovery as that term's.
 
 \input{sections/sixaxis}
 
@@ -106,45 +91,30 @@ truth (Table~\ref{tab:drift}); the mechanism is open.
 
 \input{sections/resid2}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{figures/fig_sweep.pdf}
-  \caption{Held-out MSE by stratum across the $\lambda_{\mathrm{phys}}$ arms (mean $\pm$ 1
-  s.e.; per-arm seed counts as in Table~\ref{tab:sweep} and its caption note). \base{} and
-  \mic{} carry no physics term: drawn as reference bands (identical runs at every $\lambda$).
-  \phys{} degrades monotonically with $\lambda$; \mpinsde{} does not, and at $\lambda = 10$
-  it is the best cell on every stratum.}
-  \label{fig:sweep}
-\end{figure}
+\input{sections/extrapolation}
+
 
 \paragraph{One physics weight manufactures a synergy verdict; a second dissolves it.}
 At the registered $\lambda_{\mathrm{phys}} = 1$ the closure contrast reads \emph{synergy} on
-every stratum (exterior $S_{\log} = \SynergySlog$ against a floor of \SynergySfloor), but
-only because the \phys{} arm of it is broken: \PhysBrokenRatio$\times$ worse than the bare
-baseline out of support (Figure~\ref{fig:sweep}). Since $f_{\mathrm{phys}}$ is the exact
-drift this is not a prior-versus-data mismatch; at that weight, with collocation states
-drawn where the drift is largest, the residual pulls the optimisation away from a drift the
-likelihood alone recovers better (Table~\ref{tab:drift}). At initialisation the same
-residual is \MechRatio$\times$ larger under uniform collocation ICs than under the MIC
-sampler (Appendix~\ref{app:artefact}), which is why the two physics cells react so
-differently to one $\lambda$. At $\lambda = 0.01$ the \phys{} deficit shrinks to
-\PhysBrokenRatioLow$\times$ and the interaction is within its floor on every stratum at
-$n=10$ (Table~\ref{tab:sweep}): no evidence of synergy, improvements consistent with
-additivity, with two limits (sub-floor components adding to a supra-floor combination is
-also consistent with no component effect plus a real combination effect; the contrast
-inherits the \phys{} cell's heavy tail, one run in \PhysNRuns{} at
-\PhysOutlierFactor$\times$ the typical error, kept in every mean). The two further arms
-follow the same pattern: \phys{} alone degrades monotonically ($\PwPhysInteriorLamLargeRatio\times$
-worse than \mpinsde{} in-support at $\lambda = 10$), the verdict reads additive at
-$\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ ($n=5$) for the same reason as at
-$\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$ it is the best cell on
-every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{} below the baseline
-in-support (\PwBaseInteriorLamLargeWins{} seeds, $d_z = \PwBaseInteriorLamLargeDz$/\PwBaseBoundaryLamLargeDz)
-and \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
-(\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, $d_z =
-\PwMicInteriorLamLargeDz$/\PwMicBoundaryLamLargeDz, within the $n=5$ floor): the one
-setting where the combination leads the curriculum, unresolved at five seeds. The preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that
-survives correction; the headline comes from the exploratory $\lambda = 0.01$ arm, reached
-after diagnosing the artefact, and from a seed raise to $n=10$ decided after the $n=5$ look,
-with its stopping rule (seeds 5--9 to completion, reported either way) fixed before those
-seeds ran.
+every stratum (exterior $S_{\log} = \SynergySlog$ against a floor of \SynergySfloor), only
+because the \phys{} arm of it is broken, \PhysBrokenRatio$\times$ worse than the bare baseline
+out of support (Figure~\ref{fig:sweep}); at initialisation the same residual is
+\MechRatio$\times$ larger under uniform collocation ICs than under the MIC sampler
+(Appendix~\ref{app:artefact}), which is why the two physics cells react so differently to one
+$\lambda$. At $\lambda = 0.01$ the \phys{} deficit shrinks to \PhysBrokenRatioLow$\times$ and
+the interaction is within its floor on every stratum at $n=10$: no evidence of synergy,
+improvements consistent with additivity (the contrast inherits the \phys{} cell's heavy tail,
+one run in \PhysNRuns{} at \PhysOutlierFactor$\times$ the typical error, kept in every mean).
+The two further arms follow the same pattern: \phys{} alone degrades monotonically
+($\PwPhysInteriorLamLargeRatio\times$ worse than \mpinsde{} in-support at $\lambda = 10$), the
+verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ ($n=5$) for
+the same reason as at $\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$
+it is the best cell on every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{}
+below the baseline in-support (\PwBaseInteriorLamLargeWins{} seeds, clears) and
+\PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
+(\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the $n=5$ floor),
+the one setting where the combination leads the curriculum, unresolved at five seeds. The
+preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
+correction; the headline comes from the exploratory $\lambda = 0.01$ arm, reached after
+diagnosing the artefact, and from a seed raise to $n=10$ decided after the $n=5$ look, with
+its stopping rule fixed before those seeds ran.
