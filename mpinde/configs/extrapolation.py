@@ -41,7 +41,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               t1: float | None = None, fixed_data: bool = False,
               n_traj: int | None = None, physics_norm: str = "none",
               physics_mask: float = 0.0, ic_half_width: float = 1.0,
-              wrapper_limit: float = 20.0, physics_colloc: float = 0.0) -> RunConfig:
+              wrapper_limit: float = 20.0, physics_colloc: float = 0.0,
+              data_loss: str = "em_nll", continuity_loss: str = "lna") -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
@@ -57,7 +58,9 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         + (".resid2" if (physics_norm != "none" or physics_mask > 0) else "")
         + (f".box{ic_half_width:g}" if ic_half_width != 1.0 else "")
         + (f".L{wrapper_limit:g}" if wrapper_limit != 20.0 else "")
-        + (f".colloc{physics_colloc:g}" if physics_colloc > 0 else ""),
+        + (f".colloc{physics_colloc:g}" if physics_colloc > 0 else "")
+        + (f".{data_loss}" if data_loss != "em_nll" else "")
+        + (f".{continuity_loss}" if continuity_loss != "lna" else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
@@ -72,7 +75,7 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             **({} if n_traj is None else {"mic_batch": n_traj}),
         ),
         sde=replace(
-            SDEConfig(), data_loss="em_nll", continuity_loss="lna",
+            SDEConfig(), data_loss=data_loss, continuity_loss=continuity_loss,
             physics_anchor=phys or "drift",
             lambda_phys=0.0 if phys is None else (
                 SDEConfig().lambda_phys if lambda_phys is None else lambda_phys),

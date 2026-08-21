@@ -193,6 +193,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--physics-colloc-box", type=float, default=0.0,
                     help="extrapolation arm: also evaluate the drift residual on collocation "
                          "states uniform in [-h, h]^2 (0 = off, the published residual)")
+    ap.add_argument("--data-loss", default="em_nll", choices=["em_nll", "ozaki"],
+                    help="transition likelihood for L_data: Euler-Maruyama (published) or the "
+                         "Ozaki local-linearisation density (consistent drift and diffusion)")
+    ap.add_argument("--continuity-loss", default="lna",
+                    choices=["lna", "lna_boundary", "pointwise"],
+                    help="MIC continuity term: interval-wise LNA (published), segment-boundary "
+                         "LNA (the K-dependent multiple-shooting form) or pointwise")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -214,7 +221,8 @@ def main(argv: list[str] | None = None) -> int:
                       fixed_data=args.fixed_data, n_traj=args.n_traj,
                       physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                       ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
-                      physics_colloc=args.physics_colloc_box)
+                      physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
+                      continuity_loss=args.continuity_loss)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -236,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
                             fixed_data=args.fixed_data, n_traj=args.n_traj,
                             physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                             ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
-                            physics_colloc=args.physics_colloc_box)
+                            physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
+                            continuity_loss=args.continuity_loss)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,
