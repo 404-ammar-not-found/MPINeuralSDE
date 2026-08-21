@@ -1,0 +1,22 @@
+\paragraph{Why the residual does so little, and a second residual that targets it.}
+The residual is a plain squared error in drift units, and the testbed's drift is quartic:
+evaluated on the trained models over uniform collocation states, the
+\DiagFracLargeUnif\% of states with $\lVert f_{\mathrm{phys}}\rVert \geq 30$ carry
+\DiagShareLargeUnifMin--\DiagShareLargeUnifMax\% of the residual
+(\DiagShareLargeMicMin--\DiagShareLargeMicMax\% under the MIC sampler), and there the
+clamp's gradient factor is already \DiagClampGradUnifMin--\DiagClampGradUnifMax. At
+epoch~0 the weighted residual is \DiagPhysZeroPhysLamSmallMed{} (median over \phys{} seeds,
+$\lambda = 0.01$) and $\DiagPhysZeroPhysLamRegMed$ ($\lambda = 1$) against a data term of
+order \DiagDataTermZero{} nat. So the term is spent almost entirely on the rim of the box,
+where the likelihood already has the drift by the data and the clamp damps the gradient,
+and almost none of it reaches the saddle, the one region the rare-event metrics depend on
+(relative drift error there: \base{} \DiagRegionSaddleBase, \phys{} \DiagRegionSaddlePhysLamSmall{}
+at $\lambda=0.01$ and \DiagRegionSaddlePhysLamReg{} at $\lambda=1$, \mic{}
+\DiagRegionSaddleMic, \mpinsde{} \DiagRegionSaddleMpinsdeLamSmall). This is a measured
+mechanism, not an argument, and it points at a fix: weight the residual by
+$(\lVert f_{\mathrm{phys}}\rVert + c)^{-2}$ with $c = 3$ (relative error with a floor, so
+the basin and saddle count as much as the rim) and mask states with
+$\lVert f_{\mathrm{phys}}\rVert > L/2$ (outside the clamp's linear range). We call this
+residual v2 and re-run only the two physics cells with it, paired by seed with the
+registered \base{} and \mic{} cells; the arm is exploratory and post hoc.
+\todo{MISSING: residual v2 arm (fresh $\lambda=0.01$, $\lambda=1$; fixed $N=8$) running}
