@@ -18,11 +18,12 @@ terms; training and evaluation Brownian paths come from disjoint named streams.
 
 \paragraph{Primary measurement: held-out error stratified by distance from the support.}
 Held-out ICs are a fixed set of $32$, shared by every cell and seed and never used for
-training or checkpoint selection (selection uses a separate, per-run set of $32$ in-box ICs
-from the training sampler), stratified by sup-norm distance from the \emph{training
+training or checkpoint selection (selection uses a separate, per-run set of $32$ ICs uniform
+over the training box, for every cell), stratified by sup-norm distance from the \emph{training
 support}: interior ($(0, 0.5]$ box half-widths), boundary ($(0.5, 1]$), exterior ($(1, 4]$;
-the outer edge is the measured radius past which the reference integrator itself stops
-returning finite paths at the evaluation step $10^{-3}$). Each stratum is scored on $32$
+the outer edge $4$ is a fixed cap: the reference integrator returned finite paths from every
+held-out IC at the evaluation step $10^{-3}$, no path was censored, and from radius $2.8$ it
+diverges at $10^{-2}$). Each stratum is scored on $32$
 Monte-Carlo (MC) paths per IC under common random numbers (CRN): one Brownian realisation
 drives model and truth, so the MSE is a strong (pathwise) error
 \citep{kloeden1992,vaisband2025}, with its MC error bar reported beside the seed spread. The
