@@ -744,8 +744,13 @@ def _terms(
     cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
     coupling_loss: FluctuationDissipation | CLEConsistency | None = None,
+    phys_colloc: tuple[float, torch.Generator] | None = None,
 ) -> dict[str, Tensor]:
     """One forward pass: ground truth, model rollout *if anything needs it*, and every term.
+
+    ``phys_colloc = (h, generator)`` adds, to the drift residual only, collocation states
+    uniform in ``[-h, h]^D`` (as many as the rollout holds), so the physics prior is evaluated
+    where no trajectory goes (the extrapolation arm); ``None`` is the published residual.
 
     Shared by the optimiser step and the §4 F6 SNR probe so the two cannot drift apart --
     an SNR measured on a different objective than the one being descended would be a
@@ -825,7 +830,12 @@ def _terms(
     if phys_loss is not None:
         if pred is None:  # pragma: no cover - need_pred makes this unreachable
             raise AssertionError("DriftResidual requires a model rollout")
-        terms["phys"] = phys_loss(net.drift, pred, gt)
+        extra = None
+        if phys_colloc is not None:
+            h_box, gen = phys_colloc
+            extra = ((torch.rand(pred.shape[0] * pred.shape[1], pred.shape[-1], generator=gen)
+                      * 2.0 - 1.0) * h_box).to(device=pred.device, dtype=pred.dtype)
+        terms["phys"] = phys_loss(net.drift, pred, gt, extra)
     if coupling_loss is not None:
         if pred is None:  # pragma: no cover - need_pred makes this unreachable
             raise AssertionError("the coupling residual requires a model rollout")
@@ -1174,6 +1184,10 @@ def train(
     # Data-limited regime (core.fixed_data): one batch of ICs, drawn once, and ONE Brownian
     # stream name, so `_terms` regenerates the identical ground-truth trajectories every epoch
     # -- a fixed dataset of `mic_batch` trajectories, with no fresh information after epoch 0.
+    phys_colloc = (
+        (sde.physics_colloc_half_width, ctx.fork("phys_colloc_box"))
+        if use_phys and sde.physics_colloc_half_width > 0 else None
+    )
     z0_fixed = (
         ic_sampler.sample(core.mic_batch, generator=train_gen, progress=0.0)
         .to(device=device, dtype=dtype)
@@ -1208,6 +1222,7 @@ def train(
                 cont_loss=cont_loss,
                 phys_loss=phys_loss,
                 coupling_loss=coupling_loss,
+                phys_colloc=phys_colloc,
             )
             total = weighting(terms, params=params)
 

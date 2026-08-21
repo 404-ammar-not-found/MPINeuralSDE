@@ -107,7 +107,8 @@ class Config:
 #: (path in the config dict, default) pairs hashed only when non-default -- see Config.config_hash.
 _HASH_OMIT_AT_DEFAULT: tuple[tuple[tuple[str, ...], object], ...] = (
     (("core", "fixed_data"), False), (("sde", "physics_norm"), "none"),
-    (("sde", "physics_floor"), 3.0), (("sde", "physics_mask"), 0.0))
+    (("sde", "physics_floor"), 3.0), (("sde", "physics_mask"), 0.0),
+    (("sde", "physics_colloc_half_width"), 0.0))
 
 
 @dataclass(frozen=True)
@@ -308,6 +309,10 @@ class SDEConfig(Config):
     physics_norm: str = "none"
     physics_floor: float = 3.0
     physics_mask: float = 0.0
+    #: Extrapolation arm: when > 0, the drift residual is also evaluated on collocation states
+    #: drawn uniformly from ``[-h, h]^D`` every epoch (a third set beside the rollout and the
+    #: data states), so the physics prior supervises the drift where no trajectory goes.
+    physics_colloc_half_width: float = 0.0
     lambda_cont: float = 1.0
     lambda_reg: float = 1e-5
     pinned_terms: tuple[str, ...] = ("reg",)

@@ -247,6 +247,7 @@ class DriftResidual:
         drift: Callable[[Tensor, Tensor], Tensor],
         pred_states: Tensor,
         true_states: Tensor,
+        extra_states: Tensor | None = None,
     ) -> Tensor:
         """Args.
 
@@ -255,12 +256,19 @@ class DriftResidual:
             are flattened into a point cloud.  Must carry grad for the term to train.
         true_states: ``(..., D)`` states from the reference trajectory.
 
-        Returns a 0-d tensor: the symmetric average of the two residuals.
+        extra_states: optional ``(..., D)`` third collocation set (the extrapolation arm's
+            uniform box states); when given the residual is the mean of the three sets.
+
+        Returns a 0-d tensor: the symmetric average of the two residuals (or of three).
         """
         r_pred = self._residual(drift, pred_states)
         r_true = self._residual(drift, true_states)
         self._terms = {"phys_pred": r_pred, "phys_true": r_true}
-        return 0.5 * (r_pred + r_true)
+        if extra_states is None:
+            return 0.5 * (r_pred + r_true)
+        r_extra = self._residual(drift, extra_states)
+        self._terms["phys_extra"] = r_extra
+        return (r_pred + r_true + r_extra) / 3.0
 
     def terms(self) -> Mapping[str, Tensor]:
         if not self._terms:

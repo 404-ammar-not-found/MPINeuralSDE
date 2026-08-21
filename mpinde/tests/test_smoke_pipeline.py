@@ -50,6 +50,13 @@ def test_every_shipped_run_is_addressable_from_the_config_module() -> None:
             else stored["sde"]["weighting"],
             device=stored["core"]["device"],
             lambda_phys=stored["sde"]["lambda_phys"] if phys else None,
+            fixed_data=stored["core"].get("fixed_data", False),
+            n_traj=stored["core"]["mic_batch"] if stored["core"].get("fixed_data") else None,
+            physics_norm=stored["sde"].get("physics_norm", "none"),
+            physics_mask=stored["sde"].get("physics_mask", 0.0),
+            ic_half_width=stored["core"]["ic_high"][0],
+            wrapper_limit=stored["core"]["wrapper_limit"],
+            physics_colloc=stored["sde"].get("physics_colloc_half_width", 0.0),
         )
         assert cfg.config_hash() == meta["config_hash"], d.name
         assert d.name.split("-")[1] == cfg.config_hash()[:12], d.name
