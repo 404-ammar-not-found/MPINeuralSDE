@@ -80,8 +80,8 @@ recovery, physics consistency), and in two data regimes: fresh trajectories ever
 a fixed dataset of 8 or 32 trajectories. The preregistered experiment ($\lambda_{\mathrm{phys}}
 = 1$, $n=5$) returned null under multiplicity correction. In an exploratory arm
 ($\lambda_{\mathrm{phys}} = 0.01$, $n = 10$), MPINSDE and MIC alone both beat the plain neural
-SDE in-support by \IntRelReduction{}/\BndRelReduction{} with every seed in favour; the two are
-indistinguishable from each other, so the gain is the curriculum's. The MIC-trained cells
+SDE in-support by \IntRelReduction{}/\BndRelReduction{} (every seed in favour for MPINSDE, nine of
+ten for MIC alone); the two are indistinguishable from each other, so the gain is the curriculum's. The MIC-trained cells
 recover the diffusion to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} where the baseline
 under-estimates it by \GnormBaseRelErr{}, are calibrated, and recover the drift's barrier to
 \BarrierMpinsde{} of the true \DriftTrueBarrier{} where the baseline learns \BarrierBase. The
@@ -92,8 +92,8 @@ baseline, within the $n=5$ floor) but its benefit does not survive combination w
 axis every treated cell is worse than the baseline (mean first-passage time
 \SixMfptMpinsde{} vs \SixMfptBase{} relative error), the result this venue should weigh
 first. Two measurements we recommend: a held-out-IC ``extrapolation'' score can be almost
-entirely in-support (only \ExtOccupancyPct{} of the evaluated samples here lie outside the
-training support), and a single physics weight can manufacture a synergy verdict that a
+entirely in-support (only \ExtOccupancyPct{} of the samples from exterior ICs here lie outside
+the training support), and a single physics weight can manufacture a synergy verdict that a
 second weight dissolves.
 \end{abstract}
 
