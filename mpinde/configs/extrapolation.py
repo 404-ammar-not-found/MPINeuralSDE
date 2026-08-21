@@ -40,18 +40,23 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               device: str = "cpu", lambda_phys: float | None = None,
               t1: float | None = None, fixed_data: bool = False,
               n_traj: int | None = None, physics_norm: str = "none",
-              physics_mask: float = 0.0) -> RunConfig:
+              physics_mask: float = 0.0, ic_half_width: float = 1.0,
+              wrapper_limit: float = 20.0) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
     ``fixed_data``/``n_traj`` select the data-limited regime: a fixed dataset of ``n_traj``
     trajectories drawn once (ICs uniform over the training box for every cell) instead of a
-    fresh batch from the true system every epoch.
+    fresh batch from the true system every epoch.  ``ic_half_width``/``wrapper_limit`` select
+    the extrapolation arm: training ICs in ``[-h, h]^2`` with the drift soft-clamp raised to
+    ``L``, so the band outside the small box is both unvisited and representable.
     """
     return RunConfig(
         name=f"extrap.{label}" + ("" if ic_region == "full" else f".{ic_region}")
         + (f".fixed{n_traj}" if fixed_data else "")
-        + (".resid2" if (physics_norm != "none" or physics_mask > 0) else ""),
+        + (".resid2" if (physics_norm != "none" or physics_mask > 0) else "")
+        + (f".box{ic_half_width:g}" if ic_half_width != 1.0 else "")
+        + (f".L{wrapper_limit:g}" if wrapper_limit != 20.0 else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
@@ -59,7 +64,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         core=replace(
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
             mic=mic, ic_sampler="mic" if mic else "uniform",
-            ic_low=(-1.0, -1.0), ic_high=(1.0, 1.0), ic_region=ic_region,
+            ic_low=(-ic_half_width, -ic_half_width), ic_high=(ic_half_width, ic_half_width),
+            ic_region=ic_region, wrapper_limit=wrapper_limit,
             device=device, fixed_data=fixed_data,
             **({} if t1 is None else {"t1": t1}),
             **({} if n_traj is None else {"mic_batch": n_traj}),
