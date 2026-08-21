@@ -62,7 +62,9 @@ a likelihood in nats, so $\lambda_{\mathrm{phys}}$ has no natural value
 \paragraph{Multiple-IC shooting, with distributional continuity.}
 MIC cells resample the training initial conditions every epoch, half uniform over
 the training box, half log-uniform reaching small magnitudes, and split each
-trajectory into $K=4$ shooting segments. A segment ends at a \emph{random variable}, so
+trajectory into $K=4$ shooting segments (for the residual's collocation rollout; the
+continuity term below is scored on every observation interval and does not depend on $K$).
+A segment ends at a \emph{random variable}, so
 stitching it pointwise to one observed state reproduces the collapse pathology of
 Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
 scores the segment endpoint under a linear-noise-approximation (LNA) transition density, the
