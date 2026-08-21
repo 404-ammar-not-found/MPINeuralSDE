@@ -1,3 +1,23 @@
-\paragraph{The data-limited regime: does the physics residual matter when data is scarce?}
-\todo{MISSING: fixed-data arm (8 and 32 trajectories, 4 cells, 5 seeds, $\lambda = 0.01$) is
-running; this paragraph and Table~\ref{tab:fixed} are generated from it.}
+\paragraph{With scarce data the physics residual helps on its own, and combining it with MIC
+returns nothing over MIC alone.}
+Table~\ref{tab:fixed} trains the same four cells on one fixed dataset of $N = 8$ or $32$
+trajectories ($\lambda_{\mathrm{phys}} = 0.01$, $n = \FixEightNSeeds$ seeds, everything
+else as in the sweep). In-support, \phys{} alone is the best cell at both $N$:
+\FixEightPhysIntRel{} below the baseline at $N=8$ (\FixEightPhysIntWins{} seeds) and
+\FixThirtyTwoPhysIntRel{} at $N=32$ (\FixThirtyTwoPhysIntWins{} seeds), within the floor
+at $n=5$ in both cases. \mic{} alone is \FixEightMicIntRel{} and \FixThirtyTwoMicIntRel{}
+below the baseline. \mpinsde{} is \FixEightMpinsdeIntRel{} at $N=8$ (\FixEightMpinsdeIntWins{}
+seeds; behind \mic{} on \FixEightHtoHIntWins{} seeds, $d_z = \FixEightHtoHIntDz$) and
+\FixThirtyTwoMpinsdeIntRel{} at $N=32$ (tied with \mic, $d_z = \FixThirtyTwoHtoHIntDz$); the
+interaction is \FixEightBndClosure{} on the boundary stratum at $N=8$ and additive
+elsewhere. Out of support \mpinsde{} leads at $N=32$ (\FixThirtyTwoMpinsdeExtRel,
+\FixThirtyTwoMpinsdeExtWins{} seeds, within the floor). The coefficient picture is the
+fresh-data one: MIC recovers $\sigma$ (\FixEightGWellMic{}/\FixThirtyTwoGWellMic{} vs the
+baseline's \FixEightGWellBase{}/\FixThirtyTwoGWellBase) and more of the barrier
+(\FixEightBarrierMic{}/\FixThirtyTwoBarrierMic{} vs \FixEightBarrierBase{}/\FixThirtyTwoBarrierBase);
+\phys{} alone nudges the barrier (\FixEightBarrierPhys{}/\FixThirtyTwoBarrierPhys) and not
+$\sigma$. So the regime the motivation invokes does let the residual earn its keep, but
+only as a single ingredient: at $N=8$ its benefit disappears under MIC, and at $N=32$ MIC
+alone already captures it. This arm was added after the review and is not preregistered.
+
+\input{fixed_table}

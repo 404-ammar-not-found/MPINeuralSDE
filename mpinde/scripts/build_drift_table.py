@@ -30,9 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--in", dest="inp", type=Path, default=Path("results/drift_recovery.json"))
     ap.add_argument("--lam", type=float, default=0.01)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--filter", default="", help="only run dirs containing this substring")
+    ap.add_argument("--prefix", default="", help="letters prepended to every macro name")
     args = ap.parse_args(argv)
     d = json.loads(args.inp.read_text())
-    rows = d["per_run"]
+    rows = [r for r in d["per_run"] if args.filter in r["run_dir"]]
     macros: dict[str, str] = {}
     true = d["true"]
     macros["DriftTrueBarrier"] = f"{true['barrier']:.2f}"
@@ -88,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
 """
     args.out.write_text(tex)
     args.out.with_name(args.out.stem + "_macros.tex").write_text(
-        "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n" for k, v in macros.items()))
+        "".join(rf"\newcommand{{\{args.prefix}{k}}}{{{v}}}" + "\n" for k, v in macros.items()))
     print(f"wrote {args.out} (+ macros, {len(macros)})")
     return 0
 

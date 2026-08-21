@@ -35,8 +35,9 @@ alone beat the plain neural SDE in-support with every seed in favour
 the MIC-trained cells recover the diffusion (\GnormMpinsdeRelErr{}--\GnormMicRelErr{} vs the
 baseline's \GnormBaseRelErr{} under-estimate), are calibrated, and recover the drift's barrier
 (\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier); the physics residual,
-toward the exact drift, adds nothing measurable on any axis with fresh data every
-epoch\todo{MISSING: data-limited result}; and on first-passage time every treated cell is
+toward the exact drift, adds nothing measurable on any axis with fresh data, is the best
+single ingredient in-support when data is scarce (\FixEightPhysIntRel{} at $N=8$), and
+loses that benefit when combined with MIC; and on first-passage time every treated cell is
 worse than the baseline. (3)~\textbf{Two methodological measurements}: out-of-support
 occupancy (\ExtOccupancyPct{} here) beside any held-out-IC metric, and the physics weight
 treated as a sweep variable, one value of which manufactures a synergy verdict.

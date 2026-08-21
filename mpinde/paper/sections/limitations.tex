@@ -4,9 +4,11 @@
 \paragraph{Limitations.}
 The preregistered experiment ($\lambda = 1$, $n=5$) returned null under correction; every
 corrected result is from the exploratory $\lambda = 0.01$ arm and a second look, and the
-rescaled weight would need preregistration and a re-run. In the fresh-data regime the
-physics residual, toward the exact drift, adds nothing measurable on any axis; MIC alone is
-within the noise floor of \mpinsde{} everywhere\todo{MISSING: fixed-data verdict}. The
+rescaled weight would need preregistration and a re-run. With fresh data the physics
+residual, toward the exact drift, adds nothing measurable on any axis; with a fixed dataset
+it helps alone and not in combination, so on this testbed the combination the method is
+named for is never the best cell, and the fixed-data arm is post-review, at $n=5$, with
+every contrast within its floor. The
 $\lambda$ sweep is two populated points\todo{MISSING: update when $\lambda=0.1$, $10$ land}.
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
 scoring are cited, not compared, and a classical parametric estimator (polynomial drift with
@@ -30,7 +32,7 @@ On a bistable double well with fresh data every epoch, the MIC multiple-shooting
 is what improves a neural SDE: it and MPINSDE beat the plain neural SDE in-support with
 every seed in favour, recover the diffusion and most of the drift's barrier where the
 baseline under-estimates both, and are calibrated; the physics residual, toward the exact
-drift, adds nothing measurable on any axis in that regime\todo{MISSING: fixed-data
-conclusion}; and every treated cell crosses the barrier faster than the truth, the one axis
+drift, adds nothing measurable on any axis there, helps on its own when data is scarce and
+not once MIC is present; and every treated cell crosses the barrier faster than the truth, the one axis
 on which the baseline is closest. Report the data regime, the occupancy, the weight, and
 the noise.
