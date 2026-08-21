@@ -200,6 +200,9 @@ def main(argv: list[str] | None = None) -> int:
                     choices=["lna", "lna_boundary", "pointwise"],
                     help="MIC continuity term: interval-wise LNA (published), segment-boundary "
                          "LNA (the K-dependent multiple-shooting form) or pointwise")
+    ap.add_argument("--physics-anchor", default="drift", choices=["drift", "drift_diffusion"],
+                    help="physics cells: drift residual only (published) or drift residual plus "
+                         "the fluctuation-dissipation coupling on the diffusion")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -222,7 +225,8 @@ def main(argv: list[str] | None = None) -> int:
                       physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                       ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
                       physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
-                      continuity_loss=args.continuity_loss)
+                      continuity_loss=args.continuity_loss,
+                      physics_anchor=args.physics_anchor)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -245,7 +249,8 @@ def main(argv: list[str] | None = None) -> int:
                             physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                             ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
                             physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
-                            continuity_loss=args.continuity_loss)
+                            continuity_loss=args.continuity_loss,
+                            physics_anchor=args.physics_anchor)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,

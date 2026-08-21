@@ -19,6 +19,7 @@ cd "$(dirname "$0")/.."
 JOBS=${JOBS:?set JOBS to a job file}
 SLOTS=${SLOTS:-7}
 EPOCHS=${EPOCHS:-3000}
+THREADS=${THREADS:-2}            # CPU threads per shard (OMP/MKL)
 DEADLINE=${DEADLINE:-}          # epoch seconds; a shard is not STARTED past it
 mkdir -p runs/queue/logs
 
@@ -42,13 +43,13 @@ run_one() {
   fi
   lp=""; [ "$lam" != "-" ] && lp="--lambda-phys $lam"
   # shellcheck disable=SC2086
-  OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python3 scripts/run_extrapolation.py \
+  OMP_NUM_THREADS="$THREADS" MKL_NUM_THREADS="$THREADS" python3 scripts/run_extrapolation.py \
     --epochs "$EPOCHS" --seeds "$seed" --cells "$cell" $lp \
     --weighting pinned_phys --n-ics 32 --n-paths 32 $extra \
     --out "$base.json" --ledger "$out/ledgers/${slug}.s${seed}.md" \
     > "$out/logs/${slug}.s${seed}.log" 2>&1
   echo "EXIT=$? $tag $cell s$seed lam=$lam" | tee -a runs/queue/status.txt
 }
-export -f run_one; export EPOCHS DEADLINE
+export -f run_one; export EPOCHS DEADLINE THREADS
 xargs -a "$JOBS" -P "$SLOTS" -L 1 bash -c 'run_one "$@"' _
 echo "QUEUE_DONE $(date -u +%FT%TZ)" | tee -a runs/queue/status.txt

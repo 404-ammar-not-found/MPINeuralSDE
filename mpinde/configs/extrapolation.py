@@ -42,7 +42,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               n_traj: int | None = None, physics_norm: str = "none",
               physics_mask: float = 0.0, ic_half_width: float = 1.0,
               wrapper_limit: float = 20.0, physics_colloc: float = 0.0,
-              data_loss: str = "em_nll", continuity_loss: str = "lna") -> RunConfig:
+              data_loss: str = "em_nll", continuity_loss: str = "lna",
+              physics_anchor: str = "drift") -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
@@ -60,7 +61,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         + (f".L{wrapper_limit:g}" if wrapper_limit != 20.0 else "")
         + (f".colloc{physics_colloc:g}" if physics_colloc > 0 else "")
         + (f".{data_loss}" if data_loss != "em_nll" else "")
-        + (f".{continuity_loss}" if continuity_loss != "lna" else ""),
+        + (f".{continuity_loss}" if continuity_loss != "lna" else "")
+        + (".fdt" if (phys and physics_anchor == "drift_diffusion") else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
@@ -76,7 +78,7 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         ),
         sde=replace(
             SDEConfig(), data_loss=data_loss, continuity_loss=continuity_loss,
-            physics_anchor=phys or "drift",
+            physics_anchor=(physics_anchor if phys else "drift"),
             lambda_phys=0.0 if phys is None else (
                 SDEConfig().lambda_phys if lambda_phys is None else lambda_phys),
             weighting="gradnorm" if weighting == "pinned_phys" else weighting,
