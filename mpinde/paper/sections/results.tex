@@ -7,13 +7,13 @@
 baseline in-support; they are indistinguishable from each other.}
 Table~\ref{tab:sweep} gives the sweep; the direct paired contrasts of \mpinsde{} against
 each cell are in Table~\ref{tab:pairwise-compact} (Appendix~\ref{app:perseed}). Against
-\base, \mpinsde{} is ahead on all six (stratum, $\lambda$) cells and clears the floor
+\base, \mpinsde{} is ahead on all twelve (stratum, $\lambda$) cells and clears the floor
 in-support at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and
 \BndRelReduction{} lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and
 \BndSeedsFavour{} seeds) and at the registered $\lambda = 1$ ($n=5$:
 \IntRelReductionRegistered{} and \BndRelReductionRegistered, $5/5$ seeds). At $n=10$ all
-ten seeds agree, which is what Holm correction over the \FamilySize-hypothesis family at
-\IntHolm{} amounts to (Section~\ref{sec:protocol}). \mic{} alone clears the same gate with
+ten seeds agree, the most the design can show: over the \FamilySize-hypothesis family the
+Holm-adjusted $p$ is \IntHolm{}, the smallest attainable (Section~\ref{sec:protocol}). \mic{} alone clears the same gate with
 means within half a percent, and the direct \mpinsde-vs-\mic{} contrast in-support is zero
 (\PwMicInteriorLamSmallRel{}, $d_z = \PwMicInteriorLamSmallDz$,
 \PwMicInteriorLamSmallWins{} seeds): in-support the gain is the MIC treatment's (the IC
@@ -112,8 +112,8 @@ truth (Table~\ref{tab:drift}); the mechanism is open.
   \caption{Held-out MSE by stratum across the $\lambda_{\mathrm{phys}}$ arms (mean $\pm$ 1
   s.e.; per-arm seed counts as in Table~\ref{tab:sweep} and its caption note). \base{} and
   \mic{} carry no physics term: drawn as reference bands (identical runs at every $\lambda$).
-  \todo{MISSING: lambda=0.1 and lambda=10 arms, running} \phys{} degrades with $\lambda$;
-  \mpinsde{} does not.}
+  \phys{} degrades monotonically with $\lambda$; \mpinsde{} does not, and at $\lambda = 10$
+  it is the best cell on every stratum.}
   \label{fig:sweep}
 \end{figure}
 
@@ -133,10 +133,17 @@ $n=10$ (Table~\ref{tab:sweep}): no evidence of synergy, improvements consistent 
 additivity, with two limits (sub-floor components adding to a supra-floor combination is
 also consistent with no component effect plus a real combination effect; the contrast
 inherits the \phys{} cell's heavy tail, one run in \PhysNRuns{} at
-\PhysOutlierFactor$\times$ the typical error, kept in every mean). With two populated arms
-the sweep is two points\todo{MISSING: update when $\lambda=0.1$ and $10$ land}: it shows
-that one verdict differs between two weights, enough for the methodological point and no
-more. The preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that
+\PhysOutlierFactor$\times$ the typical error, kept in every mean). The two further arms
+follow the same pattern: \phys{} alone degrades monotonically ($\PwPhysInteriorLamLargeRatio\times$
+worse than \mpinsde{} in-support at $\lambda = 10$), the verdict reads additive at
+$\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ ($n=5$) for the same reason as at
+$\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$ it is the best cell on
+every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{} below the baseline
+in-support (\PwBaseInteriorLamLargeWins{} seeds, $d_z = \PwBaseInteriorLamLargeDz$/\PwBaseBoundaryLamLargeDz)
+and \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
+(\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, $d_z =
+\PwMicInteriorLamLargeDz$/\PwMicBoundaryLamLargeDz, within the $n=5$ floor): the one
+setting where the combination leads the curriculum, unresolved at five seeds. The preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that
 survives correction; the headline comes from the exploratory $\lambda = 0.01$ arm, reached
 after diagnosing the artefact, and from a seed raise to $n=10$ decided after the $n=5$ look,
 with its stopping rule (seeds 5--9 to completion, reported either way) fixed before those

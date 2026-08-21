@@ -41,7 +41,7 @@ TEX = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mi
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR")
-    ap.add_argument("--reuse", type=Path, default=None)
+    ap.add_argument("--reuse", type=Path, action="append", default=None)
     ap.add_argument("--out", type=Path, default=None, help="write a LaTeX table (+ macros)")
     ap.add_argument("--compact-out", type=Path, default=None,
                     help="main-body table: one row per (lambda, stratum), MPINSDE vs each rival")
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="override the compact table caption (LaTeX)")
     args = ap.parse_args(argv)
 
-    reuse = sweep_report.load(args.reuse) if args.reuse else []
+    reuse = [r for d in (args.reuse or []) for r in sweep_report.load(d)]
     arms: dict[str, list] = {}
     for spec in args.arm:
         label, _, path = spec.partition("=")

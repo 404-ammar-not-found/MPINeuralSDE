@@ -46,11 +46,11 @@ MARKER = {"NeuralSDE+phys": "s", "MPINeuralSDE": "o"}
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR, repeatable")
-    ap.add_argument("--reuse", type=Path, default=None)
+    ap.add_argument("--reuse", type=Path, action="append", default=None)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 
-    reuse = sweep_report.load(args.reuse) if args.reuse else []
+    reuse = [r for d in (args.reuse or []) for r in sweep_report.load(d)]
     arms: dict[float, list] = {}
     for spec in args.arm:
         label, _, path = spec.partition("=")

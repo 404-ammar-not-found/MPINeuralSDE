@@ -666,7 +666,7 @@ def main(argv: list[str] | None = None) -> int:
     global RUNS
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR, repeatable")
-    ap.add_argument("--reuse", type=Path, default=None)
+    ap.add_argument("--reuse", type=Path, action="append", default=None)
     ap.add_argument("--out", type=Path, required=True, help="paper directory")
     ap.add_argument("--runs-root", type=Path, default=RUNS,
                     help="directory holding the extrap.* run dirs and derived json")
@@ -675,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
 
     labels: list[str] = []
     arms: dict[str, list] = {}
-    reuse = sweep_report.load(args.reuse) if args.reuse else []
+    reuse = [r for d in (args.reuse or []) for r in sweep_report.load(d)]
     for spec in args.arm:
         label, _, path = spec.partition("=")
         labels.append(label)

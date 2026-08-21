@@ -38,12 +38,13 @@ of the paired per-seed differences, so $d_z = \bar d / s_d$ is a standardised pa
 and the rule is a fixed gate $d_z > 1$ (a paired $t$ of $\sqrt{n}$: a $p \approx 0.089$ gate
 at $n=5$, $0.012$ at $n=10$). A paired $t$-test is reported beside it, and exact sign-flip
 permutation $p$-values are Holm-corrected over the \FamilySize{} hypotheses of
-Table~\ref{tab:sweep}: two populated $\lambda$ arms $\times$ three strata $\times$ three
-cells against the baseline ($18$), less the three $\lambda$-independent \mic{} contrasts,
-which are the same runs in both arms. The smallest sign-flip $p$ is $2^{1-n}$
-(Lemma~\ref{lem:pmin}), so ``survives Holm at $n=10$'' means exactly that all ten seeds
-agree and $15 \times 2^{-9} = \HolmMinAttainableAtTen$; one more hypothesis in the family
-would fail it, and at $n=5$ no adjusted $p$ below \HolmMinAttainable{} is attainable.
+Table~\ref{tab:sweep}: four $\lambda$ arms $\times$ three strata $\times$ three cells
+against the baseline ($36$), less the nine $\lambda$-independent \mic{} contrasts, which are
+the same runs in every arm. The smallest sign-flip $p$ is $2^{1-n}$ (Lemma~\ref{lem:pmin}),
+so with all ten seeds agreeing the smallest adjusted $p$ is $\FamilySize \times 2^{-9} =
+\HolmMinAttainableAtTen$: no contrast in this family can reach $0.05$ after correction, and
+at $n=5$ every adjusted $p$ is $1$; Holm-adjusted $p$-values are reported as resolution, not
+as a gate.
 Closure is tested by the interaction contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) -
 (s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a
 registered null outcome (Lemma~\ref{lem:additive}). We never write ``significant''.

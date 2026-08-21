@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True,
                     help="LABEL=DIR, repeatable; LABEL is the lambda_phys value")
-    ap.add_argument("--reuse", type=Path, default=None,
+    ap.add_argument("--reuse", type=Path, action="append", default=None,
                     help="directory supplying NeuralSDE / NeuralSDE+MIC rows for arms that "
                          "only ran the two physics cells. Legitimate because those cells "
                          "carry lambda_phys=0 by construction, so their config_hash is "
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     arms: dict[str, list[dict[str, Any]]] = {}
-    reuse = load(args.reuse) if args.reuse else []
+    reuse = [r for d in (args.reuse or []) for r in load(d)]
     for spec in args.arm:
         label, _, path = spec.partition("=")
         rows = load(Path(path))
