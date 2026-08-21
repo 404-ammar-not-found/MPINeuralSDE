@@ -4,7 +4,6 @@ named in AUDIT.md (E1-E10, T1-T6).  Eval-only; nothing here trains a model.
 
 from __future__ import annotations
 
-import inspect
 import itertools
 import json
 import math
@@ -115,7 +114,7 @@ def test_e2_exterior_radius_four_justification_reproduces() -> None:
         out = SDESolver(method="euler", dt=dt).integrate(system, radius * corners, ts, bm=bm)
         assert bool(torch.isfinite(out).all()) == finite
     cfg = _cfg()
-    ics, labels = ev._stratified_ics(cfg, 32, split_context("val").fork(
+    ics, _labels = ev._stratified_ics(cfg, 32, split_context("val").fork(
         split_stream("val", "held_out_ics")), torch.device("cpu"), torch.float32)
     z0 = ics.repeat_interleave(32, dim=0)
     bm = BrownianSpec(size=(z0.shape[0], 2), t0=0.0, t1=10.0, stream="eval:extrap",
@@ -129,7 +128,7 @@ def test_e2_exterior_radius_four_justification_reproduces() -> None:
 def test_e4_selection_ics_are_not_the_reported_held_out_ics() -> None:
     """Checkpoint selection draws 32 uniform in-box ICs from the RUN seed (sde/train.py);
     the reported held-out set is the stratified draw from split 'val' (run_extrapolation)."""
-    held, labels = ev._stratified_ics(_cfg(), 32, split_context("val").fork(
+    held, _labels = ev._stratified_ics(_cfg(), 32, split_context("val").fork(
         split_stream("val", "held_out_ics")), torch.device("cpu"), torch.float32)
     for seed in range(10):
         ctx = SeedContext(seed, torch.Generator().manual_seed(seed))
@@ -256,7 +255,7 @@ def test_e8_true_mfpt_reference_is_a_per_seed_simulation_2p19_vs_2p18() -> None:
         by_seed.setdefault(r["seed"], set()).add(round(r["results"]["mfpt_true"]["value"], 9))
     assert all(len(v) == 1 for v in by_seed.values())      # one MC reference per seed
     assert all(0.08 < r["results"]["mfpt_true"]["mc_stderr"] < 0.11 for r in rows)
-    def fam(rows_):  # noqa: E306
+    def fam(rows_):
         return np.mean([r["results"]["mfpt_true"]["value"] for r in rows_])
     exploratory = [r for r in rows if r["lambda_phys"] in (0.0, 0.01)]
     registered = [r for r in rows if r["lambda_phys"] in (0.0, 1.0)]
@@ -311,7 +310,7 @@ def test_t1_em_nll_logdet_delta_factors_and_ou_mle_targets() -> None:
     theta = torch.tensor([-1.0, math.log(0.5)], dtype=torch.float64, requires_grad=True)
     opt = torch.optim.LBFGS([theta], max_iter=200, tolerance_grad=1e-12,
                             line_search_fn="strong_wolfe")
-    def closure():  # noqa: ANN202
+    def closure():
         opt.zero_grad()
         val = EulerMaruyamaNLL(dt=delta)(lambda t, z: theta[0] * z,
                                          lambda t, z: torch.exp(theta[1]).expand_as(z), traj)
@@ -357,7 +356,7 @@ def test_t2_lna_moments_exact_on_a_linear_sde_and_sigma_argmin_on_the_double_wel
     scales = torch.linspace(0.7, 1.15, 19, dtype=torch.float64)
     lna = LNAContinuity(dt=1e-2)
     em = EulerMaruyamaNLL(dt=0.1)
-    def nll(term, s):  # noqa: ANN001, ANN202
+    def nll(term, s):
         return float(term(lambda t, z: system.drift(t, z),
                           lambda t, z: (s * system.sigma).expand_as(z), gt) if term is em
                      else term(lambda t, z: system.drift(t, z),
@@ -369,7 +368,7 @@ def test_t2_lna_moments_exact_on_a_linear_sde_and_sigma_argmin_on_the_double_wel
 
 
 # ----------------------------------------------------------------------------- T3
-def test_t3_f_phys_is_the_exact_drift_minus_grad_V() -> None:
+def test_t3_f_phys_is_the_exact_drift_minus_grad_v() -> None:
     src = (ROOT / "scripts" / "run_extrapolation.py").read_text()
     assert "f_phys=system" in src                     # scripts/run_extrapolation.py, train(...)
     system = DoubleWell2D(sigma=0.5).double()

@@ -108,7 +108,7 @@ def test_m3_prop6iii_ou_crn_collapsed_error_exact_transitions() -> None:
 
 
 # ----------------------------------------------------------------------------- M4
-def test_m4_thm7_ou_leading_bias_is_minus_kappa_delta_G() -> None:
+def test_m4_thm7_ou_leading_bias_is_minus_kappa_delta_g() -> None:
     """Thm 7 on OU at several Delta: (Ghat - G)/(Delta G) -> -kappa; closed form + MC."""
     kappa, sigma = 2.0, 0.6
     g_true = sigma**2
@@ -139,7 +139,7 @@ def _em_sigma2_ratio(system: DoubleWell2D, z0: torch.Tensor, delta: float,
                      dt: float, gen: torch.Generator) -> float:
     """sigma_hat^2 / sigma^2 of the EM moment estimator at the TRUE drift from states z0."""
     z = z0.clone()
-    steps = int(round(delta / dt))
+    steps = round(delta / dt)
     t0 = torch.zeros(())
     with torch.no_grad():
         for _ in range(steps):
@@ -249,7 +249,7 @@ def test_m6_lemma10_signflip_and_holm_minima_by_enumeration() -> None:
         assert np.allclose(mod.holm(ps), _holm(ps))
 
 
-def test_m6_lemma9_additive_scores_give_S_zero_and_old_rule_fires() -> None:
+def test_m6_lemma9_additive_scores_give_s_zero_and_old_rule_fires() -> None:
     """Lemma 9 against the implementation: S = 0 and verdict ADDITIVE on additive data."""
     from mpinde.experiments.power import closure_interaction
     rng = np.random.default_rng(7)
