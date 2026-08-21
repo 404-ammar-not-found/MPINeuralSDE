@@ -22,6 +22,11 @@ LaTeX build then consumes the generated files. Runtimes are wall-clock on a lapt
 | Table `tab:sixaxis` (six-axis re-evaluation at λ = 0.01) and its `\Six*` macros | `paper/sections/sixaxis.tex`, `paper/main.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 0.01 --out paper/six_axis_table.tex` | `results/six_axis/*.json` (52 files) | `paper/six_axis_table.tex`, `paper/six_axis_table_macros.tex` (incl. the exploratory MPINSDE-vs-+MIC and per-axis interaction macros `\Six*HtoH*`, `\Six*Closure*`) | 2 s |
 | Table `tab:sixaxis-registered` (same at λ = 1.0) and its `\SixReg*` macros | `paper/appendix.tex` | `python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 1.0 --out paper/six_axis_table_registered.tex --label tab:sixaxis-registered --macro-prefix SixReg` | same | `paper/six_axis_table_registered.tex`, `..._macros.tex` | 2 s |
 | Table `tab:drift` + `\Drift*`/`\Barrier*`/`\EmBias*` macros | `paper/sections/results.tex` | `python scripts/build_drift_table.py --in results/drift_recovery.json --out paper/drift_table.tex` | `results/drift_recovery.json` | `paper/drift_table.tex`, `drift_table_macros.tex` | 1 s |
+| Residual-v2 table `tab:resid2` + `\Rtwo*` macros | appendix | `python scripts/build_resid2_table.py --arm Fresh=results/resid2:results/lam0.01:results/conv3000 --arm FreshLamOne=results/resid2lam1:results/conv3000:results/lam0.01 --arm FixedEight=results/resid2fixed8:results/fixed8 --out paper/resid2_table.tex` |
+| Residual diagnostic macros `\Diag*` | `paper/sections/resid2.tex` | `python scripts/diag_residual.py` (→ `results/diag_residual.json`), then `python scripts/build_diag_macros.py --out paper/diag_macros.tex` |
+| Small-box arm table `tab:smallbox` + `\Small*` macros | appendix | `python scripts/build_fixed_table.py --arm Small=results/extrapS --arm SmallLamOne=results/extrapSlam1r2:results/extrapS --prefix Small --label tab:smallbox --caption '...' --out paper/smallbox_table.tex` |
+| Per-shell extrapolation tables `tab:shells-*` + `\Shell*` macros | appendix / `sections/extrapolation.tex` | `python scripts/eval_extrap_shells.py --runs-root results --filter box0.5 --shells 0.25 0.5 0.75 1.0 1.5 --out results/extrap_shells_box0.5.json`; `python scripts/build_extrap_shell_table.py --in results/extrap_shells_box0.5.json --lam {0.01,1.0} --metric {mse_oos,mse_step1,drift_err} --prefix Shell{A,B}{Oos,Step,Drift} --out paper/shell_<metric>_<A|B>.tex` (and the shipped models: `--filter ''`, shells `0.5 1.0 1.25 1.5 2.0`, prefix `ShellOne*`) |
+| Drift recovery macros for the later arms | text | `python scripts/eval_drift_recovery.py --runs-root results --out results/drift_recovery.json` then `build_drift_table.py` with `--filter/--exclude/--prefix` per arm (see the `paper/drift_*_macros.tex` headers) |
 | The statistics printed in the text (same numbers as Table 1, human-readable) | — | `python scripts/sweep_report.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000` | shard JSON | stdout | 1 s |
 | The PDF | — | `cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex` (pdfTeX; `neurips_2026.sty` is in `paper/`) | the above | `paper/main.pdf` | 20 s |
 
@@ -73,9 +78,20 @@ lam0.01  NeuralSDE+phys <0–9> 0.01    # λ-dependent cells at n = 10
 lam0.01  MPINeuralSDE   <0–9> 0.01
 lam0.01  NeuralSDE      <5–9> -       # λ-independent cells, seeds 5–9 (0–4 reused from conv3000)
 lam0.01  NeuralSDE+MIC  <5–9> -
-lam0.1   NeuralSDE+phys <0–9> 0.1     # only seeds 0–1 completed before the deadline
-lam0.1   MPINeuralSDE   <0–9> 0.1     # not completed
-lam10    ...                          # not run
+lam0.1   NeuralSDE+phys <0–9> 0.1     # λ = 0.1 arm (physics cells; λ-independent cells reused)
+lam0.1   MPINeuralSDE   <0–9> 0.1
+lam10    NeuralSDE+phys <0–4> 10      # λ = 10 arm
+lam10    MPINeuralSDE   <0–9> 10
+fixed8   <cell> <0–4> 0.01 --fixed-data --n-traj 8      # data-limited arms
+fixed32  <cell> <0–4> 0.01 --fixed-data --n-traj 32
+resid2        {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --physics-norm floored --physics-mask 0.5
+resid2lam1    {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5
+resid2fixed8  {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --physics-norm floored --physics-mask 0.5 --fixed-data --n-traj 8
+extrapS       NeuralSDE / NeuralSDE+MIC <0–4> -     --ic-half-width 0.5 --wrapper-limit 200   # extrapolation arm
+extrapS       {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --ic-half-width 0.5 --wrapper-limit 200
+extrapSlam1r2 {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200
+extrapScolloc {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
+extrapScollocSmall MPINeuralSDE <0–4> 0.01 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
 ```
 
 **Cost** (measured on the shipped shards, field `seconds`): medians on the uncontended

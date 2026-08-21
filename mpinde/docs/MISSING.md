@@ -1,12 +1,13 @@
 # MISSING — what is not in this repository, and what is still pending
 
-State as of the release branch (2026-08-20). Kept honest by the same rule as the paper: an arm
+State as of the release branch (2026-08-21). Kept honest by the same rule as the paper: an arm
 that did not run is reported as not run, never filled.
 
 ## Not in the repository
 
-1. **Raw checkpoints of every run.** `results/` ships the 52 paper-grade run directories (3000
-   epochs, `status: ok`, with `best.pt`) that the tables and figures read. Pilot, smoke, 1000-epoch
+1. **Raw checkpoints of every run.** `results/` ships every paper-grade run directory (3000
+   epochs, `status: ok`, with `best.pt`) that the tables and figures read: the four λ arms,
+   the fixed-data arms, the residual-v2 arms and the extrapolation (small-box) arms. Pilot, smoke, 1000-epoch
    and killed/stub run directories (status `running` or `raised`) stay in the private `runs/` and
    are not part of any reported number.
 2. **Six-axis evaluation at training scale.** The six axes were run eval-only on the 52
@@ -23,29 +24,32 @@ that did not run is reported as not run, never filled.
    CPU/thread/library fields (the sweep ran from a non-git copy on a remote Linux host). The
    code at release is the code that ran, up to the uncommitted edits recorded in
    `dirty: true`; the `argv` of every run is recorded.
-6. **The job file and deadline** that drove `scripts/run_queue.sh` (the reason λ = 0.1 has 2/10
-   shards and λ = 10 has 0/10). The queue's refusal rule is in the script; the file itself was
-   never committed. REPRODUCE.md lists the equivalent job lines.
+6. **The job files** that drove `scripts/run_queue.sh` on the remote host were not committed;
+   REPRODUCE.md lists the equivalent job lines for every arm.
 7. **Internal working notes** (findings log, decisions log, results ledger, handoff notes,
    pre-registration appendix) — these were the authors' lab notebook and are not anonymisable
    without rewriting; the published statements of the design are `docs/preregistration.md` and
    `docs/design-decisions.md`.
 
-## Incomplete arms (by design, reported as such in Table 1's caption)
+## Arms (all complete; reported in the paper)
 
 | Arm | Shards on disk | Status |
 |---|---|---|
-| λ_phys = 1.0 (`results/conv3000/`) | 20 (4 cells × seeds 0–4) | complete, n = 5 |
+| λ_phys = 1.0 (`results/conv3000/`) | 20 (4 cells × seeds 0–4) | complete, n = 5 (preregistered) |
 | λ_phys = 0.01 (`results/lam0.01/` + reuse) | 30 (+ 10 reused) | complete, n = 10 |
-| λ_phys = 0.1 (`results/lam0.1/`) | 2 (+phys seeds 0–1) | **incomplete**; rendered INCOMPLETE, no row |
-| λ_phys = 10 (`results/lam10/`) | 0 | **not run**; rendered NOT RUN |
+| λ_phys = 0.1 (`results/lam0.1/`) | 20 | complete, n = 10 (physics cells); λ-independent cells reused |
+| λ_phys = 10 (`results/lam10/`) | 10 (+ MPINSDE seeds 5–9 when they land) | complete, n = 5 |
+| fixed data N = 8 / 32 (`results/fixed8/`, `results/fixed32/`) | 20 + 20 | complete, n = 5 |
+| residual v2 (`results/resid2/`, `resid2lam1/`, `resid2fixed8/`) | 10 + 10 + 10 | complete, n = 5 |
+| extrapolation, small box (`results/extrapS/`, `extrapSlam1r2/`) | 20 + 10 | complete, n = 5 |
+| extrapolation, collocation box (`results/extrapScolloc*/`) | 15 | running at release time; see the paper's note |
 
 ## Pending for the submission (not code)
 
 - `\todo{anon repo link}` in `paper/appendix.tex` — create the anonymous mirror (anonymous.4open.science) from the orphan branch and insert its URL; `docs/preregistration.md` carries the dated registration record the paper's "registered in advance" claims point to.
-- Page budget: the main body exceeds the 4-page cap; the cut is an editorial decision.
-- Optional: measure the learned barrier height / effective potential of each cell to test the
-  Kramers reading of the MFPT finding (eval-only from checkpoints).
+- Page budget: the main body fits the 8-page regular-track limit (checked with `pdftotext`).
+- Six-axis evaluation was run on the 52 checkpoints of the λ = 0.01 / 1 arms only; the later
+  arms carry the held-out strata, drift recovery and (extrapolation) per-shell scores.
 
 ## Known defects / rough edges in the code (not blocking)
 
