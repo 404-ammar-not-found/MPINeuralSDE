@@ -208,6 +208,7 @@ class DriftResidual:
         generator: torch.Generator | None = None,
         norm_floor: float | None = None,
         mask_above: float | None = None,
+        support_bandwidth: float | None = None,
     ) -> None:
         if n_sample is not None and n_sample < 1:
             raise ValueError(f"n_sample must be >= 1 or None, got {n_sample}")
@@ -221,6 +222,10 @@ class DriftResidual:
         #: ``None`` reproduce the original squared residual in state units.
         self.norm_floor = norm_floor
         self.mask_above = mask_above
+        #: Support-aware weighting: ``1 / (rho(z)/max rho + 0.05)`` with ``rho`` a Gaussian
+        #: kernel density of the data states passed to ``__call__`` at this bandwidth.
+        self.support_bandwidth = support_bandwidth
+        self._support: Tensor | None = None
         self._terms: dict[str, Tensor] = {}
 
     def _residual(self, drift: Callable[[Tensor, Tensor], Tensor], states: Tensor) -> Tensor:
@@ -228,7 +233,7 @@ class DriftResidual:
         t0 = torch.zeros((), dtype=flat.dtype, device=flat.device)
         with torch.no_grad():
             target = self.f_phys(t0, flat)
-        if self.norm_floor is None and self.mask_above is None:
+        if self.norm_floor is None and self.mask_above is None and self._support is None:
             return F.mse_loss(drift(t0, flat), target)
         sq = ((drift(t0, flat) - target) ** 2).mean(dim=-1)  # per-state squared residual
         with torch.no_grad():
@@ -237,6 +242,10 @@ class DriftResidual:
                  else torch.ones_like(mag))
             if self.mask_above is not None:
                 w = w * (mag <= self.mask_above).to(w.dtype)
+            if self._support is not None and self.support_bandwidth:
+                d2 = torch.cdist(flat, self._support).pow(2)
+                rho = torch.exp(-0.5 * d2 / self.support_bandwidth**2).mean(dim=-1)
+                w = w / (rho / rho.max().clamp_min(1e-12) + 0.05)
         denom = w.sum()
         if float(denom) == 0.0:
             return sq.sum() * 0.0
@@ -261,6 +270,11 @@ class DriftResidual:
 
         Returns a 0-d tensor: the symmetric average of the two residuals (or of three).
         """
+        if self.support_bandwidth:
+            flat_true = true_states.reshape(-1, true_states.shape[-1]).detach()
+            keep = min(flat_true.shape[0], 2048)
+            idx = torch.randperm(flat_true.shape[0], generator=self.generator)[:keep]
+            self._support = flat_true[idx.to(flat_true.device)]
         r_pred = self._residual(drift, pred_states)
         r_true = self._residual(drift, true_states)
         self._terms = {"phys_pred": r_pred, "phys_true": r_true}

@@ -1061,6 +1061,8 @@ def train(
             phys.drift, n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("phys_colloc"),
             norm_floor=sde.physics_floor if sde.physics_norm == "floored" else None,
             mask_above=(sde.physics_mask * core.wrapper_limit) if sde.physics_mask > 0 else None,
+            support_bandwidth=(sde.physics_support_bandwidth
+                               if sde.physics_support_bandwidth > 0 else None),
         )
         if use_phys
         else None

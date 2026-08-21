@@ -203,6 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--physics-anchor", default="drift", choices=["drift", "drift_diffusion"],
                     help="physics cells: drift residual only (published) or drift residual plus "
                          "the fluctuation-dissipation coupling on the diffusion")
+    ap.add_argument("--physics-support-bw", type=float, default=0.0,
+                    help="support-aware residual: weight collocation states by the inverse "
+                         "kernel density of the data at this bandwidth (0 = off)")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -226,7 +229,8 @@ def main(argv: list[str] | None = None) -> int:
                       ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
                       physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
                       continuity_loss=args.continuity_loss,
-                      physics_anchor=args.physics_anchor)
+                      physics_anchor=args.physics_anchor,
+                      physics_support=args.physics_support_bw)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -250,7 +254,8 @@ def main(argv: list[str] | None = None) -> int:
                             ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
                             physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
                             continuity_loss=args.continuity_loss,
-                            physics_anchor=args.physics_anchor)
+                            physics_anchor=args.physics_anchor,
+                            physics_support=args.physics_support_bw)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,

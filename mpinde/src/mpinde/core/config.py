@@ -108,7 +108,8 @@ class Config:
 _HASH_OMIT_AT_DEFAULT: tuple[tuple[tuple[str, ...], object], ...] = (
     (("core", "fixed_data"), False), (("sde", "physics_norm"), "none"),
     (("sde", "physics_floor"), 3.0), (("sde", "physics_mask"), 0.0),
-    (("sde", "physics_colloc_half_width"), 0.0))
+    (("sde", "physics_colloc_half_width"), 0.0),
+    (("sde", "physics_support_bandwidth"), 0.0))
 
 
 @dataclass(frozen=True)
@@ -313,6 +314,11 @@ class SDEConfig(Config):
     #: drawn uniformly from ``[-h, h]^D`` every epoch (a third set beside the rollout and the
     #: data states), so the physics prior supervises the drift where no trajectory goes.
     physics_colloc_half_width: float = 0.0
+    #: Support-aware residual: when > 0, each collocation state's squared residual is weighted
+    #: by 1 / (rho_data(z) / max rho_data + 0.05), with rho_data a Gaussian kernel density of
+    #: the epoch's observed states at this bandwidth -- the prior speaks where the data are
+    #: thin and is quiet where the likelihood already sees the drift.
+    physics_support_bandwidth: float = 0.0
     lambda_cont: float = 1.0
     lambda_reg: float = 1e-5
     pinned_terms: tuple[str, ...] = ("reg",)

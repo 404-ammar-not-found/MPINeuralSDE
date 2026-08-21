@@ -43,7 +43,7 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               physics_mask: float = 0.0, ic_half_width: float = 1.0,
               wrapper_limit: float = 20.0, physics_colloc: float = 0.0,
               data_loss: str = "em_nll", continuity_loss: str = "lna",
-              physics_anchor: str = "drift") -> RunConfig:
+              physics_anchor: str = "drift", physics_support: float = 0.0) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
@@ -62,7 +62,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         + (f".colloc{physics_colloc:g}" if physics_colloc > 0 else "")
         + (f".{data_loss}" if data_loss != "em_nll" else "")
         + (f".{continuity_loss}" if continuity_loss != "lna" else "")
-        + (".fdt" if (phys and physics_anchor == "drift_diffusion") else ""),
+        + (".fdt" if (phys and physics_anchor == "drift_diffusion") else "")
+        + (f".support{physics_support:g}" if physics_support > 0 else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
@@ -85,6 +86,7 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
             pinned_terms=(("reg", "phys") if weighting == "pinned_phys" else ("reg",)),
             physics_norm=physics_norm, physics_mask=physics_mask,
             physics_colloc_half_width=physics_colloc,
+            physics_support_bandwidth=physics_support,
         ),
         eval=replace(EvalConfig(), n_ics=n_ics, n_paths=n_paths, dt_eval=dt_eval, seeds=(seed,)),
     )
