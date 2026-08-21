@@ -30,7 +30,7 @@ six-axis re-scoring uses $128$ paths per IC, because its calibration axis needs 
 members and $32$ disjoint truth draws per IC, and $512$ long paths for the invariant law and
 the first-passage time.
 
-\paragraph{Decision rules, registered in advance.}
+\paragraph{Decision rules and provenance.}
 Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
 $\bar d$ against a floor $\max(s_d, \text{MC error})$, where $s_d$ is the standard deviation
 of the paired per-seed differences, so $d_z = \bar d / s_d$ is a standardised paired effect
@@ -45,7 +45,11 @@ at $n=5$ every adjusted $p$ is $1$; Holm-adjusted $p$-values are reported as res
 as a gate.
 Closure is tested by the interaction contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) -
 (s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a
-registered null outcome (Lemma~\ref{lem:additive}). We never write ``significant''.
+registered null outcome (Lemma~\ref{lem:additive}). Provenance: the $\lambda_{\mathrm{phys}} =
+1$, $n=5$ arm, the floor and the closure rule were preregistered; the other $\lambda$ arms, the
+raise of the $\lambda = 0.01$ arm to $n=10$ (stopping rule fixed before seeds $5$--$9$ ran),
+the data regimes, the residual variant, the six-axis re-scoring and the extrapolation arm are
+exploratory and reported with the same floors and families. We never write ``significant''.
 
 \paragraph{The six axes, and drift recovery.}
 A learned SDE is a pair of functions plus a law on path space, and no single scalar tests

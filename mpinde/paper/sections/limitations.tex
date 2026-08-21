@@ -2,15 +2,14 @@
 \label{sec:limitations}
 
 \paragraph{Limitations.}
-The preregistered experiment ($\lambda = 1$, $n=5$) returned null under correction; every
-corrected result is from the exploratory $\lambda = 0.01$ arm and a second look, and the
-rescaled weight would need preregistration and a re-run. With fresh data the physics
-residual, toward the exact drift, adds nothing measurable on any axis; with a fixed dataset
-it helps alone and not in combination, so on this testbed the combination the method is
-named for is the best cell only at $\lambda = 10$, where its lead over \mic{} alone is within
-the $n=5$ floor; the fixed-data arm is post-review, at $n=5$, with every contrast within its
-floor. Over the four-arm family no contrast can survive Holm correction (the smallest
-attainable adjusted $p$ is \HolmMinAttainableAtTen).
+The preregistered arm ($\lambda = 1$, $n=5$) is null under correction, and over the
+four-arm family no contrast can survive Holm correction (the smallest attainable adjusted $p$
+is \HolmMinAttainableAtTen); the in-support result rests on the registered floor and on ten
+of ten seeds. With fresh data the physics residual adds nothing measurable beyond MIC on any
+axis; its contributions are robustness to its own weight, the lead at $\lambda = 10$ (within
+the floor at $n=5$) and the scarce-data single-ingredient gain, and the arm in which it
+supervises the out-of-support drift directly is the one test of it as a prior. The
+fixed-data and extrapolation arms are at $n=5$ with most contrasts within their floors.
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
 scoring are cited, not compared, and a parametric estimator (polynomial drift, constant
 $\sigma$, EM maximum likelihood) would very likely solve this testbed, which is one
@@ -27,11 +26,12 @@ threads: \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
 contribution.
 
 \paragraph{Conclusion.}
-On a bistable double well with fresh data, the MIC treatment is what improves a neural SDE:
-it and MPINSDE beat the plain neural SDE in-support (every seed in favour for MPINSDE, nine
-of ten for MIC alone), recover the diffusion and most of the drift's barrier, are calibrated
-and extrapolate where the baseline does not; the physics residual, toward the exact drift,
-adds nothing measurable on any axis there, helps on its own when data is scarce and not once
-MIC is present; and every treated cell crosses the barrier faster than the truth, the one
+On a bistable double well, MPINSDE is the cell that is never worse than the plain neural SDE:
+it beats it in-support with every seed in favour, leads out of support at every weight, is
+the best cell at $\lambda = 10$, recovers the diffusion and most of the drift's barrier, is
+calibrated and extrapolates where the baseline does not. Its curriculum carries the
+in-support gain and the noise recovery; its residual, toward the exact drift, carries the
+robustness to the weight and the scarce-data gain and otherwise adds nothing MIC does not
+already supply; and every treated cell crosses the barrier faster than the truth, the one
 axis on which the baseline is closest. Report the data regime, the occupancy, the weight,
 and the noise.

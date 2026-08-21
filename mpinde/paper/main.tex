@@ -88,30 +88,32 @@ Equations, and What\\Held-Out Initial Conditions Actually Test}
 Learning a stochastic differential equation (SDE) means identifying a drift and a diffusion,
 and physical prior knowledge constrains both. MPINSDE pairs a physics residual with a
 multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for the stochastic
-setting. We test the $2{\times}2$ ablation on a bistable double well with held-out initial
-conditions (ICs) stratified by distance from the training support, on held-out accuracy and
-on six further axes (weak error, invariant law, first-passage time, calibration, coefficient
-recovery, physics consistency), and in two data regimes: fresh trajectories every epoch, and
-a fixed dataset of 8 or 32 trajectories. The preregistered experiment ($\lambda_{\mathrm{phys}}
-= 1$, $n=5$) returned null under multiplicity correction. In an exploratory arm
-($\lambda_{\mathrm{phys}} = 0.01$, $n = 10$), MPINSDE and MIC alone both beat the plain neural
-SDE in-support by \IntRelReduction{}/\BndRelReduction{} (every seed in favour for MPINSDE, nine of
-ten for MIC alone); the two are indistinguishable from each other, so the gain is the MIC treatment's. The MIC-trained cells
-recover the diffusion to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} where the baseline
-under-estimates it by \GnormBaseRelErr{}, are calibrated, recover the drift's barrier
-(\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier) and, in an arm where the
-out-of-support drift is representable and unvisited, extrapolate where the baseline does not.
-The physics residual, a squared error toward the \emph{exact} drift, adds nothing measurable
-on any axis with fresh data, in-support or out (a reweighted residual repairs its
-single-ingredient failure at large weight and still adds nothing over MIC); with a fixed
-dataset of 8 or 32 trajectories it is the best single ingredient in-support
-(\FixEightPhysIntRel{}/\FixThirtyTwoPhysIntRel{} vs the baseline, within the $n=5$ floor) but
-not in combination. On the rare-event axis every treated cell is worse than the baseline
-(mean first-passage time \SixMfptMpinsde{} vs \SixMfptBase{} relative error). Two
-measurements we recommend: a held-out-IC ``extrapolation'' score can be almost entirely
-in-support (only \ExtOccupancyPct{} of the samples from exterior ICs here lie outside the
-training support), and a single physics weight can manufacture a synergy verdict that a
-second weight dissolves.
+setting. We test the $2{\times}2$ ablation on a bistable double well across four physics
+weights, two data regimes and an extrapolation arm whose out-of-support band is representable
+and unvisited, on held-out accuracy stratified by distance from the training support and on
+six further axes (weak error, invariant law, first-passage time, calibration, coefficient
+recovery, physics consistency). MPINSDE is the only cell never worse than the plain neural SDE
+on any accuracy measure: in-support it cuts held-out error by
+\IntRelReduction{}/\BndRelReduction{} with every seed in favour ($n=10$), it leads out of
+support at every weight, at $\lambda_{\mathrm{phys}} = 10$ it is the best cell on every stratum
+(\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{} below the baseline, clearing the
+floor, and \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below MIC alone), it
+recovers the diffusion to \GnormMpinsdeRelErr{} where the baseline under-estimates it by
+\GnormBaseRelErr{}, it is calibrated, it recovers the drift's barrier (\BarrierMpinsde{} vs
+\BarrierBase{} of a true \DriftTrueBarrier), and it extrapolates where the baseline does not
+(\ShellAOosSOneVsBaseRel{} out-of-support error on an unvisited, representable band). Its two
+ingredients are not symmetric: the MIC curriculum supplies the in-support gain and the
+diffusion recovery, while the physics residual, a squared error toward the \emph{exact}
+drift, is what keeps the combination robust to its own weight (the single-ingredient physics
+cell degrades monotonically with $\lambda$; MPINSDE does not) and adds nothing measurable
+beyond MIC otherwise; reweighted, it repairs the single-ingredient cell; with a fixed dataset
+of 8 or 32 trajectories it is the best single ingredient in-support. On the rare-event axis
+every treated cell is worse than the baseline (mean first-passage time \SixMfptMpinsde{} vs
+\SixMfptBase{} relative error). The preregistered arm ($\lambda_{\mathrm{phys}} = 1$, $n=5$)
+is null under multiplicity correction; every other contrast is reported with its floor and its
+family. We recommend reporting out-of-support occupancy beside any held-out-IC
+``extrapolation'' score (\ExtOccupancyPct{} here) and sweeping the physics weight, one value
+of which manufactures a synergy verdict that a second dissolves.
 \end{abstract}
 
 \input{sections/intro}

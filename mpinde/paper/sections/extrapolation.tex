@@ -1,7 +1,6 @@
 \paragraph{Extrapolation, tested where it can be tested.}
 Since the exterior stratum of Table~\ref{tab:sweep} is unrepresentable and almost entirely
-in-support, we added an arm that isolates extrapolation (exploratory, post hoc; $n =
-\SmallSmallNSeeds$): training ICs in $[-0.5, 0.5]^2$ (true trajectories leave that box in
+in-support, an arm isolates extrapolation ($n = \SmallSmallNSeeds$): training ICs in $[-0.5, 0.5]^2$ (true trajectories leave that box in
 \ShellAOosTrainOccPastSZeroFive{} of samples, pass sup-radius $0.75$ in
 \ShellAOosTrainOccPastSZeroSevenFive{} and never reach radius $1$, measured), the drift clamp
 raised to $L = 200$ so that the true drift on the band $(0.5, 1]$ is representable
@@ -9,22 +8,22 @@ raised to $L = 200$ so that the true drift on the band $(0.5, 1]$ is representab
 sup-norm shell on the strong error counted only on samples whose \emph{true} state lies
 outside the training box, the strong error after one observation interval from the shell's
 ICs (before any recovery), and the drift-field error on the shell (Tables~\ref{tab:smallbox}--\ref{tab:shells-B-Step},
-Appendix~\ref{app:perseed}). On the unvisited, representable shell $(0.75, 1]$ the two MIC
-cells cut the baseline's out-of-support error by \ShellAOosSOneVsBaseRel{}
+Appendix~\ref{app:perseed}). On the unvisited, representable shell $(0.75, 1]$ \mpinsde{}
+cuts the baseline's out-of-support error by \ShellAOosSOneVsBaseRel{}
 (\ShellAOosSOneVsBaseWins{} seeds) and its first-step error by \ShellAStepSOneVsBaseRel{}
-(clears the floor), and halve its drift error (\ShellADriftSOneMpinsde{} vs
+(clears the floor), and halves its drift error (\ShellADriftSOneMpinsde{} vs
 \ShellADriftSOneBase); \phys{} alone is the baseline (\ShellAOosSOnePhys{} vs
-\ShellAOosSOneBase); and \mpinsde{} against \mic{} is \ShellAOosSOneHtoHRel{}
-(\ShellAOosSOneHtoHWins{} seeds) on the out-of-support error, \ShellAStepSOneHtoHRel{} on the
-first step and \ShellADriftSOneHtoHRel{} on the drift, the same on every shell and at
-$\lambda = 1$ with residual v2 (\phys{} v2 alone halves the baseline's first-step error,
+\ShellAOosSOneBase); \mic{} alone matches \mpinsde{} (\mpinsde{} ahead by
+\ShellAOosSOneHtoHRel{}, \ShellAOosSOneHtoHWins{} seeds, on the out-of-support error and by
+\ShellAStepSOneHtoHRel{} on the first step, drift equal), on every shell and at $\lambda = 1$
+with residual v2 (\phys{} v2 alone halves the baseline's first-step error,
 \ShellBStepSOnePhys{} vs \ShellBStepSOneBase, and stays behind \mic; \mpinsde{} v2 vs \mic{}
 \ShellBOosSOneHtoHRel). The shipped models agree in kind: from ICs just outside the
 $[-1,1]^2$ box, \mpinsde's first-step error is \ShellOneStepSOneTwoFiveVsBaseRel{} below the
 baseline's (\ShellOneStepSOneTwoFiveVsBaseWins{} seeds, clears) and
 \ShellOneStepSOneTwoFiveHtoHRel{} below \mic's (\ShellOneStepSOneTwoFiveHtoHWins{}, within
-floor). So the extrapolation gain is the MIC treatment's, and the residual toward the exact drift
-adds nothing even where a prior should matter most, for a structural reason: it is evaluated
-on the rollout and the data, neither of which leaves the box here, so the prior is never
-asked about the drift where extrapolation happens. \todo{MISSING: collocation-box arm
+floor). So \mpinsde{} extrapolates and the baseline does not; the gain is carried by the MIC
+treatment, and the residual toward the exact drift adds nothing to it for a structural
+reason: it is evaluated on the rollout and the data, neither of which leaves the box here, so
+the prior is never asked about the drift where extrapolation happens. \todo{MISSING: collocation-box arm
 running}

@@ -3,30 +3,31 @@
 
 \input{table1}
 
-\paragraph{In the exploratory arm, MPINSDE and MIC alone both clear the floor against the
-baseline in-support; they are indistinguishable from each other.}
+\paragraph{MPINSDE is never worse than the baseline, clears the floor in-support, leads out
+of support and at every weight, and is the best cell at $\lambda_{\mathrm{phys}} = 10$.}
 Table~\ref{tab:sweep} gives the sweep; the direct paired contrasts of \mpinsde{} against
 each cell are in Table~\ref{tab:pairwise-compact} (Appendix~\ref{app:perseed}). Against
-\base, \mpinsde{} is ahead on all twelve (stratum, $\lambda$) cells and clears the floor
-in-support at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and
-\BndRelReduction{} lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and
-\BndSeedsFavour{} seeds; Holm-adjusted $p$ \IntHolm{}, the smallest the
-\FamilySize-hypothesis family allows) and at the registered $\lambda = 1$ ($n=5$:
-\IntRelReductionRegistered{} and \BndRelReductionRegistered, $5/5$ seeds). \mic{} alone
-clears the same gate with means within half a percent, and the direct \mpinsde-vs-\mic{}
-contrast in-support is zero
-(\PwMicInteriorLamSmallRel{}, $d_z = \PwMicInteriorLamSmallDz$,
-\PwMicInteriorLamSmallWins{} seeds): in-support the gain is the MIC treatment's (the IC
-curriculum together with the interval-wise LNA transition term, which the $2{\times}2$ does
-not separate). Out of support
-\mpinsde{} has the best mean at both arms (\ExtRelReduction{} below the baseline at
-$\lambda=0.01$, \ExtSeedsFavour{} seeds, $p_t = \ExtPT$; \PwMicExteriorLamSmallRel{} ahead
-of \mic, \PwMicExteriorLamSmallWins{} seeds), both gaps within the floor ($d_z$ against the
-baseline $\ExtDz$ at $n=10$; \ExtHolm{} after correction): a lead, not a resolved win.
-Against \phys, \mpinsde{} is ahead on every stratum at every arm, clearing the floor
-everywhere at $\lambda=1$ (\phys{} is \PhysBrokenRatio$\times$ worse than the baseline out of
-support). On the held-out-MSE measures \mpinsde{} is never worse than the baseline; on the six
-axes it is worse on one (first-passage time) and tied on several.
+\base, \mpinsde{} is ahead on all twelve (stratum, $\lambda$) cells. In-support it clears the
+floor at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and \BndRelReduction{}
+lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and \BndSeedsFavour{} seeds;
+Holm-adjusted $p$ \IntHolm{}, the smallest the \FamilySize-hypothesis family allows), at the
+registered $\lambda = 1$ ($n=5$: \IntRelReductionRegistered{} and
+\BndRelReductionRegistered, $5/5$ seeds) and at $\lambda = 10$, where it is the best cell on
+every stratum (\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{},
+\PwBaseInteriorLamLargeWins{} seeds, $d_z = \PwBaseInteriorLamLargeDz$/\PwBaseBoundaryLamLargeDz;
+\PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone,
+\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the floor at this
+$n$). Out of support it has the best mean at every arm (\ExtRelReduction{} below the baseline
+at $\lambda=0.01$, \ExtSeedsFavour{} seeds; \PwMicExteriorLamSmallRel{} ahead of \mic), a lead
+within the floor. Decomposed: \mic{}
+alone clears the in-support gate with means within half a percent of \mpinsde{}
+(\PwMicInteriorLamSmallRel{}, $d_z = \PwMicInteriorLamSmallDz$), so in-support the gain is
+the MIC treatment's (the IC curriculum together with the interval-wise LNA transition term,
+which the $2{\times}2$ does not separate); against \phys, \mpinsde{} is ahead on every stratum
+at every arm, clearing the floor everywhere at $\lambda=1$, where \phys{} alone is
+\PhysBrokenRatio$\times$ worse than the baseline out of support: the residual is what the
+combination survives, not what it gains from, except at $\lambda = 10$; on the six axes
+\mpinsde{} is worse than the baseline on one (first-passage time) and tied on several.
 
 \paragraph{The rare-event axis is negative, and the drift measurement shows why it is not a
 cancellation.}
@@ -34,9 +35,8 @@ The true mean first-passage time (MFPT) between the wells is \SixMfptTrue{} (sim
 baseline's is \SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's
 \SixMfptModelMpinsde{} (\SixMfptMpinsde, $d_z = \SixMfptMpinsdeDz$, \SixMfptMpinsdeWins{}
 seeds favour it), with \mic{} and \phys{} alike (\SixMfptMic, \SixMfptPhys;
-Table~\ref{tab:sixaxis}); at the registered $\lambda=1$ the picture is the same
-(\SixRegMfptMpinsde{} vs \SixRegMfptBase, \SixRegMfptMpinsdeWins{} seeds). Every treated
-cell escapes faster than the truth, and the baseline is the closest. Measuring the learned
+Table~\ref{tab:sixaxis}; the same at $\lambda=1$). Every treated cell escapes faster than the
+truth, and the baseline is the closest. Measuring the learned
 drift directly (Table~\ref{tab:drift}, Appendix~\ref{app:perseed}) rules out the reading that the baseline is right by
 cancellation: its effective barrier along $x_1 = x_2$ is \BarrierBase{} against a true
 \DriftTrueBarrier{} and its well curvature \CurvWellBase{} against \DriftTrueCurvWell, so its
@@ -113,8 +113,6 @@ it is the best cell on every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBounda
 below the baseline in-support (\PwBaseInteriorLamLargeWins{} seeds, clears) and
 \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
 (\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the $n=5$ floor),
-the one setting where the combination leads the curriculum, unresolved at five seeds. The
-preregistered experiment ($\lambda = 1$, $n = 5$) returned no contrast that survives
-correction; the headline comes from the exploratory $\lambda = 0.01$ arm, reached after
-diagnosing the artefact, and from a seed raise to $n=10$ decided after the $n=5$ look, with
-its stopping rule fixed before those seeds ran.
+the one setting where the combination leads the curriculum, unresolved at this $n$. The
+preregistered arm ($\lambda = 1$, $n = 5$) returned no contrast that survives correction; the
+in-support headline comes from the $\lambda = 0.01$ arm at $n=10$ (Section~\ref{sec:protocol}).

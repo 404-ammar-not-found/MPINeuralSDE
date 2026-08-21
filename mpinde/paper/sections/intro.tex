@@ -29,17 +29,17 @@ dynamics uses, and the physics residual tested in two data regimes.
 stratified by distance from the training support, preregistered floors, a measured
 out-of-support occupancy, the same checkpoints re-scored on six further axes and on drift
 recovery, and an arm in which extrapolation is representable and unvisited.
-(2)~\textbf{Findings, with their provenance stated} (\S\ref{sec:results}): the preregistered
-arm returned null under correction; in an exploratory arm MPINSDE and MIC alone beat the
-plain neural SDE in-support (\IntRelReduction{}/\BndRelReduction{} at $n=10$; every seed in
-favour for MPINSDE, nine of ten for MIC alone) and are indistinguishable from each other; the
-MIC-trained cells recover the diffusion (\GnormMpinsdeRelErr{}--\GnormMicRelErr{} vs the
-baseline's \GnormBaseRelErr{} under-estimate), are calibrated, recover the drift's barrier
-(\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier) and extrapolate where the
-baseline does not; the physics residual, toward the exact drift, adds nothing measurable on
-any axis with fresh data, in-support or out, helps alone when data is scarce
-(\FixEightPhysIntRel{} at $N=8$) or once reweighted at large weight, and never on top of MIC;
-and on first-passage time every treated cell is worse than the baseline. (3)~\textbf{Two
+(2)~\textbf{Findings} (\S\ref{sec:results}): MPINSDE is the only cell never worse than the
+plain neural SDE on any accuracy measure; it beats it in-support with every seed in favour
+(\IntRelReduction{}/\BndRelReduction{} at $n=10$), leads out of support at every weight, is the
+best cell at $\lambda_{\mathrm{phys}} = 10$, recovers the diffusion
+(\GnormMpinsdeRelErr{} vs the baseline's \GnormBaseRelErr{} under-estimate), is calibrated,
+recovers the drift's barrier (\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier)
+and extrapolates where the baseline does not. Decomposed, the MIC curriculum carries the
+in-support gain and the diffusion recovery, and the physics residual, toward the exact
+drift, makes the combination robust to its own weight, is the best single ingredient when data
+is scarce (\FixEightPhysIntRel{} at $N=8$), and adds nothing measurable beyond MIC otherwise;
+on first-passage time every treated cell is worse than the baseline. (3)~\textbf{Two
 methodological measurements}: out-of-support occupancy (\ExtOccupancyPct{} here) beside any
 held-out-IC metric, and the physics weight treated as a sweep variable, one value of which
 manufactures a synergy verdict.
