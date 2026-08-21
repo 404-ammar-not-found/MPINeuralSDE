@@ -51,6 +51,10 @@
 \input{drift_fixed32_macros}
 \input{six_axis_table_registered_macros}
 \input{diag_macros}
+\input{resid2_table_macros}
+\input{drift_resid2_small_macros}
+\input{drift_resid2_reg_macros}
+\input{drift_resid2_fixed8_macros}
 
 % Marks a cell that is worse than the plain baseline. The minus sign carries the
 % meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
@@ -86,8 +90,9 @@ recover the diffusion to \GnormMpinsdeRelErr{}--\GnormMicRelErr{} where the base
 under-estimates it by \GnormBaseRelErr{}, are calibrated, and recover the drift's barrier to
 \BarrierMpinsde{} of the true \DriftTrueBarrier{} where the baseline learns \BarrierBase. The
 physics residual, a squared error toward the \emph{exact} drift, adds nothing measurable on
-any axis with fresh data; with a fixed dataset of 8 or 32 trajectories it is the best
-single ingredient in-support (\FixEightPhysIntRel{}/\FixThirtyTwoPhysIntRel{} vs the
+any axis with fresh data (a reweighted residual repairs its single-ingredient failure at large
+weight and still adds nothing over MIC); with a fixed dataset of 8 or 32 trajectories it is
+the best single ingredient in-support (\FixEightPhysIntRel{}/\FixThirtyTwoPhysIntRel{} vs the
 baseline, within the $n=5$ floor) but its benefit does not survive combination with MIC. On the rare-event
 axis every treated cell is worse than the baseline (mean first-passage time
 \SixMfptMpinsde{} vs \SixMfptBase{} relative error), the result this venue should weigh

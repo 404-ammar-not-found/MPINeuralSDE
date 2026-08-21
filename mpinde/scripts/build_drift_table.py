@@ -31,10 +31,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lam", type=float, default=0.01)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--filter", default="", help="only run dirs containing this substring")
+    ap.add_argument("--exclude", action="append", default=[],
+                    help="drop run dirs containing this substring (repeatable)")
     ap.add_argument("--prefix", default="", help="letters prepended to every macro name")
     args = ap.parse_args(argv)
     d = json.loads(args.inp.read_text())
-    rows = [r for r in d["per_run"] if args.filter in r["run_dir"]]
+    rows = [r for r in d["per_run"] if args.filter in r["run_dir"]
+            and not any(x in r["run_dir"] for x in args.exclude)]
     macros: dict[str, str] = {}
     true = d["true"]
     macros["DriftTrueBarrier"] = f"{true['barrier']:.2f}"

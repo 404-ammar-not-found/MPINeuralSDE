@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "scripts/run_extrapolation.py",
+    "--epochs",
+    "3000",
+    "--seeds",
+    "3",
+    "--cells",
+    "NeuralSDE+phys",
+    "--lambda-phys",
+    "10",
+    "--weighting",
+    "pinned_phys",
+    "--n-ics",
+    "32",
+    "--n-paths",
+    "32",
+    "--out",
+    "runs/lam10/NeuralSDE_phys.s3.json",
+    "--ledger",
+    "runs/lam10/ledgers/NeuralSDE_phys.s3.md"
+  ],
+  "config_hash": "169d8ffb618abb7795cd1f846a5b42321858f277f2d6e71b2b10f936ff1af6a7",
+  "finished_utc": "2026-08-21T05:41:45Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [],
+    "root": "",
+    "sha": "unavailable"
+  },
+  "method": "NeuralSDE+phys",
+  "name": "extrap.NeuralSDE+phys",
+  "seed": 3,
+  "stage": "smoke",
+  "started_utc": "2026-08-21T03:14:16Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}

@@ -17,6 +17,20 @@ mechanism, not an argument, and it points at a fix: weight the residual by
 $(\lVert f_{\mathrm{phys}}\rVert + c)^{-2}$ with $c = 3$ (relative error with a floor, so
 the basin and saddle count as much as the rim) and mask states with
 $\lVert f_{\mathrm{phys}}\rVert > L/2$ (outside the clamp's linear range). We call this
-residual v2 and re-run only the two physics cells with it, paired by seed with the
-registered \base{} and \mic{} cells; the arm is exploratory and post hoc.
-\todo{MISSING: residual v2 arm (fresh $\lambda=0.01$, $\lambda=1$; fixed $N=8$) running}
+residual v2 and re-ran only the two physics cells with it ($n = \RtwoFreshNSeeds$ seeds;
+Table~\ref{tab:resid2}, Appendix~\ref{app:perseed}), paired by seed with the registered
+\base{} and \mic{} cells; the arm is exploratory and post hoc. At the registered $\lambda = 1$
+it repairs the broken single-ingredient cell: \phys{} alone improves on its v1 twin by
+\RtwoFreshLamOnePhysIntRel{}/\RtwoFreshLamOnePhysBndRel{} in-support
+(\RtwoFreshLamOnePhysIntWins{} seeds, clears the floor), now \RtwoFreshLamOnePhysIntBaseRel{}
+below the baseline (\RtwoFreshLamOnePhysIntBaseWins{} seeds) and on par with \mic{} alone,
+with the barrier recovered from \BarrierPhysReg{} to \RtwoRegBarrierPhys{} and the drift error
+from \DriftErrPhysReg{} to \RtwoRegDriftErrPhys{}; out of support it remains
+\RtwoFreshLamOnePhysExtBaseRel{} against the baseline (the clamp, not the weighting). At
+$\lambda = 0.01$ and with the fixed $N = 8$ dataset it changes nothing that clears a floor
+(\RtwoFreshPhysIntRel{} and \RtwoFixedEightPhysIntRel{} against v1). For the combination it
+adds nothing at any weight (\mpinsde{} v2 vs v1: \RtwoFreshMpinsdeIntRel{} at $\lambda = 0.01$,
+\RtwoFreshLamOneMpinsdeIntRel{} at $\lambda = 1$, both within floor; v2 vs \mic{} alone
+\RtwoFreshLamOneHtoHIntRel{}/\RtwoFreshLamOneHtoHBndRel{} in-support, a tie). So the old
+residual's harm at large $\lambda$ was its weighting, not the physics; and a residual that no
+longer harms still supplies nothing the curriculum does not.
