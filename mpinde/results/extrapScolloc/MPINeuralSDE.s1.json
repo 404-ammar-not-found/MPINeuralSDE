@@ -1,0 +1,53 @@
+[
+  {
+    "cell": "MPINeuralSDE",
+    "seed": 1,
+    "ic_region": "full",
+    "epochs": 3000,
+    "best_val_mse": 0.005794147029519081,
+    "seconds": 23334.257731173187,
+    "strata": {
+      "interior": {
+        "n_paths": 384,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.010605216026306152,
+        "oos_mse_mc": 0.0011645812774077058,
+        "n_samples": 384,
+        "rel_mse": 0.15638409169211323,
+        "rel_mse_mc": 0.017172869500172834
+      },
+      "boundary": {
+        "n_paths": 384,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.0086196418851614,
+        "oos_mse_mc": 0.0009534883429296315,
+        "n_samples": 384,
+        "rel_mse": 0.12448135394333804,
+        "rel_mse_mc": 0.013769891064850963
+      },
+      "exterior": {
+        "n_paths": 256,
+        "nonfinite_frac": 0.0,
+        "oos_mse": 0.028488684445619583,
+        "oos_mse_mc": 0.002773498184978962,
+        "n_samples": 256,
+        "rel_mse": 0.194921684536439,
+        "rel_mse_mc": 0.01897647928242573
+      }
+    },
+    "bands": {
+      "interior": [
+        0.0,
+        0.5
+      ],
+      "boundary": [
+        0.5,
+        1.0
+      ],
+      "exterior": [
+        1.0,
+        8.0
+      ]
+    }
+  }
+]
