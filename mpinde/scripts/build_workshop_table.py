@@ -137,10 +137,10 @@ def collect(arms: dict[str, list], labels: list[str]) -> tuple[list[dict], list[
                     rec["p_t"] = p_t
                     rec["dz"] = dz
             all_common = sorted(set.intersection(*(set(m) for m in smap.values())))
-            # The interaction is ruled on only when every cell carries the same seeds:
-            # a partial-intersection verdict mid-raise is provisional and must not
-            # render as a result (E45 pends on the full n).
-            if len(set(counts.values())) == 1 and len(all_common) >= 2:
+            # The interaction is ruled on the seed INTERSECTION when it holds at least the
+            # registered five seeds (a paired contrast needs common seeds, not equal counts);
+            # fewer than five common seeds renders PENDING.
+            if len(all_common) >= 5:
                 arr = {c: np.array([smap[c][s][0] for s in all_common]) for c in ORDER}
                 ci = closure_interaction(
                     both=arr["MPINeuralSDE"], phys_only=arr["NeuralSDE+phys"],

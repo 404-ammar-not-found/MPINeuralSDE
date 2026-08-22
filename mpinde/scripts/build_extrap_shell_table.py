@@ -67,7 +67,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prefix", default="Shell")
     ap.add_argument("--label", default="tab:extrap-shells")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--variant", action="append", default=[],
+                    help="TAG=JSON: a second shell file whose MPINeuralSDE rows (at --lam) are "
+                         "contrasted against this file's +MIC and MPINSDE cells; emits macros "
+                         "<prefix><shell><TAG>{VsMic,VsMpinsde}{Rel,Wins,Dz,P,Clears} and "
+                         "<prefix><shell><TAG> (its mean)")
     args = ap.parse_args(argv)
+    variants = {}
+    for spec in args.variant:
+        tag, _, path = spec.partition("=")
+        variants[tag] = [r for r in json.loads(Path(path).read_text())["rows"]
+                         if r["cell"] == "MPINeuralSDE"
+                         and abs(r["lambda_phys"] - args.lam) < 1e-12]
     d = json.loads(args.inp.read_text())
     rows = d["rows"]
     shells = list(rows[0]["shells"]) if rows else []
@@ -101,6 +112,23 @@ def main(argv: list[str] | None = None) -> int:
                 macros[f"{args.prefix}{stag}{rtag}P"] = f"{k['p']:.3f}"
                 macros[f"{args.prefix}{stag}{rtag}Clears"] = "yes" if k["clears"] else "no"
             cells.append(fmt(k))
+        for tag, vrows in variants.items():
+            v = {r["seed"]: r["shells"][sh][args.metric] for r in vrows}
+            vals = np.array([x for x in v.values() if np.isfinite(x)])
+            macros[f"{args.prefix}{stag}{tag}"] = (f.format(float(vals.mean()) * scale)
+                                                   if vals.size else "--")
+            for rival, rtag in (("NeuralSDE+MIC", "VsMic"), ("MPINeuralSDE", "VsMpinsde")):
+                common = sorted(set(per_cell[rival]) & set(v))
+                a = np.array([per_cell[rival][s_] for s_ in common])
+                b = np.array([v[s_] for s_ in common])
+                ok = np.isfinite(a) & np.isfinite(b)
+                k = contrast(a[ok], b[ok])
+                if k:
+                    macros[f"{args.prefix}{stag}{tag}{rtag}Rel"] = f"{100*k['rel']:+.0f}\\%"
+                    macros[f"{args.prefix}{stag}{tag}{rtag}Wins"] = f"{k['wins']}/{k['n']}"
+                    macros[f"{args.prefix}{stag}{tag}{rtag}Dz"] = f"{k['dz']:.2f}"
+                    macros[f"{args.prefix}{stag}{tag}{rtag}P"] = f"{k['p']:.3f}"
+                    macros[f"{args.prefix}{stag}{tag}{rtag}Clears"] = "yes" if k["clears"] else "no"
         f_over_l = np.mean([r["shells"][sh]["f_over_L"] for r in rows])
         frac = np.mean([r["shells"][sh]["frac_oos"] for r in rows])
         macros[f"{args.prefix}{stag}FoverL"] = f"{f_over_l:.1f}"

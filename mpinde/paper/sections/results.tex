@@ -16,8 +16,9 @@ registered $\lambda = 1$ ($n=5$: \IntRelReductionRegistered{} and
 every stratum (\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{},
 \PwBaseInteriorLamLargeWins{} seeds, $d_z = \PwBaseInteriorLamLargeDz$/\PwBaseBoundaryLamLargeDz;
 \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone,
-\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the floor at this
-$n$). Out of support it has the best mean at every arm (\ExtRelReduction{} below the baseline
+\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the floor at
+$n=10$; out of support \PwMicExteriorLamLargeRel{}, \PwMicExteriorLamLargeWins{} seeds, $d_z =
+\PwMicExteriorLamLargeDz$). Out of support it has the best mean at every arm (\ExtRelReduction{} below the baseline
 at $\lambda=0.01$, \ExtSeedsFavour{} seeds; \PwMicExteriorLamSmallRel{} ahead of \mic), a lead
 within the floor. Decomposed: \mic{}
 alone clears the in-support gate with means within half a percent of \mpinsde{}
@@ -107,12 +108,14 @@ improvements consistent with additivity (the contrast inherits the \phys{} cell'
 one run in \PhysNRuns{} at \PhysOutlierFactor$\times$ the typical error, kept in every mean).
 The two further arms follow the same pattern: \phys{} alone degrades monotonically
 ($\PwPhysInteriorLamLargeRatio\times$ worse than \mpinsde{} in-support at $\lambda = 10$), the
-verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ ($n=5$) for
+verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ (on the five
+seeds all four cells share) for
 the same reason as at $\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$
 it is the best cell on every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{}
 below the baseline in-support (\PwBaseInteriorLamLargeWins{} seeds, clears) and
 \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
-(\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the $n=5$ floor),
-the one setting where the combination leads the curriculum, unresolved at this $n$. The
+(\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the floor at $n=10$),
+the one setting where the combination leads the curriculum at every stratum, a lead that
+stays inside the floor at $n=10$. The
 preregistered arm ($\lambda = 1$, $n = 5$) returned no contrast that survives correction; the
 in-support headline comes from the $\lambda = 0.01$ arm at $n=10$ (Section~\ref{sec:protocol}).

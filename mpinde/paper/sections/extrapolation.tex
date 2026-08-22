@@ -1,8 +1,7 @@
 \paragraph{Extrapolation, tested where it can be tested.}
 Since the exterior stratum of Table~\ref{tab:sweep} is unrepresentable and almost entirely
-in-support, an arm isolates extrapolation ($n = \SmallSmallNSeeds$): training ICs in $[-0.5, 0.5]^2$ (true trajectories leave that box in
-\ShellAOosTrainOccPastSZeroFive{} of samples, pass sup-radius $0.75$ in
-\ShellAOosTrainOccPastSZeroSevenFive{} and never reach radius $1$, measured), the drift clamp
+in-support, an arm isolates extrapolation ($n = \SmallSmallNSeeds$): training ICs in $[-0.5, 0.5]^2$ (true trajectories pass sup-radius $0.75$ in
+\ShellAOosTrainOccPastSZeroSevenFive{} of samples and never reach radius $1$), the drift clamp
 raised to $L = 200$ so that the true drift on the band $(0.5, 1]$ is representable
 ($\lVert f\rVert/L \le \ShellAOosSOneFoverL$), everything else unchanged. Each checkpoint is scored by
 sup-norm shell on the strong error counted only on samples whose \emph{true} state lies
@@ -18,12 +17,13 @@ cuts the baseline's out-of-support error by \ShellAOosSOneVsBaseRel{}
 \ShellAStepSOneHtoHRel{} on the first step, drift equal), on every shell and at $\lambda = 1$
 with residual v2 (\phys{} v2 alone halves the baseline's first-step error,
 \ShellBStepSOnePhys{} vs \ShellBStepSOneBase, and stays behind \mic; \mpinsde{} v2 vs \mic{}
-\ShellBOosSOneHtoHRel). The shipped models agree in kind: from ICs just outside the
-$[-1,1]^2$ box, \mpinsde's first-step error is \ShellOneStepSOneTwoFiveVsBaseRel{} below the
-baseline's (\ShellOneStepSOneTwoFiveVsBaseWins{} seeds, clears) and
-\ShellOneStepSOneTwoFiveHtoHRel{} below \mic's (\ShellOneStepSOneTwoFiveHtoHWins{}, within
-floor). So \mpinsde{} extrapolates and the baseline does not; the gain is carried by the MIC
+\ShellBOosSOneHtoHRel). So \mpinsde{} extrapolates and the baseline does not; the gain is carried by the MIC
 treatment, and the residual toward the exact drift adds nothing to it for a structural
 reason: it is evaluated on the rollout and the data, neither of which leaves the box here, so
-the prior is never asked about the drift where extrapolation happens. \todo{MISSING: collocation-box arm
-running}
+the prior is never asked about the drift where extrapolation happens. Evaluating the residual also on
+collocation states drawn uniformly from $[-1,1]^2$ (outside the data; $n=5$) changes nothing:
+against \mic{} on $(0.75, 1]$ it is \ShellBOosSOneCollocVsMicRel{} on the out-of-support
+error (\ShellBOosSOneCollocVsMicWins{} seeds), \ShellBStepSOneCollocVsMicRel{} on the first
+step and \ShellBDriftSOneCollocVsMicRel{} on the drift, because the drift head is a bounded
+network (Lemma~\ref{lem:lip}) and no loss can make it follow the cubic drift beyond the data;
+extrapolation here is the in-support recovery carried outward, which MIC supplies.
