@@ -9,9 +9,8 @@ axis; its contributions are robustness to its own weight, the lead at $\lambda =
 the floor at $n=10$) and the scarce-data single-ingredient gain, and the arm in which it
 supervises the out-of-support drift directly is the one test of it as a prior.
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
-scoring are cited, not compared, and a parametric estimator (polynomial drift, constant
-$\sigma$, EM maximum likelihood) would very likely solve this testbed, which is one
-architecture's four cells against itself. \textbf{On first-passage
+scoring are cited, not compared, and a parametric estimator would very likely solve this
+testbed, which is one architecture's four cells against itself. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
 \SixMfptMpinsde), and the drift measurement supplies no mechanism for it. The
 truth's noise is constant and isotropic, so diffusion recovery is not a demanding test of
