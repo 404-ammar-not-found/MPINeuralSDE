@@ -82,6 +82,7 @@ lam0.1   NeuralSDE+phys <0–9> 0.1     # λ = 0.1 arm (physics cells; λ-indepe
 lam0.1   MPINeuralSDE   <0–9> 0.1
 lam10    NeuralSDE+phys <0–4> 10      # λ = 10 arm
 lam10    MPINeuralSDE   <0–9> 10
+lam10r2  {NeuralSDE+phys,MPINeuralSDE} <0–9> 10 --physics-norm floored --physics-mask 0.5   # residual v2 at λ = 10 (+phys seeds 0–4)
 fixed8   <cell> <0–4> 0.01 --fixed-data --n-traj 8      # data-limited arms
 fixed32  <cell> <0–4> 0.01 --fixed-data --n-traj 32
 resid2        {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --physics-norm floored --physics-mask 0.5
@@ -92,6 +93,8 @@ extrapS       {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --ic-half-width 0.5 --w
 extrapSlam1r2 {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200
 extrapScolloc {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
 extrapScollocSmall MPINeuralSDE <0–4> 0.01 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
+# not run for lack of compute (flags exist): --data-loss ozaki --continuity-loss lna_boundary (consistent
+# likelihood), --physics-anchor drift_diffusion (FDT coupling), --physics-support-bw 0.1 (support-aware residual)
 ```
 
 **Cost** (measured on the shipped shards, field `seconds`): medians on the uncontended

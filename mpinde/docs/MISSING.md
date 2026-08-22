@@ -38,11 +38,12 @@ that did not run is reported as not run, never filled.
 | λ_phys = 1.0 (`results/conv3000/`) | 20 (4 cells × seeds 0–4) | complete, n = 5 (preregistered) |
 | λ_phys = 0.01 (`results/lam0.01/` + reuse) | 30 (+ 10 reused) | complete, n = 10 |
 | λ_phys = 0.1 (`results/lam0.1/`) | 20 | complete, n = 10 (physics cells); λ-independent cells reused |
-| λ_phys = 10 (`results/lam10/`) | 10 (+ MPINSDE seeds 5–9 when they land) | complete, n = 5 |
+| λ_phys = 10 (`results/lam10/`, `lam10r2/`) | 15 + 15 | complete, n = 10 for MPINSDE (v1 and residual v2), n = 5 for +phys |
 | fixed data N = 8 / 32 (`results/fixed8/`, `results/fixed32/`) | 20 + 20 | complete, n = 5 |
 | residual v2 (`results/resid2/`, `resid2lam1/`, `resid2fixed8/`) | 10 + 10 + 10 | complete, n = 5 |
 | extrapolation, small box (`results/extrapS/`, `extrapSlam1r2/`) | 20 + 10 | complete, n = 5 |
-| extrapolation, collocation box (`results/extrapScolloc*/`) | 15 | running at release time; see the paper's note |
+| extrapolation, collocation box (`results/extrapScolloc*/`) | 5 + 5 (MPINSDE at λ = 1 v2 and λ = 0.01) | complete, n = 5 |
+| consistent-likelihood (Ozaki) arm, FDT coupling, support-aware residual | — | running / not run at release time for lack of compute |
 
 ## Pending for the submission (not code)
 
