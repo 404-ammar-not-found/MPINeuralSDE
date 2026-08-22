@@ -43,7 +43,8 @@ that did not run is reported as not run, never filled.
 | residual v2 (`results/resid2/`, `resid2lam1/`, `resid2fixed8/`) | 10 + 10 + 10 | complete, n = 5 |
 | extrapolation, small box (`results/extrapS/`, `extrapSlam1r2/`) | 20 + 10 | complete, n = 5 |
 | extrapolation, collocation box (`results/extrapScolloc*/`) | 5 + 5 (MPINSDE at λ = 1 v2 and λ = 0.01) | complete, n = 5 |
-| consistent-likelihood (Ozaki) arm, FDT coupling, support-aware residual | — | running / not run at release time for lack of compute |
+| consistent-likelihood (Ozaki) arm (`results/ozaki/`, `ozakilam1r2/`, `ozakiK50/`, `ozakiK50lam1r2/`) | 10 + 10 + 5 + 5 | complete, n = 5, **1500 epochs** (MIC cells with the segment-boundary LNA at K = 4 and K = 50) |
+| Ozaki at λ = 0.01 / λ = 10, Ozaki small-box and collocation, FDT coupling, support-aware residual | — | not run to completion for lack of compute (flags exist; see REPRODUCE.md) |
 
 ## Pending for the submission (not code)
 

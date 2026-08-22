@@ -27,6 +27,8 @@ LaTeX build then consumes the generated files. Runtimes are wall-clock on a lapt
 | Small-box arm table `tab:smallbox` + `\Small*` macros | appendix | `python scripts/build_fixed_table.py --arm Small=results/extrapS --arm SmallLamOne=results/extrapSlam1r2:results/extrapS --prefix Small --label tab:smallbox --caption '...' --out paper/smallbox_table.tex` |
 | Per-shell extrapolation tables `tab:shells-*` + `\Shell*` macros | appendix / `sections/extrapolation.tex` | `python scripts/eval_extrap_shells.py --runs-root results --filter box0.5 --shells 0.25 0.5 0.75 1.0 1.5 --out results/extrap_shells_box0.5.json`; `python scripts/build_extrap_shell_table.py --in results/extrap_shells_box0.5.json --lam {0.01,1.0} --metric {mse_oos,mse_step1,drift_err} --prefix Shell{A,B}{Oos,Step,Drift} --out paper/shell_<metric>_<A|B>.tex` (and the shipped models: `--filter ''`, shells `0.5 1.0 1.25 1.5 2.0`, prefix `ShellOne*`) |
 | Drift recovery macros for the later arms | text | `python scripts/eval_drift_recovery.py --runs-root results --out results/drift_recovery.json` then `build_drift_table.py` with `--filter/--exclude/--prefix` per arm (see the `paper/drift_*_macros.tex` headers) |
+| Consistent-likelihood table `tab:ozaki` + `\OzK*` macros | appendix / `sections/results.tex` | `python scripts/build_fixed_table.py --arm OzK=results/ozakiK50lam1r2:results/ozakiK50:results/ozakilam1r2:results/ozaki --prefix OzK --label tab:ozaki --caption '...' --out paper/ozaki_table.tex` |
+| λ = 10 / collocation macros used in the text | `sections/results.tex`, `sections/extrapolation.tex` | four-arm generators above (λ = 10 now n = 10); `build_extrap_shell_table.py --variant Colloc=results/extrap_shells_colloc.json` |
 | The statistics printed in the text (same numbers as Table 1, human-readable) | — | `python scripts/sweep_report.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000` | shard JSON | stdout | 1 s |
 | The PDF | — | `cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex` (pdfTeX; `neurips_2026.sty` is in `paper/`) | the above | `paper/main.pdf` | 20 s |
 
@@ -93,8 +95,12 @@ extrapS       {NeuralSDE+phys,MPINeuralSDE} <0–4> 0.01 --ic-half-width 0.5 --w
 extrapSlam1r2 {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200
 extrapScolloc {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0  --physics-norm floored --physics-mask 0.5 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
 extrapScollocSmall MPINeuralSDE <0–4> 0.01 --ic-half-width 0.5 --wrapper-limit 200 --physics-colloc-box 1.0
-# not run for lack of compute (flags exist): --data-loss ozaki --continuity-loss lna_boundary (consistent
-# likelihood), --physics-anchor drift_diffusion (FDT coupling), --physics-support-bw 0.1 (support-aware residual)
+ozaki          NeuralSDE / NeuralSDE+MIC <0–4> -   --data-loss ozaki --continuity-loss lna_boundary            # EPOCHS=1500
+ozakilam1r2    {NeuralSDE+phys,MPINeuralSDE} <0–4> 1.0 --physics-norm floored --physics-mask 0.5 --data-loss ozaki --continuity-loss lna_boundary
+ozakiK50       NeuralSDE+MIC <0–4> -  --data-loss ozaki --continuity-loss lna_boundary --mic-segments 50
+ozakiK50lam1r2 MPINeuralSDE  <0–4> 1.0 --physics-norm floored --physics-mask 0.5 --data-loss ozaki --continuity-loss lna_boundary --mic-segments 50
+# not run to completion for lack of compute (flags exist): --physics-anchor drift_diffusion (FDT coupling),
+# --physics-support-bw 0.1 (support-aware residual), Ozaki at other lambdas / on the small box
 ```
 
 **Cost** (measured on the shipped shards, field `seconds`): medians on the uncontended
