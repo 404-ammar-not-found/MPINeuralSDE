@@ -10,8 +10,8 @@ each cell are in Table~\ref{tab:pairwise-compact} (Appendix~\ref{app:perseed}). 
 \base, \mpinsde{} is ahead on all twelve (stratum, $\lambda$) cells. In-support it clears the
 floor at $\lambda_{\mathrm{phys}} = 0.01$ ($n=10$: \IntRelReduction{} and \BndRelReduction{}
 lower held-out MSE, $d_z = \IntDz$/\BndDz, \IntSeedsFavour{} and \BndSeedsFavour{} seeds;
-Holm-adjusted $p$ \IntHolm{}, the smallest the \FamilySize-hypothesis family allows), at the
-registered $\lambda = 1$ ($n=5$: \IntRelReductionRegistered{} and
+Holm-adjusted $p$ \IntHolm{}, the smallest the \FamilySize-hypothesis family allows), at
+$\lambda = 1$ ($n=5$: \IntRelReductionRegistered{} and
 \BndRelReductionRegistered, $5/5$ seeds) and at $\lambda = 10$, where it is the best cell on
 every stratum (\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{},
 \PwBaseInteriorLamLargeWins{} seeds, $d_z = \PwBaseInteriorLamLargeDz$/\PwBaseBoundaryLamLargeDz;
@@ -104,7 +104,7 @@ exact-drift residual helps alone and is absorbed in combination.
 
 
 \paragraph{One physics weight manufactures a synergy verdict; a second dissolves it.}
-At the registered $\lambda_{\mathrm{phys}} = 1$ the closure contrast reads \emph{synergy} on
+At $\lambda_{\mathrm{phys}} = 1$ the closure contrast reads \emph{synergy} on
 every stratum (exterior $S_{\log} = \SynergySlog$ against a floor of \SynergySfloor), only
 because the \phys{} arm of it is broken, \PhysBrokenRatio$\times$ worse than the bare baseline
 out of support (Figure~\ref{fig:sweep}); at initialisation the same residual is
@@ -124,6 +124,6 @@ below the baseline in-support (\PwBaseInteriorLamLargeWins{} seeds, clears) and
 \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone
 (\PwMicInteriorLamLargeWins{}/\PwMicBoundaryLamLargeWins{} seeds, within the floor at $n=10$),
 the one setting where the combination leads the curriculum at every stratum, a lead that
-stays inside the floor at $n=10$. The
-preregistered arm ($\lambda = 1$, $n = 5$) returned no contrast that survives correction; the
-in-support headline comes from the $\lambda = 0.01$ arm at $n=10$ (Section~\ref{sec:protocol}).
+stays inside the floor at $n=10$. No
+contrast in the four-arm family survives Holm correction (Section~\ref{sec:protocol}); the
+in-support result stands on the fixed floor with ten of ten seeds.

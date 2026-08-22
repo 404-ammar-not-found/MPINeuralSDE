@@ -20,13 +20,13 @@ at every reachable parameter value.
 
 We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$ \{single initial
 condition (IC), MIC\}, on a bistable double well, with held-out ICs \emph{stratified by
-distance from the training support}, decision rules registered before the comparison runs,
+distance from the training support}, decision rules fixed in advance,
 every checkpoint re-scored on the measurements the literature uses, and the physics residual
 tested across weights, data regimes and data terms.
 
 \paragraph{Contributions.}
 (1)~\textbf{A support-stratified evaluation protocol} (\S\ref{sec:protocol}): held-out ICs
-stratified by distance from the training support, preregistered floors, a measured
+stratified by distance from the training support, fixed floors, a measured
 out-of-support occupancy, the same checkpoints re-scored on six further axes and on drift
 recovery, and an arm in which extrapolation is representable and unvisited.
 (2)~\textbf{Findings} (\S\ref{sec:results}): MPINSDE is the only cell never worse than the

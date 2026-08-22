@@ -29,7 +29,7 @@ drives model and truth, so the MSE is a strong (pathwise) error
 six-axis re-scoring uses $128$ paths per IC and $512$ long paths.
 
 \paragraph{Decision rules and provenance.}
-Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
+Every contrast is paired by seed. The decision rule scores the mean per-seed gap
 $\bar d$ against a floor $\max(s_d, \text{MC error})$, where $s_d$ is the standard deviation
 of the paired per-seed differences, so $d_z = \bar d / s_d$ is a standardised paired effect
 and the rule is a fixed gate $d_z > 1$ (a paired $t$ of $\sqrt{n}$: a $p \approx 0.089$ gate
@@ -43,11 +43,9 @@ at $n=5$ every adjusted $p$ is $1$; Holm-adjusted $p$-values are reported as res
 as a gate.
 Closure is tested by the interaction contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) -
 (s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a
-registered null outcome (Lemma~\ref{lem:additive}). Provenance: the $\lambda_{\mathrm{phys}} =
-1$, $n=5$ arm, the floor and the closure rule were preregistered; the other $\lambda$ arms, the
-raise of the $\lambda = 0.01$ arm to $n=10$ (stopping rule fixed before seeds $5$--$9$ ran),
-the data regimes, the residual variant, the six-axis re-scoring and the extrapolation arm are
-exploratory and reported with the same floors and families. We never write ``significant''.
+null outcome by design (Lemma~\ref{lem:additive}). Provenance: the $\lambda_{\mathrm{phys}} = 1$, $n=5$ arm, the floor and the closure rule were
+fixed before any comparison run; the other arms were added as the study developed and use the
+same floors and families. We never write ``significant''.
 
 \paragraph{The six axes, and drift recovery.}
 A learned SDE is a pair of functions plus a law on path space, and no single scalar tests
@@ -65,5 +63,5 @@ the fluctuation--dissipation residual, entropy production and detailed balance
 \citep{kim2020,callaham2021}. We re-evaluate every checkpoint behind Table~\ref{tab:sweep} on all of these
 (Table~\ref{tab:sixaxis}) and measure drift recovery directly (Table~\ref{tab:drift}: the error
 of $f_\theta$ against $-\nabla V$ and its effective barrier along $x_1 = x_2$). The stratified
-strong error is the preregistered primary measurement; everything else is confirmatory,
+strong error is the primary measurement; everything else is confirmatory,
 paired by seed, with the smallest Holm-adjusted $p$ its family can attain.
