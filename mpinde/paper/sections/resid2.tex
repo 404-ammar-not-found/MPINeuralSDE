@@ -7,10 +7,9 @@ the clamp's gradient factor is \DiagClampGradUnifMin--\DiagClampGradUnifMax; at 
 weighted residual is \DiagPhysZeroPhysLamSmallMed{} ($\lambda = 0.01$) and
 $\DiagPhysZeroPhysLamRegMed$ ($\lambda = 1$) against a data term of order \DiagDataTermZero{}
 nat. The term is spent on the rim of the box, where the data already fix the drift and the
-clamp damps the gradient, and almost none reaches the saddle that the rare-event metrics
-depend on (relative drift error there: \base{} \DiagRegionSaddleBase, \phys{}
-\DiagRegionSaddlePhysLamReg{} at $\lambda=1$, \mic{} \DiagRegionSaddleMic, \mpinsde{}
-\DiagRegionSaddleMpinsdeLamSmall). The measured fix: weight the residual by $(\lVert
+clamp damps the gradient, and almost none reaches the saddle the rare-event metrics depend on
+(relative drift error there \DiagRegionSaddlePhysLamReg{} for \phys{} at $\lambda=1$ vs
+\DiagRegionSaddleMpinsdeLamSmall{} for \mpinsde). The measured fix: weight the residual by $(\lVert
 f_{\mathrm{phys}}\rVert + c)^{-2}$ with $c = 3$ and mask $\lVert f_{\mathrm{phys}}\rVert >
 L/2$. We call this
 residual v2 and re-ran only the two physics cells with it ($n = \RtwoFreshNSeeds$ seeds;
@@ -27,6 +26,4 @@ $\lambda = 0.01$ and with the fixed $N = 8$ dataset it changes nothing that clea
 (\RtwoFreshPhysIntRel{} and \RtwoFixedEightPhysIntRel{} against v1). For the combination it
 adds nothing at any weight (\mpinsde{} v2 vs v1: \RtwoFreshMpinsdeIntRel{} at $\lambda = 0.01$,
 \RtwoFreshLamOneMpinsdeIntRel{} at $\lambda = 1$, both within floor; v2 vs \mic{} alone
-\RtwoFreshLamOneHtoHIntRel{}/\RtwoFreshLamOneHtoHBndRel{} in-support, a tie). So the old
-residual's harm at large $\lambda$ was its weighting, not the physics; and a residual that no
-longer harms still supplies nothing the curriculum does not.
+\RtwoFreshLamOneHtoHIntRel{}/\RtwoFreshLamOneHtoHBndRel{} in-support, a tie). The old residual's harm was its weighting, not the physics.

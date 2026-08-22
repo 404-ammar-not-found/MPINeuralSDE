@@ -21,9 +21,7 @@ with residual v2 (\phys{} v2 alone halves the baseline's first-step error,
 treatment, and the residual toward the exact drift adds nothing to it for a structural
 reason: it is evaluated on the rollout and the data, neither of which leaves the box here, so
 the prior is never asked about the drift where extrapolation happens. Evaluating the residual also on
-collocation states drawn uniformly from $[-1,1]^2$ (outside the data; $n=5$) changes nothing:
-against \mic{} on $(0.75, 1]$ it is \ShellBOosSOneCollocVsMicRel{} on the out-of-support
-error (\ShellBOosSOneCollocVsMicWins{} seeds), \ShellBStepSOneCollocVsMicRel{} on the first
-step and \ShellBDriftSOneCollocVsMicRel{} on the drift, because the drift head is a bounded
-network (Lemma~\ref{lem:lip}) and no loss can make it follow the cubic drift beyond the data;
-extrapolation here is the in-support recovery carried outward, which MIC supplies.
+collocation states uniform in $[-1,1]^2$ (outside the data; $n=5$) changes nothing
+(\ShellBOosSOneCollocVsMicRel{}/\ShellBStepSOneCollocVsMicRel{}/\ShellBDriftSOneCollocVsMicRel{}
+vs \mic{} on $(0.75,1]$): the drift head is a bounded network (Lemma~\ref{lem:lip}) and no
+loss makes it follow the cubic drift beyond the data.

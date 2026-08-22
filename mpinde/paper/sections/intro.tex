@@ -18,11 +18,11 @@ continuity is scored under a transition density, and both coefficient networks
 are globally Lipschitz by construction (the diffusion bounded), so a strong solution exists
 at every reachable parameter value.
 
-We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$
-\{single initial condition (IC), MIC\}, on a bistable double well, with held-out initial conditions
-\emph{stratified by distance from the training support}, decision rules, seed counts and
-null outcomes registered before the comparison runs, every checkpoint re-scored on the measurements the literature on learned stochastic
-dynamics uses, and the physics residual tested in two data regimes.
+We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$ \{single initial
+condition (IC), MIC\}, on a bistable double well, with held-out ICs \emph{stratified by
+distance from the training support}, decision rules registered before the comparison runs,
+every checkpoint re-scored on the measurements the literature uses, and the physics residual
+tested across weights, data regimes and data terms.
 
 \paragraph{Contributions.}
 (1)~\textbf{A support-stratified evaluation protocol} (\S\ref{sec:protocol}): held-out ICs

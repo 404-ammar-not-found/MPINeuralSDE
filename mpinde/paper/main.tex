@@ -66,6 +66,7 @@
 \input{shell_Step_One_macros}
 \input{drift_smallbox_macros}
 \input{drift_smallbox_reg_macros}
+\input{ozaki_table_macros}
 
 % Marks a cell that is worse than the plain baseline. The minus sign carries the
 % meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
@@ -102,8 +103,9 @@ recovers the diffusion to \GnormMpinsdeRelErr{} where the baseline under-estimat
 \GnormBaseRelErr{}, it is calibrated, it recovers the drift's barrier (\BarrierMpinsde{} vs
 \BarrierBase{} of a true \DriftTrueBarrier), and it extrapolates where the baseline does not
 (\ShellAOosSOneVsBaseRel{} out-of-support error on an unvisited, representable band). Its two
-ingredients are not symmetric: the MIC curriculum supplies the in-support gain and the
-diffusion recovery, while the physics residual, a squared error toward the \emph{exact}
+ingredients are not symmetric: the MIC treatment supplies the in-support gain and the diffusion
+recovery (through its second, less biased transition likelihood rather than the IC curriculum,
+which adds nothing under a consistent data term), while the physics residual, a squared error toward the \emph{exact}
 drift, is what keeps the combination robust to its own weight (the single-ingredient physics
 cell degrades monotonically with $\lambda$; MPINSDE does not) and adds nothing measurable
 beyond MIC otherwise; reweighted, it repairs the single-ingredient cell; with a fixed dataset

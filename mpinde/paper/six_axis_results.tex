@@ -5,14 +5,13 @@ Paired by seed at $n=10$ (Table~\ref{tab:sixaxis}). \emph{Noise:} the baseline's
 wrong by \SixGerrBase{} (fluctuation--dissipation (FDT) residual \SixFdtBase), \mpinsde's by
 \SixGerrMpinsde{} (\SixGerrMpinsdeWins{} seeds), \mic{} alone \SixGerrMic, \phys{} alone
 \SixGerrPhys. \emph{Calibration:} against finite-ensemble nulls of \SixCovFiftyNull{} and
-\SixCovNinetyNull, the baseline's $50\%$/$90\%$ bands cover \SixCovFiftyRawBase{}/\SixCovNinetyRawBase{}
-(under-dispersed), \mpinsde's \SixCovFiftyRawMpinsde{}/\SixCovNinetyRawMpinsde{}
-(\SixCovNinetyMpinsdeWins{} seeds), and its rank-histogram index (\SixRankMpinsde) sits at the
-sampling floor (\SixRankNull) where the baseline's (\SixRankBase) does not; CRPS does not
-separate the cells. \emph{Invariant law:} Kullback--Leibler (KL) divergence to the exact
-$\rho_\infty$ \SixKlBase{} $\to$ \SixKlMpinsde{} (\SixKlMpinsdeWins{} seeds), not resolved by
-$W_2$; terminal-time weak error ($W_2$, squared maximum mean discrepancy, MMD$^2$), entropy
-production and detailed balance do not separate the cells ($|d_z| < 0.5$). The family is
+\SixCovNinetyNull, the baseline's $50\%$/$90\%$ bands cover \SixCovFiftyRawBase{}/\SixCovNinetyRawBase{},
+\mpinsde's \SixCovFiftyRawMpinsde{}/\SixCovNinetyRawMpinsde{} (\SixCovNinetyMpinsdeWins{} seeds),
+and its rank-histogram index (\SixRankMpinsde) sits at the sampling floor (\SixRankNull) where
+the baseline's (\SixRankBase) does not; CRPS does not separate the cells. \emph{Invariant law:} Kullback--Leibler (KL) divergence to the exact
+$\rho_\infty$ \SixKlBase{} $\to$ \SixKlMpinsde{} (\SixKlMpinsdeWins{} seeds); weak error
+($W_2$, squared maximum mean discrepancy, MMD$^2$), entropy production and detailed balance do
+not separate the cells ($|d_z| < 0.5$). The family is
 \SixFamilySize{} tests at $n=10$, so the smallest attainable Holm-adjusted $p$ is
 \SixHolmMinAttainable: of the \SixWinCountMpinsde{} measures on which \mpinsde{} beats the
 baseline by mean, four with every seed in favour, none survives correction. An exploratory

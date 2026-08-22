@@ -23,8 +23,7 @@ at $\lambda=0.01$, \ExtSeedsFavour{} seeds; \PwMicExteriorLamSmallRel{} ahead of
 within the floor. Decomposed: \mic{}
 alone clears the in-support gate with means within half a percent of \mpinsde{}
 (\PwMicInteriorLamSmallRel{}, $d_z = \PwMicInteriorLamSmallDz$), so in-support the gain is
-the MIC treatment's (the IC curriculum together with the interval-wise LNA transition term,
-which the $2{\times}2$ does not separate); against \phys, \mpinsde{} is ahead on every stratum
+the MIC treatment's (separated into its two halves below); against \phys, \mpinsde{} is ahead on every stratum
 at every arm, clearing the floor everywhere at $\lambda=1$, where \phys{} alone is
 \PhysBrokenRatio$\times$ worse than the baseline out of support: the residual is what the
 combination survives, not what it gains from, except at $\lambda = 10$; on the six axes
@@ -38,8 +37,7 @@ baseline's is \SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's
 seeds favour it), with \mic{} and \phys{} alike (\SixMfptMic, \SixMfptPhys;
 Table~\ref{tab:sixaxis}; the same at $\lambda=1$). Every treated cell escapes faster than the
 truth, and the baseline is the closest. Measuring the learned
-drift directly (Table~\ref{tab:drift}, Appendix~\ref{app:perseed}) rules out the reading that the baseline is right by
-cancellation: its effective barrier along $x_1 = x_2$ is \BarrierBase{} against a true
+drift directly (Table~\ref{tab:drift}, Appendix~\ref{app:perseed}) rules out cancellation: its effective barrier along $x_1 = x_2$ is \BarrierBase{} against a true
 \DriftTrueBarrier{} and its well curvature \CurvWellBase{} against \DriftTrueCurvWell, so its
 Kramers exponent $2\Delta V_{\mathrm{eff}}/\hat\sigma^2$ is \KramersBase{} against the true
 \DriftTrueKramers{}; the MIC cells recover the barrier to \BarrierMic{}/\BarrierMpinsde{} and
@@ -64,11 +62,9 @@ the full rollout, as every cell relaxes into the wells. From exterior ICs only
 to the wells within about one observation interval (Figure~\ref{fig:setup}), and the true
 drift there is \DriftAtBoxEdge{}--\DriftAtCeiling{} against a head soft-clamped at $L =
 \DriftClampLimit$, so exterior numbers measure graceful degradation under saturation. Within
-that regime \mic{} alone is worse than the baseline on every out-of-support window
-(\MicWinExtMin{} to \MicWinExtMax) while the combination is better (\MpinsdeWinExtMin{} to
-\MpinsdeWinExtMax); the windows are nested and the interaction is within its floor, a
-description, not a resolved effect. We report the occupancy beside any held-out-IC
-``extrapolation'' score, and test extrapolation proper below.
+that regime \mic{} alone is worse than the baseline on every out-of-support window and the
+combination better (Table~\ref{tab:robustness}, Appendix~\ref{app:perseed}), a description
+within its floor; extrapolation proper is tested below.
 
 
 \paragraph{The winner did not win by shrinking its noise; the baseline did shrink it.}
@@ -85,6 +81,18 @@ states and \EmBiasMic$\times$ on the MIC sampler's); the MIC cells' second trans
 the interval-wise LNA density, is far less $\Delta$-biased (its $\sigma$ optimum at the true
 drift is within $3\%$ of $\sigma$ where the EM term's is $15\%$ low), and we read the
 recovery as that term's.
+
+\paragraph{A consistent likelihood separates the two halves of MIC.}
+Replacing the EM data term by the Ozaki local-linearisation density for every cell
+(Table~\ref{tab:ozaki}, Appendix~\ref{app:perseed}; $n=\OzKOzKNSeeds$, $1500$ epochs; the
+MIC cells then need the segment-boundary LNA, at $K=50$) recovers the baseline's $\sigma$ to
+$0.48$ and leaves its drift under-curved; there the MIC treatment adds nothing in-support
+(\OzKOzKMicIntRel{}/\OzKOzKMicBndRel{} vs the baseline, within floor), \phys{} alone is the
+best in-support cell (\OzKOzKPhysIntRel{}/\OzKOzKPhysBndRel, within floor), and \mpinsde{}
+equals \mic{} (\OzKOzKHtoHIntRel{}/\OzKOzKHtoHBndRel). So the in-support gain of the MIC
+cells in Table~\ref{tab:sweep} is carried by their interval-wise LNA term, a second and far
+less $\Delta$-biased likelihood, not by the IC curriculum; with a consistent data term the
+exact-drift residual helps alone and is absorbed in combination.
 
 \input{sections/sixaxis}
 
@@ -104,8 +112,8 @@ out of support (Figure~\ref{fig:sweep}); at initialisation the same residual is
 (Appendix~\ref{app:artefact}), which is why the two physics cells react so differently to one
 $\lambda$. At $\lambda = 0.01$ the \phys{} deficit shrinks to \PhysBrokenRatioLow$\times$ and
 the interaction is within its floor on every stratum at $n=10$: no evidence of synergy,
-improvements consistent with additivity (the contrast inherits the \phys{} cell's heavy tail,
-one run in \PhysNRuns{} at \PhysOutlierFactor$\times$ the typical error, kept in every mean).
+improvements consistent with additivity (the \phys{} cell carries one heavy-tailed run in
+\PhysNRuns{}, kept in every mean).
 The two further arms follow the same pattern: \phys{} alone degrades monotonically
 ($\PwPhysInteriorLamLargeRatio\times$ worse than \mpinsde{} in-support at $\lambda = 10$), the
 verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ (on the five

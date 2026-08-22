@@ -8,8 +8,7 @@ is \HolmMinAttainableAtTen); the in-support result rests on the registered floor
 of ten seeds. With fresh data the physics residual adds nothing measurable beyond MIC on any
 axis; its contributions are robustness to its own weight, the lead at $\lambda = 10$ (within
 the floor at $n=10$) and the scarce-data single-ingredient gain, and the arm in which it
-supervises the out-of-support drift directly is the one test of it as a prior. The
-fixed-data and extrapolation arms are at $n=5$ with most contrasts within their floors.
+supervises the out-of-support drift directly is the one test of it as a prior.
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
 scoring are cited, not compared, and a parametric estimator (polynomial drift, constant
 $\sigma$, EM maximum likelihood) would very likely solve this testbed, which is one
@@ -18,20 +17,17 @@ time every treated cell is worse than the plain baseline} (relative error \SixMf
 \SixMfptMpinsde, \SixMfptMpinsdeWins{} seeds), the axis this audience cares most about; the
 drift measurement rules out our first reading of it and supplies no replacement. The
 truth's noise is constant and isotropic, so diffusion recovery is not a demanding test of
-the head; no multiplicative or correlated noise was tried. The collapse guard detects
-collapse to the floor, not the baseline's partial under-estimate; the weighting schedule and
-the LNA over bistable dynamics were not analysed beyond Section~\ref{sec:method}. Training cost, median wall-clock per $3000$-epoch shard on two CPU
-threads: \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min for
-\base/\phys/\mic/\mpinsde. The theory in Appendix~\ref{app:proofs} is routine and is offered as support, not as a
-contribution.
+the head; no multiplicative or correlated noise was tried. The weighting schedule and the LNA over bistable dynamics were not analysed beyond
+Section~\ref{sec:method}. Training cost per $3000$-epoch shard on two CPU threads:
+\CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min (\base/\phys/\mic/\mpinsde);
+the consistent-likelihood and collocation arms were run at $n=5$ for lack of compute.
 
 \paragraph{Conclusion.}
 On a bistable double well, MPINSDE is the cell that is never worse than the plain neural SDE:
 it beats it in-support with every seed in favour, leads out of support at every weight, is
 the best cell at $\lambda = 10$, recovers the diffusion and most of the drift's barrier, is
-calibrated and extrapolates where the baseline does not. Its curriculum carries the
-in-support gain and the noise recovery; its residual, toward the exact drift, carries the
-robustness to the weight and the scarce-data gain and otherwise adds nothing MIC does not
-already supply; and every treated cell crosses the barrier faster than the truth, the one
-axis on which the baseline is closest. Report the data regime, the occupancy, the weight,
-and the noise.
+calibrated and extrapolates where the baseline does not. Its MIC treatment carries the
+in-support gain and the noise recovery (through a second, consistent likelihood); its
+residual carries the robustness to the weight and the scarce-data gain and otherwise adds
+nothing MIC does not supply; every treated cell crosses the barrier faster than the truth.
+Report the data regime, the occupancy, the weight, and the noise.

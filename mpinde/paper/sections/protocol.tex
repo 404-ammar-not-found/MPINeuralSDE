@@ -5,7 +5,7 @@
 A two-dimensional coupled double well, $dz = -\nabla V(z)\,dt + \sigma\,dW_t$ with
 $\sigma = 0.5$ and quartic bistable $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
 4(x_1{-}x_2)^2\big)/4$: wells at $\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty \propto
-e^{-2V/\sigma^2}$ (Figure~\ref{fig:setup}, Appendix~\ref{app:perseed}), zero entropy production and an exact
+e^{-2V/\sigma^2}$ (Figure~\ref{fig:setup}), zero entropy production and an exact
 fluctuation--dissipation temperature (Proposition~\ref{prop:exact}); its mean first-passage
 time is estimated by simulating the true SDE ($512$ paths), not in closed form. Training
 observes trajectories at $\Delta t_{\mathrm{obs}} = 0.1$ over $t \in [0, 10]$ from ICs in
@@ -26,9 +26,7 @@ diverges at $10^{-2}$). Each stratum is scored on $32$
 Monte-Carlo (MC) paths per IC under common random numbers (CRN): one Brownian realisation
 drives model and truth, so the MSE is a strong (pathwise) error
 \citep{kloeden1992,vaisband2025}, with its MC error bar reported beside the seed spread. The
-six-axis re-scoring uses $128$ paths per IC, because its calibration axis needs $64$ model
-members and $32$ disjoint truth draws per IC, and $512$ long paths for the invariant law and
-the first-passage time.
+six-axis re-scoring uses $128$ paths per IC and $512$ long paths.
 
 \paragraph{Decision rules and provenance.}
 Every contrast is paired by seed. The preregistered rule scores the mean per-seed gap
