@@ -9,12 +9,12 @@ dataset MIC's resampling is unavailable and only the residual's single-ingredien
 remains (Section~\ref{sec:results}). In the queryable regime the residual adds nothing measurable beyond MIC on any axis
 (its contributions are listed in the conclusion).
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
-scoring are cited, not compared; this is one architecture's four cells against itself. \textbf{On first-passage
+scoring are cited, not compared. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
 \SixMfptMpinsde), and the drift measurement supplies no mechanism for it. The truth's noise is constant and isotropic, so diffusion recovery is not a demanding
 test. Training cost per $3000$-epoch shard on two CPU threads:
-\CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min; the consistent-likelihood and
-collocation arms ran at $n=5$ for lack of compute.
+\CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min; the later arms ran at $n=5$
+for lack of compute.
 
 \paragraph{Conclusion.}
 For a neural SDE trained as a surrogate of a queryable process, on a bistable double well,
@@ -24,5 +24,8 @@ on a fixed dataset of $32$ trajectories, is the best cell at $\lambda = 10$, rec
 noise, calibration and the barrier, and extrapolates where the baseline does not. MIC supplies the in-support gain and the noise recovery through its second,
 consistent likelihood; the residual supplies robustness to its weight, the best drift at
 large weight and the fixed-dataset gain, and beyond MIC nothing that clears the floor; all
-treated cells lose on first-passage time. Report the data regime, the occupancy, the weight
-and the noise.
+treated cells lose on first-passage time. Four things to report with any learned SDE, because
+each moved a conclusion here: the data regime (queryable or fixed, which decides what the
+curriculum can do), the out-of-support occupancy of the held-out set (\ExtOccupancyPct{} here),
+the physics weight (one value manufactures a synergy verdict), and the recovered noise against
+its $\Delta t_{\mathrm{obs}}$ bias (the baseline's \GnormBaseRelErr{} under-estimate).

@@ -11,9 +11,9 @@ baseline; \mpinsde{} is \FixEightMpinsdeIntRel{} at $N=8$ (behind \mic{} on
 $N=32$ (tied with \mic); the interaction is \FixEightBndClosure{} on the boundary at $N=8$. Out of support \mpinsde{} leads at $N=32$ (\FixThirtyTwoMpinsdeExtRel, within floor). The coefficient picture is the
 fresh-data one (MIC recovers $\sigma$ and more of the barrier; \phys{} alone nudges the barrier
 to \FixEightBarrierPhys{} from \FixEightBarrierBase{} and not $\sigma$). So the fixed-dataset regime lets the residual earn its keep only as a single ingredient:
-at $N=8$ its benefit disappears under MIC, at $N=32$ MIC alone already captures it. On a fixed
-batch the curriculum reduces to reshuffling the same $N$ starts, and the MIC cells' advantage
-shrinks from \IntRelReduction{} (queryable) to \FixEightMicIntRel{}/\FixThirtyTwoMicIntRel{};
-the residual needs no new data and survives the loss of the simulator.
+at $N=8$ its benefit disappears under MIC, at $N=32$ MIC alone already captures it. On a fixed batch
+the curriculum reduces to reshuffling the same $N$ starts (MIC's advantage shrinks from
+\IntRelReduction{} to \FixEightMicIntRel{}/\FixThirtyTwoMicIntRel{}); the residual needs no new
+data.
 
 \input{fixed_table}
