@@ -3,11 +3,17 @@
 
 Many physical systems are stochastic constitutively, and their noise carries physical
 content: the equilibrium distribution, the barrier-crossing rate, the irreversibility.
-Learning such a system means learning a drift \emph{and} a diffusion and being judged on both. Neural stochastic differential equations (SDEs)
-\citep{li2020,kidger2021gan} supply the model class,
-$dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$ weakly, diffusion
-is second-order information at the observation scale, drift first-order, so a model can
-fit trajectories while misrepresenting the noise. In the deterministic
+Learning such a system means learning a drift \emph{and} a diffusion and being judged on both.
+We address the setting in which the learner can \emph{query} the process: a neural SDE
+trained as a surrogate of a simulator too slow, non-differentiable or high-dimensional to use
+directly (a stochastic reaction network or particle model distilled to a few coordinates),
+or of a bench system that can be reset anywhere in its state space (a noisy circuit, a trapped
+bead, a robot under stochastic actuation). There new trajectories from new initial conditions
+cost time, not data, and the question is what a physics prior and a curriculum over initial
+conditions add to the likelihood. Neural stochastic differential equations (SDEs) \citep{li2020,kidger2021gan}
+supply the model class, $dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$
+weakly, diffusion is second-order information at the observation scale, drift first-order,
+so a model can fit trajectories while misrepresenting the noise. In the deterministic
 setting a recipe exists for injecting prior knowledge: a physics residual on the vector
 field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
 residual pinning the field where the curriculum supplies support \citep{mpineuralode}. This paper carries that recipe to SDEs as
@@ -32,14 +38,13 @@ recovery, and an arm in which extrapolation is representable and unvisited.
 (2)~\textbf{Findings} (\S\ref{sec:results}): MPINSDE is the only cell never worse than the
 plain neural SDE on any accuracy measure; it beats it in-support with every seed in favour
 (\IntRelReduction{}/\BndRelReduction{} at $n=10$), leads out of support at every weight, is the
-best cell at $\lambda_{\mathrm{phys}} = 10$, recovers the diffusion
-(\GnormMpinsdeRelErr{} vs the baseline's \GnormBaseRelErr{} under-estimate), is calibrated,
-recovers the drift's barrier (\BarrierMpinsde{} vs \BarrierBase{} of a true \DriftTrueBarrier)
-and extrapolates where the baseline does not. Decomposed, the MIC curriculum carries the
-in-support gain and the diffusion recovery, and the physics residual, toward the exact
-drift, makes the combination robust to its own weight, is the best single ingredient when data
-is scarce (\FixEightPhysIntRel{} at $N=8$), and adds nothing measurable beyond MIC otherwise;
-on first-passage time every treated cell is worse than the baseline. (3)~\textbf{Two
+best cell at $\lambda_{\mathrm{phys}} = 10$, recovers the diffusion (\GnormMpinsdeRelErr{} vs
+\GnormBaseRelErr{} error), is calibrated, recovers the drift's barrier and extrapolates where
+the baseline does not. Decomposed, the MIC treatment carries the in-support gain and the
+diffusion recovery, and the residual makes the combination robust to its own weight, is the
+best single ingredient on a fixed dataset (\FixEightPhysIntRel{} at $N=8$), and adds nothing
+measurable beyond MIC otherwise; on first-passage time every treated cell is worse than the
+baseline. (3)~\textbf{Two
 methodological measurements}: out-of-support occupancy (\ExtOccupancyPct{} here) beside any
 held-out-IC metric, and the physics weight treated as a sweep variable, one value of which
 manufactures a synergy verdict.

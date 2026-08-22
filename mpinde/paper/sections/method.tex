@@ -33,10 +33,10 @@ variance $V = \mathbb{E}\lVert X - \mu\rVert^2$. Then
 $\mathbb{E}\lVert X - \hat{X}\rVert^2 = 2V$, while the deterministic predictor $\mu$
 attains $\mathbb{E}\lVert X - \mu\rVert^2 = V$.
 \end{proposition}
-\noindent (Proof in Appendix~\ref{app:proofs}.) A rollout MSE therefore charges a
-calibrated model exactly the variance it represents correctly, and gradient descent shrinks
-$g_\phi$; the same holds for any pointwise shooting-continuity penalty. We therefore use the Euler--Maruyama (EM) transition pseudo-likelihood, scoring
-consecutive observation pairs under
+\noindent (Proof in Appendix~\ref{app:proofs}.) A rollout MSE charges a calibrated model
+the variance it represents correctly, so gradient descent shrinks $g_\phi$; the same holds
+for any pointwise shooting-continuity penalty. We use the Euler--Maruyama (EM) transition
+pseudo-likelihood, scoring consecutive observation pairs under
 $\mathcal{N}\!\big(z_k + f_\theta(z_k)\Delta,\; g_\phi g_\phi^\top(z_k)\,\Delta\big)$:
 it identifies drift and diffusion jointly and needs no rollout. Its $O(\Delta)$ bias in
 the recovered noise amplitude (Theorem~\ref{thm:embias}; an under-estimate near the wells,
@@ -48,23 +48,20 @@ f_{\mathrm{phys}})\rvert_{\mathrm{pred}} + \mathrm{MSE}(f_\theta,
 f_{\mathrm{phys}})\rvert_{\mathrm{true}}\big]$, a drift residual over collocation states
 from the model's own rollout \emph{and} from the data, so it cannot be satisfied merely
 where the model happens to go. In every experiment here $f_{\mathrm{phys}} = -\nabla V$ is
-the \emph{exact} drift of the testbed; the residual is therefore the strongest prior the
-term can carry, and anything it fails to deliver is a failure of the term, not of the
-physics. Where physics also constrains the noise
-(fluctuation--dissipation, or the chemical Langevin equation's
-$gg^\top = S\,\mathrm{diag}\{h\}\,S^\top$), the anchor extends to a drift--diffusion
-consistency head; the experiments here use the drift residual
-(Section~\ref{sec:limitations}). A squared residual in state units shares no scale with
+the \emph{exact} drift of the testbed, the strongest prior the term can carry: anything it
+fails to deliver is a failure of the term, not of the physics. Where physics also constrains
+the noise (fluctuation--dissipation, the chemical Langevin equation's $gg^\top =
+S\,\mathrm{diag}\{h\}\,S^\top$) the anchor extends to a drift--diffusion head; the experiments
+here use the drift residual. A squared residual in state units shares no scale with
 a likelihood in nats, so $\lambda_{\mathrm{phys}}$ is swept.
 
 \paragraph{Multiple-IC shooting, with distributional continuity.}
-MIC cells resample the training initial conditions every epoch, half uniform over
-the training box, half log-uniform reaching small magnitudes, and split each
-trajectory into $K=4$ shooting segments (for the residual's collocation rollout; the
-continuity term below is scored on every observation interval and does not depend on $K$).
-A segment ends at a \emph{random variable}, so
-stitching it pointwise to one observed state reproduces the collapse pathology of
-Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
+MIC cells resample the training initial conditions every epoch, half uniform over the
+training box, half log-uniform reaching small magnitudes, and split each trajectory into
+$K=4$ shooting segments (for the residual's collocation rollout; the continuity term below
+is scored on every observation interval and does not depend on $K$). A segment ends at a
+\emph{random variable}, so stitching it pointwise to one observed state reproduces the
+collapse of Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
 scores the segment endpoint under a linear-noise-approximation (LNA) transition density, the
 established stochastic multiple-shooting treatment \citep{mss}; new relative to \citet{mss}
 is what surrounds it: both coefficients are neural, the LNA is propagated through $(f_\theta,
@@ -75,9 +72,8 @@ and a physics residual pins the drift where that curriculum supplies support.
 $\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (balancing a negligible penalty crippled the
 plain baseline when we tried it); $\lambda_{\mathrm{cont}}$ is gradient-norm balanced;
 $\lambda_{\mathrm{phys}}$ is pinned and \emph{swept}; the resulting epoch-dependent objective
-was not analysed further. The continuity term is scored interval-wise over the observation
-grid, so the LNA is applied over $\Delta t_{\mathrm{obs}} = 0.1$, not over a whole $K=4$
-segment of the bistable horizon.
+was not analysed further. The continuity term is scored interval-wise over the observation grid, so the LNA spans
+$\Delta t_{\mathrm{obs}} = 0.1$, not a whole $K=4$ segment.
 $\mathbb{E}\lVert g_\phi\rVert$ is logged every epoch, and monotone decay to the
 representable floor disqualifies a run. The guard catches collapse to the floor, not the partial under-estimate the baseline turns
 out to have (Section~\ref{sec:results}); we claim no more for it.

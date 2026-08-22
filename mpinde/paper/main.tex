@@ -89,8 +89,10 @@ Equations, and What\\Held-Out Initial Conditions Actually Test}
 Learning a stochastic differential equation (SDE) means identifying a drift and a diffusion,
 and physical prior knowledge constrains both. MPINSDE pairs a physics residual with a
 multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for the stochastic
-setting. We test the $2{\times}2$ ablation on a bistable double well across four physics
-weights, two data regimes and an extrapolation arm whose out-of-support band is representable
+setting, for the case in which the learner can query the process: a neural SDE as a surrogate
+of a simulator or a resettable experiment. We test the $2{\times}2$ ablation on a bistable
+double well across four physics weights, a queryable and a fixed-dataset regime and an
+extrapolation arm whose out-of-support band is representable
 and unvisited, on held-out accuracy stratified by distance from the training support and on
 six further axes (weak error, invariant law, first-passage time, calibration, coefficient
 recovery, physics consistency). MPINSDE is the only cell never worse than the plain neural SDE
