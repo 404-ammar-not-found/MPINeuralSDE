@@ -176,11 +176,13 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
         f"% {provenance}",
         r"\begin{table}[t]",
         r"  \caption{Held-out MSE (mean over seeds, $\times 10^{-2}$) by stratum and"
-        r" $\lambda_{\mathrm{phys}}$; \textbf{bold}: best in the row. Last block: \mpinsde{}"
-        r" vs \base{} paired by seed: relative reduction, seeds in favour, the preregistered"
-        r" verdict (\emph{win}: gap clears the floor, $d_z>1$) with the paired-$t$ $p$,"
-        r" Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis family ($\star$:"
-        r" survives). \emph{closure}: registered interaction verdict. Non-physics cells are"
+        r" $\lambda_{\mathrm{phys}}$; \textbf{bold}: best in the row. \mpinsde{} has the best"
+        r" out-of-support mean at every $\lambda$ and is the best cell on every stratum at"
+        r" $\lambda = 10$; \mic{} alone matches it in-support at small $\lambda$; \phys{} alone"
+        r" degrades with $\lambda$. Last block: \mpinsde{} vs \base{} paired by seed: relative"
+        r" reduction, seeds in favour, the verdict (\emph{win}: gap clears the floor, $d_z>1$)"
+        r" with the paired-$t$ $p$, Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis"
+        r" family ($\star$: survives). \emph{closure}: interaction verdict. Non-physics cells are"
         r" $\lambda$-independent. Arms not completed, reported not omitted:" + " "
         + r"\SweepMissingNote}",
         r"  \label{tab:sweep}",

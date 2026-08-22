@@ -26,8 +26,7 @@ held-out IC at the evaluation step $10^{-3}$, no path was censored, and from rad
 diverges at $10^{-2}$). Each stratum is scored on $32$
 Monte-Carlo (MC) paths per IC under common random numbers (CRN), one Brownian realisation
 driving model and truth, so the MSE is a strong error \citep{kloeden1992,vaisband2025}, with
-its MC error bar beside the seed spread; the six-axis re-scoring uses $128$ paths per IC and
-$512$ long paths.
+its MC error bar beside the seed spread; the six-axis re-scoring uses $128$ paths per IC.
 
 \paragraph{Decision rules and provenance.}
 Every contrast is paired by seed. The decision rule scores the mean per-seed gap
@@ -45,8 +44,7 @@ as a gate.
 Closure is tested by the interaction contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) -
 (s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a
 null outcome by design (Lemma~\ref{lem:additive}). Provenance: the $\lambda_{\mathrm{phys}} = 1$, $n=5$ arm, the floor and the closure rule were
-fixed before any comparison run; later arms use the same floors and families. We never write
-``significant''.
+fixed before any comparison run; later arms use the same floors and families.
 
 \paragraph{The six axes, and drift recovery.}
 A learned SDE is a pair of functions plus a law on path space, and no single scalar tests

@@ -17,12 +17,10 @@ $f_\theta$ is a multilayer perceptron (MLP) with a soft output clamp $L\tanh(\cd
 $g_\phi$ is a diagonal head $g_{\min} + \mathrm{softplus}(\cdot)$ whose trunk ends in
 $\tanh$, so every entry obeys $\lvert g_{ij}(z)\rvert \le g_{\min} +
 \mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ uniformly in $z$, and
-both coefficient maps are globally Lipschitz, the drift of linear growth. Globally Lipschitz
-coefficients of linear growth give a unique strong solution with no finite-time explosion \emph{at every value of}
-$(\theta,\phi)$ \citep{oksendal2003,karatzas1991} (Theorem~\ref{thm:wellposed},
-Appendix~\ref{app:proofs}): there is
-no well-posedness penalty to tune; the price is that a bounded head cannot represent
-coefficients that keep growing with the state.
+both coefficient maps are globally Lipschitz, the drift of linear growth. Globally Lipschitz coefficients of linear growth give a unique strong solution with no
+finite-time explosion \emph{at every value of} $(\theta,\phi)$ \citep{oksendal2003,karatzas1991}
+(Theorem~\ref{thm:wellposed}): no well-posedness penalty to tune, at the price that a bounded
+head cannot represent coefficients that keep growing with the state.
 
 \paragraph{Data term.}
 Pathwise squared error against a stochastic target is minimised by collapse.
@@ -49,10 +47,8 @@ f_{\mathrm{phys}})\rvert_{\mathrm{true}}\big]$, a drift residual over collocatio
 from the model's own rollout \emph{and} from the data, so it cannot be satisfied merely
 where the model happens to go. In every experiment here $f_{\mathrm{phys}} = -\nabla V$ is
 the \emph{exact} drift of the testbed, the strongest prior the term can carry: anything it
-fails to deliver is a failure of the term, not of the physics. Where physics also constrains
-the noise (fluctuation--dissipation, the chemical Langevin equation's $gg^\top =
-S\,\mathrm{diag}\{h\}\,S^\top$) the anchor extends to a drift--diffusion head; the experiments
-here use the drift residual. A squared residual in state units shares no scale with
+fails to deliver is a failure of the term, not of the physics. Where physics also constrains the noise (fluctuation--dissipation, the chemical
+Langevin equation) the anchor extends to a drift--diffusion head, not used here. A squared residual in state units shares no scale with
 a likelihood in nats, so $\lambda_{\mathrm{phys}}$ is swept.
 
 \paragraph{Multiple-IC shooting, with distributional continuity.}

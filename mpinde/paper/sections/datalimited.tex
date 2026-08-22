@@ -8,18 +8,12 @@ else as in the sweep). In-support, \phys{} alone is the best cell at both $N$:
 at $n=5$ in both cases. \mic{} alone is \FixEightMicIntRel{}/\FixThirtyTwoMicIntRel{} below the
 baseline; \mpinsde{} is \FixEightMpinsdeIntRel{} at $N=8$ (behind \mic{} on
 \FixEightHtoHIntWins{} seeds, $d_z = \FixEightHtoHIntDz$) and \FixThirtyTwoMpinsdeIntRel{} at
-$N=32$ (tied with \mic); the interaction is \FixEightBndClosure{} on the boundary at $N=8$,
-additive elsewhere. Out of support \mpinsde{} leads at $N=32$ (\FixThirtyTwoMpinsdeExtRel, within floor). The coefficient picture is the
+$N=32$ (tied with \mic); the interaction is \FixEightBndClosure{} on the boundary at $N=8$. Out of support \mpinsde{} leads at $N=32$ (\FixThirtyTwoMpinsdeExtRel, within floor). The coefficient picture is the
 fresh-data one (MIC recovers $\sigma$ and more of the barrier; \phys{} alone nudges the barrier
 to \FixEightBarrierPhys{} from \FixEightBarrierBase{} and not $\sigma$). So the fixed-dataset regime lets the residual earn its keep only as a single ingredient:
-at $N=8$ its benefit disappears under MIC, at $N=32$ MIC alone already captures it. The
-reason is what the two ingredients consume. MIC's gain comes from resampling initial
-conditions and simulating new trajectories from them every epoch, which a recorded dataset
-cannot supply: on a fixed batch the curriculum reduces to reshuffling the same $N$ starts,
-and the MIC cells' advantage shrinks from \IntRelReduction{} (queryable) to
-\FixEightMicIntRel{}/\FixThirtyTwoMicIntRel{} ($N=8$/$32$). The residual needs no new
-data, so it is the ingredient that survives the loss of the simulator, and combining the two
-on a fixed batch returns nothing over MIC; MPINSDE as a recipe belongs to the queryable
-regime, where every other result here is measured.
+at $N=8$ its benefit disappears under MIC, at $N=32$ MIC alone already captures it. On a fixed
+batch the curriculum reduces to reshuffling the same $N$ starts, and the MIC cells' advantage
+shrinks from \IntRelReduction{} (queryable) to \FixEightMicIntRel{}/\FixThirtyTwoMicIntRel{};
+the residual needs no new data and survives the loss of the simulator.
 
 \input{fixed_table}

@@ -1,0 +1,15 @@
+\paragraph{Where to use MPINSDE, and why.}
+The evidence sorts by what the learner has. \emph{A queryable process with data everywhere}:
+MPINSDE matches MIC in-support, beats the plain neural SDE with every seed
+(\IntRelReduction{}/\BndRelReduction), and is the cell to run when the physics weight cannot be
+tuned, being the only one that never loses to the baseline at any $\lambda$ and the best at
+$\lambda = 10$. \emph{Initial conditions outside the data}: MPINSDE has the lowest out-of-support
+error at every weight (\PwBaseExteriorLamSmallRel{}--\PwBaseExteriorLamLargeRel{} below the
+baseline, \PwMicExteriorLamMidRel{}--\PwMicExteriorLamLargeRel{} below MIC, within floor) and
+\ShellAOosSOneVsBaseRel{} below the baseline where the out-of-support drift is representable. \emph{A fixed dataset}: at $N=32$ MPINSDE has the lowest out-of-support error (\FixThirtyTwoMpinsdeExt{} vs
+\FixThirtyTwoMicExt{} for \mic, \FixThirtyTwoBaseExt{} baseline; \FixThirtyTwoMpinsdeExtRel{},
+\FixThirtyTwoMpinsdeExtWins{} seeds) and the residual alone is best in-support
+(\FixThirtyTwoPhysIntRel); at $N=8$ use the residual alone in-support (\FixEightPhysIntRel) and
+\mic{} out of support. The reason is the ingredients' inputs: MIC needs new trajectories every epoch (its gain is
+a second, consistent likelihood over them), the residual needs only the drift, and MPINSDE
+inherits whichever is available.

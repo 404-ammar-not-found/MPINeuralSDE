@@ -30,17 +30,15 @@ from, except at $\lambda = 10$; on the six axes \mpinsde{} is worse than the bas
 \paragraph{The rare-event axis is negative, and the drift measurement shows why it is not a
 cancellation.}
 The true mean first-passage time (MFPT) between the wells is \SixMfptTrue{} (simulated); the
-baseline's is \SixMfptModelBase{} (relative error \SixMfptBase) and \mpinsde's
-\SixMfptModelMpinsde{} (\SixMfptMpinsde, $d_z = \SixMfptMpinsdeDz$, \SixMfptMpinsdeWins{}
-seeds favour it), with \mic{} and \phys{} alike (\SixMfptMic, \SixMfptPhys;
-Table~\ref{tab:sixaxis}; the same at $\lambda=1$). Every treated cell escapes faster than the
+baseline's is \SixMfptModelBase{} (relative error \SixMfptBase), \mpinsde's
+\SixMfptModelMpinsde{} (\SixMfptMpinsde, $d_z = \SixMfptMpinsdeDz$), \mic{} and \phys{} alike
+(\SixMfptMic, \SixMfptPhys; Table~\ref{tab:sixaxis}). Every treated cell escapes faster than the
 truth, and the baseline is the closest. Measuring the learned
 drift directly (Table~\ref{tab:drift}, Appendix~\ref{app:perseed}) rules out cancellation: its effective barrier along $x_1 = x_2$ is \BarrierBase{} against a true
 \DriftTrueBarrier{} (Kramers exponent \KramersBase{} against \DriftTrueKramers); the MIC cells
 recover the barrier to \BarrierMic{}/\BarrierMpinsde{} (exponent \KramersMic{}/\KramersMpinsde),
 \emph{closer} to the truth, yet escape faster.
-The one-dimensional Kramers picture along the diagonal does not order the cells and we
-claim no mechanism. What the table does establish: the baseline's drift is wrong by
+The diagonal Kramers picture does not order the cells and we claim no mechanism. What the table does establish: the baseline's drift is wrong by
 \DriftErrBase{} (RMS-relative over stationary states) with a barrier less than half the
 truth; the MIC cells halve the drift error (\DriftErrMic, \DriftErrMpinsde); \phys{} alone is
 no better than the baseline (\DriftErrPhys) and at $\lambda=1$ has lost the barrier
@@ -54,10 +52,10 @@ Appendix~\ref{app:perseed}), the in-support reduction over the baseline is
 drift accuracy at the IC; \mic{} alone \TransientShortIntMic) and \TransientFullInt{} over
 the full rollout, as every cell relaxes into the wells. From exterior ICs only
 \ExtOccupancyPct{} of (time $\times$ path) samples are out of support (median
-\ExtMedianStepsOut{} of \ExtNObs{} steps per path): the cubic drift returns a distant state
-to the wells within about one observation interval (Figure~\ref{fig:setup}), and the true
-drift there is \DriftAtBoxEdge{}--\DriftAtCeiling{} against a head soft-clamped at $L =
-\DriftClampLimit$, so exterior numbers measure graceful degradation under saturation. Within
+\ExtMedianStepsOut{} of \ExtNObs{} steps per path; the cubic drift returns a distant state to
+the wells within one observation interval, Figure~\ref{fig:setup}), and the true drift there
+is \DriftAtBoxEdge{}--\DriftAtCeiling{} against a clamp of $L = \DriftClampLimit$, so exterior
+numbers measure graceful degradation under saturation. Within
 that regime \mic{} alone is worse than the baseline on every out-of-support window and the
 combination better (Table~\ref{tab:robustness}), within floor; extrapolation proper is
 tested below.
@@ -77,12 +75,11 @@ $\sigma$ where the EM term's is $15\%$ low.
 
 \paragraph{A consistent likelihood separates the two halves of MIC.}
 Replacing the EM data term by the Ozaki local-linearisation density for every cell
-(Table~\ref{tab:ozaki}, Appendix~\ref{app:perseed}; $n=\OzKOzKNSeeds$, $1500$ epochs; the
-MIC cells then need the segment-boundary LNA, at $K=50$) recovers the baseline's $\sigma$ to
-$0.48$ and leaves its drift under-curved; there the MIC treatment adds nothing in-support
-(\OzKOzKMicIntRel{}/\OzKOzKMicBndRel{} vs the baseline, within floor), \phys{} alone is the
-best in-support cell (\OzKOzKPhysIntRel{}/\OzKOzKPhysBndRel, within floor), and \mpinsde{}
-equals \mic{} (\OzKOzKHtoHIntRel{}/\OzKOzKHtoHBndRel). So the in-support gain of the MIC
+(Table~\ref{tab:ozaki}; $n=\OzKOzKNSeeds$, $1500$ epochs; MIC cells with the segment-boundary
+LNA at $K=50$) recovers the baseline's $\sigma$ to $0.48$ and leaves its drift under-curved;
+there MIC adds nothing in-support (\OzKOzKMicIntRel{}/\OzKOzKMicBndRel{} vs the baseline),
+\phys{} alone is the best in-support cell (\OzKOzKPhysIntRel{}/\OzKOzKPhysBndRel) and
+\mpinsde{} equals \mic{} (\OzKOzKHtoHIntRel{}/\OzKOzKHtoHBndRel), all within floor. So the in-support gain of the MIC
 cells in Table~\ref{tab:sweep} is carried by their interval-wise LNA term, a second and far
 less $\Delta$-biased likelihood, not by the IC curriculum; with a consistent data term the
 exact-drift residual helps alone and is absorbed in combination.
@@ -94,6 +91,8 @@ exact-drift residual helps alone and is absorbed in combination.
 \input{sections/resid2}
 
 \input{sections/extrapolation}
+
+\input{sections/whereto}
 
 
 \paragraph{One physics weight manufactures a synergy verdict; a second dissolves it.}
@@ -108,9 +107,7 @@ improvements consistent with additivity (the \phys{} cell carries one heavy-tail
 \PhysNRuns{}, kept in every mean).
 The two further arms follow the same pattern: \phys{} alone degrades monotonically
 ($\PwPhysInteriorLamLargeRatio\times$ worse than \mpinsde{} in-support at $\lambda = 10$), the
-verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ (on the five
-seeds all four cells share) for
-the same reason as at $\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$
+verdict reads additive at $\lambda = 0.1$ ($n=10$) and synergy at $\lambda = 10$ for the same reason as at $\lambda = 1$, and \mpinsde{} itself does not degrade: at $\lambda = 10$
 it is the best cell on every stratum, \PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{}
 below the baseline in-support (\PwBaseInteriorLamLargeWins{} seeds, clears) and
 \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below \mic{} alone

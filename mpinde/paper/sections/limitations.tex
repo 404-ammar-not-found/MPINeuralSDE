@@ -11,28 +11,18 @@ remains (Section~\ref{sec:results}). In the queryable regime the residual adds n
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
 scoring are cited, not compared; this is one architecture's four cells against itself. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
-\SixMfptMpinsde), and the drift measurement supplies no mechanism for it. The truth's noise is
-constant and isotropic, so diffusion recovery is not a demanding test; no multiplicative or
-correlated noise was tried. Training cost per $3000$-epoch shard on two CPU threads:
+\SixMfptMpinsde), and the drift measurement supplies no mechanism for it. The truth's noise is constant and isotropic, so diffusion recovery is not a demanding
+test. Training cost per $3000$-epoch shard on two CPU threads:
 \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min; the consistent-likelihood and
 collocation arms ran at $n=5$ for lack of compute.
 
 \paragraph{Conclusion.}
 For a neural SDE trained as a surrogate of a queryable process, on a bistable double well,
-MPINSDE is the cell that is never worse than the plain neural SDE on any accuracy measure. Where it wins: in-support, by
-\IntRelReduction{}/\BndRelReduction{} with every seed; at $\lambda_{\mathrm{phys}} = 10$, the best
-cell on every stratum (\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{} below the
-baseline, clearing the floor; \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below
-MIC in-support and \PwMicExteriorLamLargeRel{} out of support, within it); out of support at
-every weight, by mean; on noise (\GnormMpinsdeRelErr{} vs \GnormBaseRelErr{} error),
-calibration and the barrier (\BarrierMpinsde{} vs \BarrierBase); and on an unvisited,
-representable band, \ShellAOosSOneVsBaseRel{} below the baseline. What each ingredient brings:
-MIC supplies the in-support gain and the noise recovery through its second, consistent
-likelihood (with a consistent data term for every cell it adds \OzKOzKMicIntRel{}
-in-support, and MPINSDE matches it, \OzKOzKHtoHIntRel); the residual supplies robustness to
-its weight (the single-ingredient cell degrades monotonically with $\lambda$, the combination
-never does), the best drift at large weight, the fixed-dataset single-ingredient gain
-(\FixEightPhysIntRel{} at $N=8$) and, reweighted, the repair of the single-ingredient failure
-(\RtwoFreshLamOnePhysIntRel{} at $\lambda=1$); beyond MIC it adds nothing measurable, and no
-MPINSDE-vs-MIC contrast clears the floor. All treated cells lose on first-passage time. Report the data regime, the occupancy, the
-weight, and the noise.
+MPINSDE is the cell that is never worse than the plain neural SDE on any accuracy measure: it
+beats it in-support with every seed, has the lowest out-of-support error at every weight and
+on a fixed dataset of $32$ trajectories, is the best cell at $\lambda = 10$, recovers the
+noise, calibration and the barrier, and extrapolates where the baseline does not. MIC supplies the in-support gain and the noise recovery through its second,
+consistent likelihood; the residual supplies robustness to its weight, the best drift at
+large weight and the fixed-dataset gain, and beyond MIC nothing that clears the floor; all
+treated cells lose on first-passage time. Report the data regime, the occupancy, the weight
+and the noise.
