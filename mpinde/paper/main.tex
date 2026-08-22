@@ -86,36 +86,25 @@ Equations, and What\\Held-Out Initial Conditions Actually Test}
 \maketitle
 
 \begin{abstract}
-Learning a stochastic differential equation (SDE) means identifying a drift and a diffusion,
-and physical prior knowledge constrains both. MPINSDE pairs a physics residual with a
-multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for the stochastic
-setting, for the case in which the learner can query the process: a neural SDE as a surrogate
-of a simulator or a resettable experiment. We test the $2{\times}2$ ablation on a bistable
-double well across four physics weights, a queryable and a fixed-dataset regime and an
-extrapolation arm whose out-of-support band is representable
-and unvisited, on held-out accuracy stratified by distance from the training support and on
-six further axes (weak error, invariant law, first-passage time, calibration, coefficient
-recovery, physics consistency). MPINSDE is the only cell never worse than the plain neural SDE
-on any accuracy measure: in-support it cuts held-out error by
-\IntRelReduction{}/\BndRelReduction{} with every seed in favour ($n=10$), it leads out of
-support at every weight, at $\lambda_{\mathrm{phys}} = 10$ it is the best cell on every stratum
-(\PwBaseInteriorLamLargeRel{}/\PwBaseBoundaryLamLargeRel{} below the baseline, clearing the
-floor, and \PwMicInteriorLamLargeRel{}/\PwMicBoundaryLamLargeRel{} below MIC alone), it
+MPINSDE is a neural stochastic differential equation (SDE) trained with a physics residual on
+the drift and a multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for
+the stochastic setting: a transition pseudo-likelihood in place of rollout error (which
+provably rewards collapse), shooting continuity scored under a transition density, and
+coefficient networks that are globally Lipschitz by construction. It is meant for learning a
+surrogate of a process the learner can query, a simulator or a resettable experiment, where new
+trajectories from new initial conditions cost time rather than data. On a bistable double well,
+across four physics weights, two data regimes and an extrapolation arm, MPINSDE is the only cell
+never worse than the plain neural SDE on any accuracy measure: it cuts held-out error in-support
+by \IntRelReduction{}/\BndRelReduction{} with every seed in favour, is the best cell at every
+stratum at $\lambda_{\mathrm{phys}} = 10$, has the lowest out-of-support error at every weight,
 recovers the diffusion to \GnormMpinsdeRelErr{} where the baseline under-estimates it by
-\GnormBaseRelErr{}, it is calibrated, it recovers the drift's barrier (\BarrierMpinsde{} vs
-\BarrierBase{} of a true \DriftTrueBarrier), and it extrapolates where the baseline does not
-(\ShellAOosSOneVsBaseRel{} out-of-support error on an unvisited, representable band). Its two
-ingredients are not symmetric: the MIC treatment supplies the in-support gain and the diffusion
-recovery (through its second, less biased transition likelihood rather than the IC curriculum,
-which adds nothing under a consistent data term), while the physics residual, a squared error toward the \emph{exact}
-drift, is what keeps the combination robust to its own weight (the single-ingredient physics
-cell degrades monotonically with $\lambda$; MPINSDE does not) and adds nothing measurable
-beyond MIC otherwise; reweighted, it repairs the single-ingredient cell; with a fixed dataset
-of 8 or 32 trajectories it is the best single ingredient in-support. On the rare-event axis
-every treated cell is worse than the baseline (mean first-passage time \SixMfptMpinsde{} vs
-\SixMfptBase{} relative error). Every contrast is reported with its fixed floor and its corrected family. We recommend reporting out-of-support occupancy beside any held-out-IC
-``extrapolation'' score (\ExtOccupancyPct{} here) and sweeping the physics weight, one value
-of which manufactures a synergy verdict that a second dissolves.
+\GnormBaseRelErr{}, is calibrated, recovers the drift's barrier, and extrapolates where the
+baseline does not; with a fixed dataset of $32$ trajectories it keeps the lowest out-of-support
+error and the residual alone is the best in-support cell. The curriculum carries the in-support
+gain and the noise recovery, the residual the robustness to its weight and the scarce-data gain;
+all treated cells cross the barrier faster than the truth. We also show that held-out-IC
+``extrapolation'' scores can be almost entirely in-support and that one physics weight can
+manufacture a synergy verdict a second dissolves.
 \end{abstract}
 
 \input{sections/intro}
