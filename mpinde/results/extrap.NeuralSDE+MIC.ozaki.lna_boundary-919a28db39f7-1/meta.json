@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "scripts/run_extrapolation.py",
+    "--epochs",
+    "1500",
+    "--seeds",
+    "1",
+    "--cells",
+    "NeuralSDE+MIC",
+    "--weighting",
+    "pinned_phys",
+    "--n-ics",
+    "32",
+    "--n-paths",
+    "32",
+    "--data-loss",
+    "ozaki",
+    "--continuity-loss",
+    "lna_boundary",
+    "--out",
+    "runs/ozaki/NeuralSDE_MIC.s1.json",
+    "--ledger",
+    "runs/ozaki/ledgers/NeuralSDE_MIC.s1.md"
+  ],
+  "config_hash": "919a28db39f7e21f7fe1851496bfece9c0703155577a1ee4272a2b82687917ea",
+  "finished_utc": "2026-08-22T06:19:35Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [],
+    "root": "",
+    "sha": "unavailable"
+  },
+  "method": "NeuralSDE+MIC",
+  "name": "extrap.NeuralSDE+MIC.ozaki.lna_boundary",
+  "seed": 1,
+  "stage": "smoke",
+  "started_utc": "2026-08-22T04:20:51Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}
