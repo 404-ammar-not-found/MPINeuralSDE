@@ -11,8 +11,7 @@ remains (Section~\ref{sec:results}). In the queryable regime the residual adds n
 \textbf{No external baseline was run}: SPINODE, latent SDEs, SDE-GANs and signature-kernel
 scoring are cited, not compared. \textbf{On first-passage
 time every treated cell is worse than the plain baseline} (relative error \SixMfptBase{} vs
-\SixMfptMpinsde), and the drift measurement supplies no mechanism for it. The truth's noise is constant and isotropic, so diffusion recovery is not a demanding
-test. Training cost per $3000$-epoch shard on two CPU threads:
+\SixMfptMpinsde), and the drift measurement supplies no mechanism for it. Training cost per $3000$-epoch shard on two CPU threads:
 \CostBaseMin{}/\CostPhysMin{}/\CostMicMin{}/\CostMpinsdeMin{} min; the later arms ran at $n=5$
 for lack of compute.
 
@@ -22,10 +21,10 @@ MPINSDE is the cell that is never worse than the plain neural SDE on any accurac
 beats it in-support with every seed, has the lowest out-of-support error at every weight and
 on a fixed dataset of $32$ trajectories, is the best cell at $\lambda = 10$, recovers the
 noise, calibration and the barrier, and extrapolates where the baseline does not. MIC supplies the in-support gain and the noise recovery through its second,
-consistent likelihood; the residual supplies robustness to its weight, the best drift at
-large weight and the fixed-dataset gain, and beyond MIC nothing that clears the floor; all
-treated cells lose on first-passage time. Four things to report with any learned SDE, because
-each moved a conclusion here: the data regime (queryable or fixed, which decides what the
-curriculum can do), the out-of-support occupancy of the held-out set (\ExtOccupancyPct{} here),
-the physics weight (one value manufactures a synergy verdict), and the recovered noise against
-its $\Delta t_{\mathrm{obs}}$ bias (the baseline's \GnormBaseRelErr{} under-estimate).
+consistent likelihood; the residual supplies robustness to its weight, the best drift at large weight and
+the fixed-dataset gain, and beyond MIC nothing that clears the floor; all cells lose on
+first-passage time. Four things to report with any learned SDE, each of which moved a conclusion here: the data
+regime (queryable or fixed decides what the curriculum can do), the out-of-support occupancy
+of the held-out set (\ExtOccupancyPct{} here), the physics weight (one value manufactures a
+synergy verdict), and the recovered noise against its $\Delta t_{\mathrm{obs}}$ bias (the
+baseline's \GnormBaseRelErr{} under-estimate).
