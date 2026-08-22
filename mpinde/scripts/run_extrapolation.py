@@ -206,6 +206,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--physics-support-bw", type=float, default=0.0,
                     help="support-aware residual: weight collocation states by the inverse "
                          "kernel density of the data at this bandwidth (0 = off)")
+    ap.add_argument("--mic-segments", type=int, default=4,
+                    help="K shooting segments for the MIC cells (default 4; only the "
+                         "segment-boundary LNA level depends on it)")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -230,7 +233,8 @@ def main(argv: list[str] | None = None) -> int:
                       physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
                       continuity_loss=args.continuity_loss,
                       physics_anchor=args.physics_anchor,
-                      physics_support=args.physics_support_bw)
+                      physics_support=args.physics_support_bw,
+                      mic_segments=args.mic_segments)
     if "exterior" not in {name for name, _, _ in _stratum_bounds(probe)}:
         raise SystemExit(
             f"--dt-eval {args.dt_eval} leaves no exterior stratum for system "
@@ -255,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
                             physics_colloc=args.physics_colloc_box, data_loss=args.data_loss,
                             continuity_loss=args.continuity_loss,
                             physics_anchor=args.physics_anchor,
-                            physics_support=args.physics_support_bw)
+                            physics_support=args.physics_support_bw,
+                            mic_segments=args.mic_segments)
             t0 = time.perf_counter()
             with open_run(cfg, stage="smoke", root=args.runs_root, ledger=args.ledger) as run:
                 res = train(cfg.method, system, cfg, run=run, f_phys=system,

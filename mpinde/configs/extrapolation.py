@@ -43,7 +43,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               physics_mask: float = 0.0, ic_half_width: float = 1.0,
               wrapper_limit: float = 20.0, physics_colloc: float = 0.0,
               data_loss: str = "em_nll", continuity_loss: str = "lna",
-              physics_anchor: str = "drift", physics_support: float = 0.0) -> RunConfig:
+              physics_anchor: str = "drift", physics_support: float = 0.0,
+              mic_segments: int = 4) -> RunConfig:
     """One cell's config.  Everything not named by the cell is a dataclass default.
 
     ``t1`` (the training horizon) exists for the smoke test only; the paper never sets it.
@@ -63,14 +64,15 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         + (f".{data_loss}" if data_loss != "em_nll" else "")
         + (f".{continuity_loss}" if continuity_loss != "lna" else "")
         + (".fdt" if (phys and physics_anchor == "drift_diffusion") else "")
-        + (f".support{physics_support:g}" if physics_support > 0 else ""),
+        + (f".support{physics_support:g}" if physics_support > 0 else "")
+        + (f".K{mic_segments}" if mic_segments != 4 else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
         notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
         core=replace(
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
-            mic=mic, ic_sampler="mic" if mic else "uniform",
+            mic=mic, ic_sampler="mic" if mic else "uniform", mic_num_segments=mic_segments,
             ic_low=(-ic_half_width, -ic_half_width), ic_high=(ic_half_width, ic_half_width),
             ic_region=ic_region, wrapper_limit=wrapper_limit,
             device=device, fixed_data=fixed_data,
