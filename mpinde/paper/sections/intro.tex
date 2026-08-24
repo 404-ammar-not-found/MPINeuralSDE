@@ -1,50 +1,31 @@
 \section{Introduction}
 \label{sec:intro}
+\looseness=-1 In stochastic physical systems the noise carries content (the equilibrium law, the
+barrier-crossing rate). Neural SDEs \citep{tzen2019,li2020,kidger2021gan} supply the model class $dz =
+f_\theta\,dt + g_\phi\,dW_t$, but under pathwise losses data constrain $g_\phi$ only
+weakly, and to our knowledge neural SDEs are rarely scored from initial conditions (ICs) outside
+the data. We address
+the setting in which the process is \emph{queryable} --- the learner holds a simulator too slow
+to use directly, or an experiment that can be reset, and trains a neural SDE as its
+surrogate --- so new trajectories cost time, not data. The contrast is a \emph{fixed dataset}. In the deterministic setting a physics residual on the
+vector field \citep{raissi2019,rackauckas2020} paired with a multiple-initial-condition
+(MIC) multiple-shooting curriculum injects prior knowledge \citep{mpineuralode}. We carry the recipe to SDEs as \textbf{MPINSDE}, each
+ingredient rebuilt for noise (\S\ref{sec:method}), and ask: does it keep the learned simulator faithful from ICs outside the training
+support?
 
-Many physical systems are stochastic constitutively, and their noise carries physical
-content: the equilibrium distribution, the barrier-crossing rate, the irreversibility.
-Learning such a system means learning a drift \emph{and} a diffusion and being judged on both.
-We address the setting in which the learner can \emph{query} the process: a neural SDE
-trained as a surrogate of a simulator too slow, non-differentiable or high-dimensional to use
-directly (a stochastic reaction network or particle model distilled to a few coordinates),
-or of a bench system that can be reset anywhere in its state space (a noisy circuit, a trapped
-bead, a robot under stochastic actuation). There new trajectories from new initial conditions
-cost time, not data, and the question is what a physics prior and a curriculum over initial
-conditions add to the likelihood. Neural stochastic differential equations (SDEs) \citep{li2020,kidger2021gan}
-supply the model class, $dz = f_\theta\,dt + g_\phi\,dW_t$, but data constrains $g_\phi$
-weakly, diffusion is second-order information at the observation scale, drift first-order,
-so a model can fit trajectories while misrepresenting the noise. In the deterministic
-setting a recipe exists for injecting prior knowledge: a physics residual on the vector
-field paired with a multiple-initial-condition (MIC) multiple-shooting curriculum, the
-residual pinning the field where the curriculum supplies support \citep{mpineuralode}. This paper carries that recipe to SDEs as
-\textbf{MPINSDE}, with each ingredient rebuilt for the stochastic setting: a transition
-pseudo-likelihood replaces trajectory mean squared error (MSE, which a noiseless model
-minimises), shooting
-continuity is scored under a transition density, and both coefficient networks
-are globally Lipschitz by construction (the diffusion bounded), so a strong solution exists
-at every reachable parameter value.
-
-We evaluate the resulting $2{\times}2$, \{no physics, physics\} $\times$ \{single initial
-condition (IC), MIC\}, on a bistable double well, with held-out ICs \emph{stratified by
-distance from the training support}, decision rules fixed in advance, every checkpoint
-re-scored on the measurements the literature uses, and the residual tested across weights,
-data regimes and data terms.
-
-\paragraph{Contributions.}
-(1)~\textbf{A support-stratified evaluation protocol} (\S\ref{sec:protocol}): held-out ICs
-stratified by distance from the training support, fixed floors, a measured
-out-of-support occupancy, the same checkpoints re-scored on six further axes and on drift
-recovery, and an arm in which extrapolation is representable and unvisited.
-(2)~\textbf{Findings} (\S\ref{sec:results}): MPINSDE is the only cell never worse than the
-plain neural SDE on any accuracy measure; it beats it in-support with every seed in favour
-(\IntRelReduction{}/\BndRelReduction{} at $n=10$), leads out of support at every weight, is the
-best cell at $\lambda_{\mathrm{phys}} = 10$, recovers the diffusion (\GnormMpinsdeRelErr{} vs
-\GnormBaseRelErr{} error), is calibrated, recovers the drift's barrier and extrapolates where
-the baseline does not. Decomposed, the MIC treatment carries the in-support gain and the
-diffusion recovery, and the residual makes the combination robust to its own weight, is the
-best single ingredient on a fixed dataset (\FixEightPhysIntRel{} at $N=8$), and adds nothing
-measurable beyond MIC otherwise; on first-passage time every treated cell is worse than the
-baseline. (3)~\textbf{Two
-methodological measurements}: out-of-support occupancy (\ExtOccupancyPct{} here) beside any
-held-out-IC metric, and the physics weight treated as a sweep variable, one value of which
-manufactures a synergy verdict.
+\looseness=-1 \textbf{Contributions.} (1)~MPINSDE: a collapse-free data term, a distributional continuity
+term and coefficient networks well-posed by construction. (2)~A support-stratified protocol
+(\S\ref{sec:protocol}): fixed decision floors, measured out-of-support occupancy, six further axes,
+and an arm with representable, unvisited extrapolation. (3)~Findings
+(\S\ref{sec:results}): where extrapolation is representable and unvisited, MPINSDE cuts the baseline's out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed (first-step clears the
+floor), level with MIC. On the saturated exterior stratum (a recovery test) it
+has the best mean at every weight, within MIC's
+floor. The in-support gain and the diffusion recovery come from MIC's consistent continuity
+likelihood (a consistent data term removes them). The residual adds nothing beyond MIC
+that clears the floor. Every non-baseline cell is worse on first-passage time. (4)~What a held-out-IC ``extrapolation'' score actually tests: only \ExtOccupancyPct{}
+of its samples here are out of support.
+\emph{Related:} SPINODE \citep{spinode}, latent SDEs \citep{li2020}, SDE-GANs
+\citep{kidger2021gan} and signature-kernel scoring \citep{issa2023} are alternatives (none run
+here); \citet{dietrich2023} learn SDEs from resettable simulators; \citet{goring2024}
+study deterministic out-of-domain reconstruction; multiple shooting \citep{bock1984,turan2022}
+with linear-noise-approximation (LNA) continuity \citep{mss} underlies ours.

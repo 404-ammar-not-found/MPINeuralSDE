@@ -1,15 +1,11 @@
-% MPINSDE --- 8-page workshop paper (regular track) (AI for Stochastic Dynamics @ NeurIPS 2026).
-% Double-blind: anonymous submission build (no [final]/[preprint] option).
+% MPINSDE --- 4-page short paper (AI for Stochastic Dynamics @ NeurIPS 2026). Anonymous.
 %
-% Every number is generated from run artefacts: table1.tex / table2.tex /
-% transient_table.tex / numbers.tex are written by scripts/build_workshop_table.py,
-% six_axis_table.tex / six_axis_macros.tex by scripts/build_six_axis_table.py, and
-% figures by scripts/fig_workshop_*.py. Do not edit generated files; re-run the scripts.
-
+% Every number is generated from run artefacts: the *_macros.tex / table files are written by
+% scripts/build_*.py (see docs/REPRODUCE.md); table1_short.tex, table1_full_appendix.tex and
+% shell_Oos_A_short.tex are derived from table1.tex / shell_Oos_A.tex by scripts/make_short_tables.py.
+% Do not edit generated files; re-run the scripts.
 \documentclass{article}
-
-\usepackage{neurips_2026}          % anonymous submission mode
-
+\usepackage{neurips_2026}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{hyperref}
@@ -21,9 +17,10 @@
 \usepackage{amsthm}
 \usepackage{microtype}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \usepackage{todonotes}
 \presetkeys{todonotes}{inline, size=\small}{}
-
 \newtheorem{proposition}{Proposition}
 \newtheorem{theorem}[proposition]{Theorem}
 \newtheorem{lemma}[proposition]{Lemma}
@@ -33,91 +30,66 @@
 \theoremstyle{remark}
 \newtheorem*{remark*}{Remark}
 \theoremstyle{plain}
-
-% Method names, exactly as in the released code.
 \newcommand{\base}{NeuralSDE}
 \newcommand{\phys}{{+}phys}
 \newcommand{\mic}{{+}MIC}
 \newcommand{\mpinsde}{MPINSDE}
-
-% Numbers generated from run artefacts -- see header comment.
 \input{numbers}
 \input{robustness_macros}
 \input{six_axis_table_macros}
 \input{pairwise_table_macros}
-\input{drift_table_macros}
-\input{fixed_table_macros}
-\input{drift_fixed8_macros}
-\input{drift_fixed32_macros}
-\input{six_axis_table_registered_macros}
-\input{diag_macros}
-\input{resid2_table_macros}
-\input{drift_resid2_small_macros}
-\input{drift_resid2_reg_macros}
-\input{drift_resid2_fixed8_macros}
-\input{smallbox_table_macros}
 \input{shell_Oos_A_macros}
 \input{shell_Step_A_macros}
-\input{shell_Drift_A_macros}
-\input{shell_Oos_B_macros}
-\input{shell_Step_B_macros}
-\input{shell_Drift_B_macros}
-\input{shell_Oos_One_macros}
-\input{shell_Step_One_macros}
-\input{drift_smallbox_macros}
-\input{drift_smallbox_reg_macros}
 \input{ozaki_table_macros}
-
-% Marks a cell that is worse than the plain baseline. The minus sign carries the
-% meaning in greyscale; the colour is redundant reinforcement, never the sole encoding.
+\input{decompose_macros}
+\input{decompose_far_macros}
+\input{ozaki_sigma_macros}
+\input{mfpt_signed_macros}
 \newcommand{\worse}[1]{\textcolor{red!65!black}{#1}}
+% 4-page fit: tighter float spacing (content untouched)
+\setlength{\textfloatsep}{3pt plus 2pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
 
-\title{MPINSDE: Physics-Informed Multiple-Shooting\\Neural Stochastic Differential
-Equations, and What\\Held-Out Initial Conditions Actually Test}
-
-\author{%
-  Anonymous Author(s)\\
-  Affiliation\\
-  \texttt{email}
-}
+\title{MPINSDE: Physics-Informed Multiple-Shooting\\Neural SDEs Beyond the Training Support}
+\author{Anonymous Author(s)\\Affiliation\\\texttt{email}}
 
 \begin{document}
-
 \maketitle
 
 \begin{abstract}
-MPINSDE is a neural stochastic differential equation (SDE) trained with a physics residual on
-the drift and a multiple-initial-condition (MIC) multiple-shooting curriculum, each rebuilt for
-the stochastic setting: a transition pseudo-likelihood in place of rollout error (which
-provably rewards collapse), shooting continuity scored under a transition density, and
-coefficient networks that are globally Lipschitz by construction. It is meant for learning a
-surrogate of a process the learner can query, a simulator or a resettable experiment, where new
-trajectories from new initial conditions cost time rather than data. On a bistable double well,
-across four physics weights, two data regimes and an extrapolation arm, MPINSDE is the only cell
-never worse than the plain neural SDE on any accuracy measure: it cuts held-out error in-support
-by \IntRelReduction{}/\BndRelReduction{} with every seed in favour, is the best cell at every
-stratum at $\lambda_{\mathrm{phys}} = 10$, has the lowest out-of-support error at every weight,
-recovers the diffusion to \GnormMpinsdeRelErr{} where the baseline under-estimates it by
-\GnormBaseRelErr{}, is calibrated, recovers the drift's barrier, and extrapolates where the
-baseline does not; with a fixed dataset of $32$ trajectories it keeps the lowest out-of-support
-error and the residual alone is the best in-support cell. The curriculum carries the in-support
-gain and the noise recovery, the residual the robustness to its weight and the scarce-data gain;
-all treated cells cross the barrier faster than the truth. We also show that held-out-IC
-``extrapolation'' scores can be almost entirely in-support and that one physics weight can
-manufacture a synergy verdict a second dissolves.
+Does stochastic and physical structure built into a neural SDE keep the learned simulator
+faithful outside its training regime? On a bistable double well standing in for a
+\emph{queryable} process (a simulator or resettable experiment), it does: MPINSDE wins on
+extrapolation, and the evidence says which ingredient does the work. MPINSDE trains a neural SDE with a physics residual on the drift and a
+multiple-initial-condition (MIC) multiple-shooting curriculum, each ingredient rebuilt for noise: a transition pseudo-likelihood
+replaces rollout error (which provably rewards collapse), continuity is scored under a
+transition density, and the SDE is well-posed by construction. Where extrapolation is representable and unvisited (a dedicated arm: raised clamp,
+training confined to $[-0.5,0.5]^2$), MPINSDE cuts the plain
+neural SDE's out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed (first-step clears
+the floor; full-horizon just short) and is level with MIC alone: the gain is the MIC treatment's,
+not the residual's. The standard held-out-IC
+``exterior'' stratum is only \ExtOccupancyPct{} out of support by sample and drift-saturated: it measures
+recovery, not extrapolation; there too MPINSDE has the best mean at every physics weight,
+within MIC's floor. In-support it matches MIC --- a gain from MIC's continuity
+likelihood (a consistent data term removes it) --- and clears the floor on diffusion,
+calibration and invariant-law recovery; but every non-baseline model crosses the barrier too
+fast. Across the weight sweep under the Euler--Maruyama likelihood it is the one cell
+that never loses to the baseline: in its queryable regime, it is the safe
+default.
 \end{abstract}
 
 \input{sections/intro}
 \input{sections/method}
 \input{sections/protocol}
 \input{sections/results}
-\input{sections/related}
-\input{sections/limitations}
+\input{sections/limits}
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
 \newpage
 \input{appendix}
-
+\section{The full physics-weight sweep}
+\label{app:sweepfull}
+\input{table1_full_appendix}
 \end{document}

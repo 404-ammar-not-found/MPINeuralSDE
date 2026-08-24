@@ -75,7 +75,7 @@ def sampler_for(cfg: RunConfig) -> Any:
     base: Any = None
     if cfg.core.fixed_data:
         return UniformSampler(lo, hi)  # the same fixed dataset for every cell
-    if cfg.core.mic:
+    if cfg.core.ic_sampler == "mic":
         edge = max(abs(v) for v in (*lo, *hi))
         base = MICSampler(low=lo, high=hi, log_low=(1e-3,) * cfg.core.state_dim,
                           log_high=(edge,) * cfg.core.state_dim, signed=True)
@@ -209,6 +209,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mic-segments", type=int, default=4,
                     help="K shooting segments for the MIC cells (default 4; only the "
                          "segment-boundary LNA level depends on it)")
+    ap.add_argument("--ic-sampler", default=None, choices=["mic", "uniform"],
+                    help="override the training-IC sampler (default: MIC sampler for the MIC cells, "
+                         "uniform otherwise); 'NeuralSDE --ic-sampler mic' = curriculum without "
+                         "continuity, 'NeuralSDE+MIC --ic-sampler uniform' = continuity without curriculum")
+    ap.add_argument("--dt-obs", type=float, default=None,
+                    help="observation interval override (default CoreConfig.dt_obs = 0.1); the "
+                         "run-dir name gains a .dtobs<value> tag")
     ap.add_argument("--t1", type=float, default=None,
                     help="training horizon override (smoke test only; the paper uses the "
                          "CoreConfig default)")
@@ -226,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     probe = build_cfg(*CELLS[0], args.seeds[0], epochs=1, ic_region=args.ic_region,
                       n_ics=args.n_ics, n_paths=args.n_paths, dt_eval=args.dt_eval,
                       weighting=args.weighting, device=args.device,
-                      lambda_phys=args.lambda_phys, t1=args.t1,
+                      lambda_phys=args.lambda_phys, t1=args.t1, dt_obs=args.dt_obs, ic_sampler=args.ic_sampler,
                       fixed_data=args.fixed_data, n_traj=args.n_traj,
                       physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                       ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,
@@ -252,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
                             ic_region=args.ic_region, n_ics=args.n_ics,
                             n_paths=args.n_paths, dt_eval=args.dt_eval,
                             weighting=args.weighting, device=args.device,
-                            lambda_phys=args.lambda_phys, t1=args.t1,
+                            lambda_phys=args.lambda_phys, t1=args.t1, dt_obs=args.dt_obs, ic_sampler=args.ic_sampler,
                             fixed_data=args.fixed_data, n_traj=args.n_traj,
                             physics_norm=args.physics_norm, physics_mask=args.physics_mask,
                             ic_half_width=args.ic_half_width, wrapper_limit=args.wrapper_limit,

@@ -251,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
             if vals:
                 macros[f"{prefix}{stem}{TAG[cell]}"] = f"{np.mean(vals):.3f}"
     macros[f"{prefix}NIncomplete"] = str(n_incomplete)
+    incomplete_note = (f" \\{prefix}NIncomplete{{}} evaluations incomplete."
+                       if n_incomplete else "")
     macros[f"{prefix}Lam"] = f"{args.lam:g}"
     any_run = next(d for c in by.values() for d in c.values())
     macros[f"{prefix}NPaths"] = str(any_run["budget"]["n_paths"])
@@ -295,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
   reduction (bold when every seed is in favour), seeds, exact sign-flip $p$; the
   \{prefix}FamilySize-test family cannot fall below Holm $p = \{prefix}HolmMinAttainable$ at
   this $n$, so the contrasts are uncorrected and confirmatory.
-  \{prefix}NIncomplete{{}} evaluations incomplete.}}
+{incomplete_note}}}
   \label{{{args.label}}}
   \setlength{{\tabcolsep}}{{2pt}}
   \begin{{tabular}}{{l{'c' * len(ORDER)}rl}}

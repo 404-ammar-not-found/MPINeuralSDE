@@ -1,64 +1,32 @@
-\section{What we measure, and how}
+\section{Experimental protocol}
 \label{sec:protocol}
+\textbf{Testbed and regimes.} A 2-D coupled double well $dz = -\nabla V\,dt + \sigma\,dW_t$,
+$\sigma = 0.5$, $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 + 4(x_1{-}x_2)^2\big)/4$, wells at
+$\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty$, zero entropy production and exact
+fluctuation--dissipation (FDT) temperature (Appendix~\ref{app:proofs}); the mean first-passage time
+is simulated. Observations every $\Delta = 0.1$ on $t \in [0,10]$ from ICs in
+$[-1,1]^2$, $3000$ epochs. \emph{Queryable process}: $64$ new true trajectories every epoch
+from ICs the learner chooses.
 
-\paragraph{Testbed and data regimes.}
-A two-dimensional coupled double well, $dz = -\nabla V(z)\,dt + \sigma\,dW_t$ with
-$\sigma = 0.5$ and quartic bistable $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
-4(x_1{-}x_2)^2\big)/4$: wells at $\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty \propto
-e^{-2V/\sigma^2}$ (Figure~\ref{fig:setup}), zero entropy production and an exact
-fluctuation--dissipation temperature (Proposition~\ref{prop:exact}); its mean first-passage
-time is estimated by simulating the true SDE ($512$ paths), not in closed form. Training
-observes trajectories at $\Delta t_{\mathrm{obs}} = 0.1$ over $t \in [0, 10]$ from ICs in
-$[-1,1]^2$ for $3000$ epochs, in two regimes. \emph{Queryable process} (the surrogate
-setting above; the sweep and the six axes): $64$ new trajectories from the true SDE every
-epoch, from ICs the learner chooses, in effect unlimited data. \emph{Fixed dataset} (the
-observational setting: one recorded batch and no simulator): $8$ or $32$ trajectories reused
-every epoch, the regime in which a physics prior is usually invoked. The four cells differ only in the two ablated
-terms; training and evaluation Brownian paths come from disjoint named streams.
+\textbf{Primary measurement.} $32$ fixed held-out ICs, never used for training or checkpoint
+selection, stratified by sup-norm radius about the box centre: interior ($(0,0.5]$ box
+half-widths) and boundary ($(0.5,1]$) are \emph{in-support}, exterior ($(1,4]$) is \emph{out of
+support}. Each IC is scored on $32$ paths under common random numbers (CRN), so the MSE is a
+strong error \citep{kloeden1992}, minimised by the truth and penalising collapse
+(Proposition~\ref{prop:crn}).
 
-\paragraph{Primary measurement: held-out error stratified by distance from the support.}
-Held-out ICs are a fixed set of $32$, shared by every cell and seed and never used for
-training or checkpoint selection (selection uses a separate, per-run set of $32$ ICs uniform
-over the training box, for every cell), stratified by sup-norm distance from the \emph{training
-support}: interior ($(0, 0.5]$ box half-widths), boundary ($(0.5, 1]$), exterior ($(1, 4]$;
-the outer edge $4$ is a fixed cap: the reference integrator returned finite paths from every
-held-out IC at the evaluation step $10^{-3}$, no path was censored, and from radius $2.8$ it
-diverges at $10^{-2}$). Each stratum is scored on $32$
-Monte-Carlo (MC) paths per IC under common random numbers (CRN), one Brownian realisation
-driving model and truth, so the MSE is a strong error \citep{kloeden1992,vaisband2025}, with
-its MC error bar beside the seed spread; the six-axis re-scoring uses $128$ paths per IC.
+\looseness=-1 \textbf{Extrapolation arm.} A dedicated arm ($n=5$) makes extrapolation
+\emph{representable and unvisited}: training ICs in $[-0.5,0.5]^2$ (true paths pass radius $0.75$ in
+\ShellAOosTrainOccPastSZeroSevenFive{} of samples, never radius $1$), the clamp raised to
+$L = 200$ so the true drift on $(0.5,1]$ is representable. Each sup-norm shell of held-out ICs (absolute radius; box half-width $0.5$) is scored on the strong error counted only on samples
+whose true state lies outside the box, plus the first-step error from the shell's ICs. Shell
+occupancy is 5--8\%: unlike \S\ref{sec:results}'s stratum MSE, the score conditions on those samples.
 
-\paragraph{Decision rules and provenance.}
-Every contrast is paired by seed. The decision rule scores the mean per-seed gap
-$\bar d$ against a floor $\max(s_d, \text{MC error})$, where $s_d$ is the standard deviation
-of the paired per-seed differences, so $d_z = \bar d / s_d$ is a standardised paired effect
-and the rule is a fixed gate $d_z > 1$ (a paired $t$ of $\sqrt{n}$: a $p \approx 0.089$ gate
-at $n=5$, $0.012$ at $n=10$). A paired $t$-test is reported beside it, and exact sign-flip permutation $p$-values are
-Holm-corrected over the \FamilySize{} hypotheses of Table~\ref{tab:sweep} (four $\lambda$ arms
-$\times$ three strata $\times$ three cells against the baseline, less the nine
-$\lambda$-independent \mic{} contrasts, the same runs in every arm). The smallest sign-flip $p$ is $2^{1-n}$ (Lemma~\ref{lem:pmin}),
-so with all ten seeds agreeing the smallest adjusted $p$ is $\FamilySize \times 2^{-9} =
-\HolmMinAttainableAtTen$: no contrast in this family can reach $0.05$ after correction, and
-at $n=5$ every adjusted $p$ is $1$; Holm-adjusted $p$-values are reported as resolution, not
-as a gate.
-Closure is tested by the interaction contrast $S = (s_{\mathrm{phys}} + s_{\mathrm{mic}}) -
-(s_{\mathrm{both}} + s_{\mathrm{base}})$ on raw and log scales, \emph{additive} being a
-null outcome by design (Lemma~\ref{lem:additive}). Provenance: the $\lambda_{\mathrm{phys}} = 1$, $n=5$ arm, the floor and the closure rule were
-fixed before any comparison run; later arms use the same floors and families.
-
-\paragraph{The six axes, and drift recovery.}
-A learned SDE is a pair of functions plus a law on path space, and no single scalar tests
-both (under common random numbers the strong error penalises collapse, Proposition~\ref{prop:crn};
-Proposition~\ref{prop:factor2} concerns independent realisations, i.e.\ training objectives).
-The literature measures several things that fail independently (Appendix~\ref{app:measuring}), which we adopt: \emph{weak} error between the model's ensemble and the truth's
-\citep{issa2023,kidger2021gan,bischoff2024}; the \emph{invariant law} \citep{callaham2021,zhu2023};
-\emph{first-passage times} between metastable states \citep{fabiani2023}; \emph{calibration}
-(continuous ranked probability score, CRPS, coverage, rank histograms)
-\citep{gneiting2007scoring,gneiting2007calibration}; \emph{coefficient recovery}, the diffusion
-identifiable only up to the discretisation bias \citep{florenszmirou1993,pilipovic2024}; and
-\emph{physics consistency} (fluctuation--dissipation residual, entropy production, detailed
-balance) \citep{kim2020,callaham2021}. We re-evaluate every checkpoint behind Table~\ref{tab:sweep} on all of these
-(Table~\ref{tab:sixaxis}) and measure drift recovery directly (Table~\ref{tab:drift}: the error
-of $f_\theta$ against $-\nabla V$ and its effective barrier along $x_1 = x_2$). The stratified
-strong error is the primary measurement; everything else is confirmatory,
-paired by seed, with the smallest Holm-adjusted $p$ its family can attain.
+\textbf{Decision rules.} Every contrast is paired by seed: the mean gap $\bar d$ must clear the floor
+$\max(s_d, \text{MC error})$ --- when $s_d$ dominates, a fixed gate $d_z = \bar d/s_d > 1$ ($p \approx 0.089$ at $n=5$, $0.012$ at
+$n=10$). A contrast \emph{clears} or is \emph{within} the floor, and we report the mean
+either way. Exact sign-flip $p$-values are Holm-corrected over the
+\FamilySize{} hypotheses of the full sweep (Table~\ref{tab:sweep-full}). The smallest attainable adjusted $p$ is
+\HolmMinAttainableAtTen{} at $n=10$ (and $1$ at $n=5$): Holm is resolution, not a gate. Floors and rules were fixed before any
+comparison. Relative gaps are signed so positive favours the treated cell. Every checkpoint is re-scored on six further axes
+(Table~\ref{tab:sixaxis}).

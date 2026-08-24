@@ -1,75 +1,73 @@
 \section{Method}
 \label{sec:method}
-
 MPINSDE learns the It\^o SDE $dz = f_\theta(z)\,dt + g_\phi(z)\,dW_t$, minimising
-\begin{equation}
-  \mathcal{L} \;=\; \mathcal{L}_{\mathrm{data}}
-  \;+\; \lambda_{\mathrm{phys}}\,\mathcal{L}_{\mathrm{phys}}
-  \;+\; \lambda_{\mathrm{cont}}\,\mathcal{L}_{\mathrm{cont}}
-  \;+\; \lambda_{\mathrm{reg}}\,\lVert\theta\rVert_1 .
-  \label{eq:objective}
-\end{equation}
-Ablating the second and third terms yields the $2{\times}2$ of
-Section~\ref{sec:results}: \base{} (neither), \phys{}, \mic{}, \mpinsde{} (both).
+$\mathcal{L} = \mathcal{L}_{\mathrm{data}} + \lambda_{\mathrm{phys}}\mathcal{L}_{\mathrm{phys}}
++ \lambda_{\mathrm{cont}}\mathcal{L}_{\mathrm{cont}} + \lambda_{\mathrm{reg}}\lVert\theta\rVert_1$.
+Switching the physics and MIC treatments off yields the four \emph{cells} of \S\ref{sec:results}:
+\base{} (neither; the baseline), \phys{} (residual only), \mic{} (curriculum and continuity), \mpinsde{} (both). The non-baseline cells are \emph{treated}; Figure~\ref{fig:method} is the
+recipe.
 
-\paragraph{Model, well-posed by construction.}
-$f_\theta$ is a multilayer perceptron (MLP) with a soft output clamp $L\tanh(\cdot/L) + 0.01\,(\cdot)$;
-$g_\phi$ is a diagonal head $g_{\min} + \mathrm{softplus}(\cdot)$ whose trunk ends in
-$\tanh$, so every entry obeys $\lvert g_{ij}(z)\rvert \le g_{\min} +
-\mathrm{softplus}(\max_i(\lVert W_i\rVert_1 + \lvert b_i\rvert))$ uniformly in $z$, and
-both coefficient maps are globally Lipschitz, the drift of linear growth. Globally Lipschitz coefficients of linear growth give a unique strong solution with no
-finite-time explosion \emph{at every value of} $(\theta,\phi)$ \citep{oksendal2003,karatzas1991}
-(Theorem~\ref{thm:wellposed}): no well-posedness penalty to tune, at the price that a bounded
-head cannot represent coefficients that keep growing with the state.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=stealth, scale=0.70, transform shape,
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.8pt},
+  dat/.style={box, fill=blue!7},
+  mic/.style={box, fill=orange!15},
+  phy/.style={box, fill=green!11},
+  wire/.style={->, semithick, black!60}]
+  \node[box] (proc) {queryable process\\[-1pt]\scriptsize simulator or resettable experiment};
+  \node[mic, below=2.8mm of proc] (curr) {MIC curriculum\\[-1pt]\scriptsize training ICs resampled every epoch};
+  \node[box, below=2.8mm of curr] (prior) {known drift $f_{\mathrm{phys}}$};
+  \node[box, right=8mm of curr] (model) {$dz = f_\theta\,dt + g_\phi\,dW_t$\\[-1pt]\scriptsize clamped drift, softplus diffusion:\\[-2pt]\scriptsize well-posed at every $(\theta,\phi)$};
+  \node[dat, right=8mm of model, yshift=8.5mm] (data) {EM transition pseudo-likelihood\\[-1pt]\scriptsize not rollout MSE: collapse (Prop.~\ref{prop:factor2})};
+  \node[mic, below=2mm of data] (cont) {LNA continuity at $K$ segment ends\\[-1pt]\scriptsize not pointwise stitching (same collapse)};
+  \node[phy, below=2mm of cont] (res) {$\lambda_{\mathrm{phys}}\,$physics residual on $f_\theta$\\[-1pt]\scriptsize swept over three decades};
+  \draw[wire] (curr) -- node[left, font=\scriptsize, black!60, align=center] {} (proc);
+  \draw[wire] (proc.east) to[out=0, in=150] node[sloped, above, font=\scriptsize, black!60] {fresh true paths} (model.north west);
+  \draw[wire] (curr) -- (model);
+  \draw[wire] (prior.east) to[out=0, in=210] (model.south west);
+  \draw[wire] (model.east) to[out=0, in=180] (data.west);
+  \draw[wire] (model.east) to[out=0, in=180] (cont.west);
+  \draw[wire] (model.east) to[out=0, in=180] (res.west);
+\end{tikzpicture}
+\caption{The \mpinsde{} recipe. Orange: MIC treatment; green: physics treatment; switching
+each off yields the four cells. Data and continuity are transition densities, never
+collapse-minimised pathwise error.}
+\label{fig:method}
+\end{figure}
 
-\paragraph{Data term.}
-Pathwise squared error against a stochastic target is minimised by collapse.
-\begin{proposition}[Pathwise squared error is minimised by collapse]
-\label{prop:factor2}
-Let $X, \hat{X}$ be independent draws from the same law with mean $\mu$ and total
-variance $V = \mathbb{E}\lVert X - \mu\rVert^2$. Then
-$\mathbb{E}\lVert X - \hat{X}\rVert^2 = 2V$, while the deterministic predictor $\mu$
-attains $\mathbb{E}\lVert X - \mu\rVert^2 = V$.
-\end{proposition}
-\noindent (Proof in Appendix~\ref{app:proofs}.) A rollout MSE charges a calibrated model
-the variance it represents correctly, so gradient descent shrinks $g_\phi$; the same holds
-for any pointwise shooting-continuity penalty. We use the Euler--Maruyama (EM) transition
-pseudo-likelihood, scoring consecutive observation pairs under
-$\mathcal{N}\!\big(z_k + f_\theta(z_k)\Delta,\; g_\phi g_\phi^\top(z_k)\,\Delta\big)$:
-it identifies drift and diffusion jointly and needs no rollout. Its $O(\Delta)$ bias in
-the recovered noise amplitude (Theorem~\ref{thm:embias}; an under-estimate near the wells,
-not asymptotic at $\Delta t_{\mathrm{obs}} = 0.1$) is stated with any $\sigma$ we report.
+\textbf{Model.} $f_\theta$ is a $\tanh$ MLP with a soft output clamp $L\tanh(\cdot/L) +
+0.01(\cdot)$; $g_\phi$ is a bounded diagonal
+head $g_{\min} + \mathrm{softplus}(\cdot)$ with a $\tanh$ trunk. Both maps are globally Lipschitz, the drift of linear
+growth, so a unique strong solution exists at every $(\theta,\phi)$
+\citep{oksendal2003,karatzas1991} (Appendix~\ref{app:proofs}). The price: a bounded head cannot
+follow coefficients that grow with the state.
 
-\paragraph{Physics residual.}
-$\mathcal{L}_{\mathrm{phys}} = \tfrac12\big[\mathrm{MSE}(f_\theta,
-f_{\mathrm{phys}})\rvert_{\mathrm{pred}} + \mathrm{MSE}(f_\theta,
-f_{\mathrm{phys}})\rvert_{\mathrm{true}}\big]$, a drift residual over collocation states
-from the model's own rollout \emph{and} from the data, so it cannot be satisfied merely
-where the model happens to go. In every experiment here $f_{\mathrm{phys}} = -\nabla V$ is
-the \emph{exact} drift of the testbed, the strongest prior the term can carry: anything it
-fails to deliver is a failure of the term, not of the physics. Where physics also constrains the noise (fluctuation--dissipation, the chemical
-Langevin equation) the anchor extends to a drift--diffusion head, not used here. A squared residual in state units shares no scale with
-a likelihood in nats, so $\lambda_{\mathrm{phys}}$ is swept.
+\textbf{Data term.} Pathwise squared error against a stochastic target is minimised by
+collapse: for independent draws from the same law with total variance $\mathcal{V}$, an independent copy scores $2\mathcal{V}$ while
+the deterministic mean scores $\mathcal{V}$ (Proposition~\ref{prop:factor2},
+Appendix~\ref{app:proofs}; cf.\ proper scoring rules, \citealp{gneiting2007}). So rollout MSE shrinks
+$g_\phi$, as does any pointwise shooting penalty. We use the
+Euler--Maruyama (EM) transition pseudo-likelihood on consecutive observation pairs,
+$\mathcal{N}(z_k + f_\theta(z_k)\Delta,\ g_\phi g_\phi^\top(z_k)\Delta)$ with $\Delta$ the observation
+interval; it identifies drift and diffusion jointly with no rollout. Its $O(\Delta)$
+under-estimate of the noise amplitude under a contracting drift (Theorem~\ref{thm:embias}; classical bias and corrections:
+\citealp{florens1989,pedersen1995,aitsahalia2002}) is stated with every $\sigma$ we
+report.
 
-\paragraph{Multiple-IC shooting, with distributional continuity.}
-MIC cells resample the training initial conditions every epoch, half uniform over the
-training box, half log-uniform reaching small magnitudes, and split each trajectory into
-$K=4$ shooting segments (for the residual's collocation rollout; the continuity term below
-is scored on every observation interval and does not depend on $K$). A segment ends at a
-\emph{random variable}, so stitching it pointwise to one observed state reproduces the
-collapse of Proposition~\ref{prop:factor2} inside the curriculum; the continuity term instead
-scores the segment endpoint under a linear-noise-approximation (LNA) transition density, the
-established stochastic multiple-shooting treatment \citep{mss}; new relative to \citet{mss}
-is what surrounds it: both coefficients are neural, the LNA is propagated through $(f_\theta,
-g_\phi)$ themselves, the initial conditions are a resampled curriculum over the state space,
-and a physics residual pins the drift where that curriculum supplies support.
+\textbf{Physics residual.} $\mathcal{L}_{\mathrm{phys}} = \tfrac12[\mathrm{MSE}(f_\theta,
+f_{\mathrm{phys}})|_{\mathrm{pred}} + \mathrm{MSE}(f_\theta, f_{\mathrm{phys}})|_{\mathrm{true}}]$
+over collocation states (where the residual is evaluated) from the model's rollout \emph{and} the data.
+Here $f_{\mathrm{phys}} = -\nabla V$ is the exact drift, the strongest prior the term
+can carry. A squared residual shares no scale with a likelihood, so
+$\lambda_{\mathrm{phys}}$ (hereafter $\lambda$) is swept.
 
-\paragraph{Term weighting, and a guard on the diffusion.}
-$\lambda_{\mathrm{reg}} = 10^{-5}$ is pinned (balancing a negligible penalty crippled the
-plain baseline when we tried it); $\lambda_{\mathrm{cont}}$ is gradient-norm balanced;
-$\lambda_{\mathrm{phys}}$ is pinned and \emph{swept}; the resulting epoch-dependent objective
-was not analysed further. The continuity term is scored interval-wise over the observation grid, so the LNA spans
-$\Delta t_{\mathrm{obs}} = 0.1$, not a whole $K=4$ segment.
-$\mathbb{E}\lVert g_\phi\rVert$ is logged every epoch, and monotone decay to the
-representable floor disqualifies a run. The guard catches collapse to the floor, not the partial under-estimate the baseline turns
-out to have (Section~\ref{sec:results}); we claim no more for it.
+\textbf{MIC shooting with distributional continuity.} MIC cells resample training ICs every
+epoch (half uniform over the training box, half log-uniform) and split each trajectory into
+$K = 4$ segments. A segment's endpoint is a random variable, so stitching it pointwise to an observed state reproduces
+the collapse of Proposition~\ref{prop:factor2}. The continuity term instead scores the
+endpoint under an LNA (\citealp{vankampen2007})
+transition density \citep{mss},
+propagated through $(f_\theta, g_\phi)$ on every
+observation interval. $\lambda_{\mathrm{reg}} = 10^{-5}$ is fixed,
+$\lambda_{\mathrm{cont}}$ gradient-norm balanced each epoch, $\lambda_{\mathrm{phys}}$ swept.

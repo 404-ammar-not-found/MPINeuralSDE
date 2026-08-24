@@ -62,7 +62,9 @@ def effective_barrier(drift: Callable[[torch.Tensor, torch.Tensor], torch.Tensor
     f_par = (f[:, 0] + f[:, 1]) / math.sqrt(2.0)
     path = s * math.sqrt(2.0)
     dv = float(torch.trapz(f_par, path))            # V(saddle) - V(well) = int_saddle^well f . dr
-    dfp = torch.gradient(f_par, spacing=(path,))[0]  # d f_par / d path = -V_eff''
+    # second-order one-sided differences at the endpoints: the first-order default biases the
+    # well curvature by h/2 * V''' (15.94 for an exact 16 at n=401)
+    dfp = torch.gradient(f_par, spacing=(path,), edge_order=2)[0]  # d f_par / d path = -V_eff''
     return {"barrier": dv, "curv_saddle": float(-dfp[0]), "curv_well": float(-dfp[-1])}
 
 

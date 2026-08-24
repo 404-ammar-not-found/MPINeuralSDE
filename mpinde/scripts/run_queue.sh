@@ -51,5 +51,5 @@ run_one() {
   echo "EXIT=$? $tag $cell s$seed lam=$lam" | tee -a runs/queue/status.txt
 }
 export -f run_one; export EPOCHS DEADLINE THREADS
-xargs -a "$JOBS" -P "$SLOTS" -L 1 bash -c 'run_one "$@"' _
+xargs -P "$SLOTS" -L 1 bash -c 'run_one "$@"' _ < "$JOBS"
 echo "QUEUE_DONE $(date -u +%FT%TZ)" | tee -a runs/queue/status.txt

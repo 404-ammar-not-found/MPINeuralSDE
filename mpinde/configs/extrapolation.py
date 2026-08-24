@@ -39,7 +39,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
               dt_eval: float, weighting: str = "gradnorm",
               device: str = "cpu", lambda_phys: float | None = None,
               t1: float | None = None, fixed_data: bool = False,
-              n_traj: int | None = None, physics_norm: str = "none",
+              n_traj: int | None = None, dt_obs: float | None = None, ic_sampler: str | None = None,
+              physics_norm: str = "none",
               physics_mask: float = 0.0, ic_half_width: float = 1.0,
               wrapper_limit: float = 20.0, physics_colloc: float = 0.0,
               data_loss: str = "em_nll", continuity_loss: str = "lna",
@@ -65,18 +66,21 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         + (f".{continuity_loss}" if continuity_loss != "lna" else "")
         + (".fdt" if (phys and physics_anchor == "drift_diffusion") else "")
         + (f".support{physics_support:g}" if physics_support > 0 else "")
-        + (f".K{mic_segments}" if mic_segments != 4 else ""),
+        + (f".K{mic_segments}" if mic_segments != 4 else "")
+        + (f".dtobs{dt_obs:g}" if dt_obs is not None else "")
+        + (f".ic{ic_sampler}" if ic_sampler is not None else ""),
         method=("MPINeuralSDE" if (phys and mic) else "NeuralSDE+phys" if phys
                 else "NeuralSDE+MIC" if mic else "NeuralSDE"),
         system="double_well_2d",
         notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
         core=replace(
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
-            mic=mic, ic_sampler="mic" if mic else "uniform", mic_num_segments=mic_segments,
+            mic=mic, ic_sampler=(ic_sampler or ("mic" if mic else "uniform")), mic_num_segments=mic_segments,
             ic_low=(-ic_half_width, -ic_half_width), ic_high=(ic_half_width, ic_half_width),
             ic_region=ic_region, wrapper_limit=wrapper_limit,
             device=device, fixed_data=fixed_data,
             **({} if t1 is None else {"t1": t1}),
+            **({} if dt_obs is None else {"dt_obs": dt_obs}),
             **({} if n_traj is None else {"mic_batch": n_traj}),
         ),
         sde=replace(
