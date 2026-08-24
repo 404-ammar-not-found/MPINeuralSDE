@@ -80,17 +80,17 @@ pip-log.txt
 *.log
 
 # The paper source is a deliverable, so it survives the blanket *.tex rule above.
-!mpinde/paper/*.tex
-!mpinde/paper/sections/*.tex
+!paper/*.tex
+!paper/sections/*.tex
 # latexmk by-products of the paper build
-mpinde/paper/main.aux
-mpinde/paper/main.bbl
-mpinde/paper/main.blg
-mpinde/paper/main.fdb_latexmk
-mpinde/paper/main.fls
-mpinde/paper/main.log
-mpinde/paper/main.out
-mpinde/paper/main.pdf
+paper/main.aux
+paper/main.bbl
+paper/main.blg
+paper/main.fdb_latexmk
+paper/main.fls
+paper/main.log
+paper/main.out
+paper/main.pdf
 
 # Internal working notes and planning documents. Kept locally, not published.
 # The design and the registered plan are published, restated for a reader, in
@@ -101,4 +101,5 @@ AGENTS.md
 .cursor/
 .aider*
 
-*/*/*/history.json
+# Per-epoch training curves of new runs; the shipped runs' curves stay tracked.
+results/*/history.json
