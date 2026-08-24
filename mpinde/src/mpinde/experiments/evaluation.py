@@ -960,11 +960,10 @@ def six_axis_report(
 #: still integrates finitely over ``EvalConfig.t_long`` at ``EvalConfig.dt_eval``.  Past this
 #: the *reference* blows up, so a metric computed there describes the solver, not the model.
 #:
-#: **Measured**, not chosen: ``scripts/probe_extrapolation_ceiling.py``, artefact at
-#: ``runs/extrapolation_ceiling.json`` (§8.1).  Tier 1 on 2026-08-14: every path finite at
+#: **Measured**, not chosen (ceiling probe, 2026-08-14, §8.1): every path finite at
 #: r = 4.0 and 80.7% finite at r = 5.0, over 192 paths per rung at ``euler``/``dt_eval=1e-3``/
 #: ``t_long=30``.  The ceiling is a property of all four of those, not of the system alone --
-#: a coarser ``dt`` blows up sooner -- which is why the artefact records them beside it.
+#: a coarser ``dt`` blows up sooner.
 #:
 #: **Absolute units, deliberately.**  ``cfg.system == "double_well_2d"`` holds for the graded
 #: grid (``ic_high = 1.0``) *and* for exp 1 (``configs/exp1_sanity.py``, ``ic_high = 0.6``)

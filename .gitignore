@@ -88,6 +88,7 @@ mpinde/paper/main.bbl
 mpinde/paper/main.blg
 mpinde/paper/main.fdb_latexmk
 mpinde/paper/main.fls
+mpinde/paper/main.log
 mpinde/paper/main.out
 mpinde/paper/main.pdf
 
@@ -99,15 +100,5 @@ AGENTS.md
 .claude/
 .cursor/
 .aider*
-mpinde/HANDOFF.md
-mpinde/REGISTRY.md
-mpinde/DECISIONS.md
-mpinde/FINDINGS.md
-mpinde/PREREGISTRATION.md
-mpinde/REVIEWER_CONCERNS.md
-mpinde/RESULTS_LEDGER.md
-
-# Internal pilot report, never published.
-**/A2_REPORT_*.md
 
 */*/*/history.json

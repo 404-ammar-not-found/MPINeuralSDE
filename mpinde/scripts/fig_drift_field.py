@@ -8,7 +8,7 @@ the true separatrix x1+x2=0 dotted. The readable signal is whether the field has
 with a barrier at the saddle: the baseline and +phys under-curve it, +MIC and MPINSDE recover
 it. Rightmost panel: the true field -grad V for reference.
 
-Usage: same seed-0 lambda=0.01 run dirs as fig_phase_portraits.py.
+Usage: the four seed-0 lambda=0.01 run dirs (see docs/REPRODUCE.md).
 """
 from __future__ import annotations
 import argparse, json

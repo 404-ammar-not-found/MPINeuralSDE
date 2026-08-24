@@ -65,7 +65,7 @@ results/     IMMUTABLE: what the paper reads (see below); ≈ 65 MB, 472 files
 runs/        raw outputs of new runs (gitignored)
 paper/       LaTeX source; every number-bearing .tex file in it is generated
 tests/       the suite; tests/test_smoke_pipeline.py is the reviewer smoke test
-docs/        REPRODUCE.md, MISSING.md, CHECKLIST.md, overview.md (programme), preregistration.md, design-decisions.md
+docs/        REPRODUCE.md, MISSING.md, overview.md (programme), preregistration.md, design-decisions.md
 ```
 
 ### What `results/` contains (and its naming schema)
@@ -95,8 +95,6 @@ python scripts/build_workshop_table.py --arm 0.01=results/lam0.01 --arm 0.1=resu
     --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 \
     --runs-root results --out paper                       # table1/2, transient, gnorm tables, numbers.tex
 python scripts/build_robustness_table.py --runs-root results --out paper/robustness_table.tex
-python scripts/fig_workshop_sweep.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 \
-    --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 --out paper/figures/fig_sweep.pdf
 python scripts/fig_workshop_setup.py --mpinsde results/extrap.MPINeuralSDE-4033bdca050c-0 \
     --baseline results/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf
 cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex
