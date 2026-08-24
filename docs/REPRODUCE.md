@@ -70,6 +70,12 @@ fields, e.g. `fixed8 MPINeuralSDE 0 0.01 --fixed-data --n-traj 8`. The config ha
 
 ## Retraining the runs (the expensive part)
 
+`bash retrain.sh` does all of this in one shot: it generates the full 280-line job file with
+`scripts/build_jobs.py` (which inverts the `argv` recorded in every shipped run's `meta.json`
+and asserts the lines cover exactly the shard JSONs in `results/arms/`), drains it through
+`run_queue.sh`, and then re-derives the evaluation artefacts from the fresh checkpoints into
+`runs/derived/`. What follows is the same thing described piece by piece.
+
 Every shipped run was launched by `scripts/run_queue.sh` as one process per (tag, cell, seed, λ):
 
 ```

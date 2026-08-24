@@ -25,6 +25,8 @@ that did not run is reported as not run, never filled.
    code at release is the code that ran, up to the uncommitted edits recorded in
    `dirty: true`; the `argv` of every run is recorded.
 6. **The job files** that drove `scripts/run_queue.sh` on the remote host were not committed;
+   `scripts/build_jobs.py` regenerates the full 280-line file exactly, from the `argv`
+   recorded in every shipped run's `meta.json` (`bash retrain.sh` runs it end to end), and
    REPRODUCE.md lists the equivalent job lines for every arm.
 7. **Internal working notes** (findings log, decisions log, results ledger, handoff notes,
    pre-registration appendix) — these were the authors' lab notebook and are not anonymisable
