@@ -283,6 +283,8 @@ def test_m7_appendix_b_mechanism_ratio_recomputed_from_stored_init_logs() -> Non
         cfg = json.loads((d / "config.json").read_text())
         if cfg["core"]["epochs"] != 3000 or cfg["sde"]["lambda_phys"] != 1.0:
             continue
+        if cfg["name"] != f"extrap.{cfg['method']}":
+            continue  # main-sweep runs only: later arms (resid2, box, ozaki, ...) tag the name
         if cfg["method"] in vals:
             vals[cfg["method"]].append(json.loads((d / "history.json").read_text())[0]["phys"])
     assert len(vals["NeuralSDE+phys"]) == 5 and len(vals["MPINeuralSDE"]) == 5

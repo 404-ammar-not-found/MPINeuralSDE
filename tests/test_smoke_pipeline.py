@@ -57,6 +57,9 @@ def test_every_shipped_run_is_addressable_from_the_config_module() -> None:
             ic_half_width=stored["core"]["ic_high"][0],
             wrapper_limit=stored["core"]["wrapper_limit"],
             physics_colloc=stored["sde"].get("physics_colloc_half_width", 0.0),
+            data_loss=stored["sde"].get("data_loss", "em_nll"),
+            continuity_loss=stored["sde"].get("continuity_loss", "lna"),
+            mic_segments=stored["core"]["mic_num_segments"],
         )
         assert cfg.config_hash() == meta["config_hash"], d.name
         assert d.name.split("-")[1] == cfg.config_hash()[:12], d.name
