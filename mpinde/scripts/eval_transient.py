@@ -123,7 +123,7 @@ def score(run_dir: Path, windows: tuple[float, ...]) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--runs-root", type=Path, default=Path("runs"))
+    ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--tag", default="conv3000")
     ap.add_argument("--lam-label", default="1.0")
     ap.add_argument("--reuse-tag", default=None,

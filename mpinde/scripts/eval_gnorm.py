@@ -1,6 +1,6 @@
 r"""Diffusion recovery: ``E||g_phi(z)||_F`` against the true value, per (cell, seed).
 
-    python scripts/gnorm_report.py --tag lam0.01 --reuse-tag conv3000 \
+    python scripts/eval_gnorm.py --tag lam0.01 --reuse-tag conv3000 \
         --out runs/gnorm_lam0.01.json
 
 WHY THIS EXISTS
@@ -89,7 +89,7 @@ def collect(runs_root: Path, tag: str) -> dict[str, dict[int, dict[str, float]]]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--runs-root", type=Path, default=Path("runs"))
+    ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--tag", default="lam0.01")
     ap.add_argument("--reuse-tag", default=None,
                     help="tag supplying the lambda-independent cells; restricted to those two")

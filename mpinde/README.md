@@ -57,7 +57,7 @@ src/mpinde/
 scripts/
   run_extrapolation.py     trains one (cell, seed, λ) shard and scores the strata   ← the paper's driver
   run_queue.sh             drains a job file of shards (how the sweep was run)
-  eval_transient.py, gnorm_report.py, probe_support_occupancy.py, eval_six_axis.py   eval-only derived artefacts from checkpoints
+  eval_transient.py, eval_gnorm.py, probe_support_occupancy.py, eval_six_axis.py   eval-only derived artefacts from checkpoints
   sweep_report.py          the statistics (paired gaps, floors, Holm) — stdout
   build_workshop_table.py, build_robustness_table.py, build_six_axis_table.py, fig_workshop_*.py   paper tables/figures
   run_exp1/2/3.py, build_tables.py, probe_*.py   registered programme (not used by the paper)

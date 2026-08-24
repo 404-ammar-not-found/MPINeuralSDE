@@ -9,7 +9,7 @@ soft clamp at the pre-clamp drift magnitude, and the RMS-relative drift error pe
 lambda-weighted loss-term shares at epoch 0 and the last epoch from history.json, and a
 region-binned drift error (wells / saddle / rim) for every shipped checkpoint.
 
-    python scripts/diag_residual.py --runs-root results --out runs/diag_residual.json
+    python scripts/eval_residual_diag.py --runs-root results --out results/diag_residual.json
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def region_errors(model: MPINeuralSDE, system: DoubleWell2D) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--runs-root", type=Path, default=Path("results"))
-    ap.add_argument("--out", type=Path, default=Path("runs/diag_residual.json"))
+    ap.add_argument("--out", type=Path, default=Path("results/diag_residual.json"))
     args = ap.parse_args(argv)
     system = DoubleWell2D(sigma=0.5)
     samplers = {

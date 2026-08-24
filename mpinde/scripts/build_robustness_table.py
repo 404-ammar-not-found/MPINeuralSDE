@@ -26,7 +26,7 @@ WINDOWS = (0.02, 0.05, 0.10, 0.25)
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--runs-root", type=Path, default=Path("runs"))
+    ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     root = args.runs_root
