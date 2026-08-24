@@ -86,9 +86,17 @@ n = 10, +phys n = 5). The arm-by-arm shard inventory is in `docs/MISSING.md`.
 
 ## Reproducing the paper
 
-One command per artefact, all from the repository root, all reading `results/` — see
-[`docs/REPRODUCE.md`](docs/REPRODUCE.md) for the full artefact → command table with runtimes.
-In short:
+One command recreates everything — every table, macro file and figure from `results/`,
+verified byte-for-byte against the committed files, then the PDF (≈ 4 min on a laptop CPU;
+on a fresh clone it first bootstraps `.venv`):
+
+```bash
+bash reproduce.sh
+```
+
+Per-artefact commands, all from the repository root, all reading `results/`, are in
+[`docs/REPRODUCE.md`](docs/REPRODUCE.md) (the full artefact → command table with runtimes).
+The main ones:
 
 ```bash
 python scripts/build_workshop_table.py --arm 0.01=results/arms/lam0.01 --arm 0.1=results/arms/lam0.1 \

@@ -1,5 +1,9 @@
 # Reproducing every figure and table
 
+`bash reproduce.sh` runs everything below in one shot — regenerates every artefact, checks each
+against the committed file, and builds the PDF (it also bootstraps `.venv` on a fresh clone).
+The rest of this document is the same reproduction, one artefact at a time.
+
 All commands run from the repository root with the environment from the README installed. Every
 artefact is built from `results/` (immutable copy of the raw outputs); nothing retrains. The
 LaTeX build then consumes the generated files. Runtimes are wall-clock on a laptop CPU

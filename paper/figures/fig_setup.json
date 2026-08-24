@@ -1,6 +1,6 @@
 {
-  "mpinsde": "results/extrap.MPINeuralSDE-4033bdca050c-0",
-  "baseline": "results/extrap.NeuralSDE-4307d3bcd30c-0",
+  "mpinsde": "results/extrap/extrap.MPINeuralSDE-4033bdca050c-0",
+  "baseline": "results/extrap/extrap.NeuralSDE-4307d3bcd30c-0",
   "ic": [
     1.8,
     1.4
