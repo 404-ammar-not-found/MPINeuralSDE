@@ -45,7 +45,7 @@ src/mpinde/
 
 configs/           the entry configuration per experiment stage; nothing hardcoded. Grid and
                    pilot configurations are derived from grid.Cell.config(), not stored.
-tests/             18 modules, including both gates and the SymPy derivation checks
+tests/             24 modules, including both gates and the SymPy derivation checks
 scripts/           run_extrapolation + run_queue.sh (the paper), sweep_report, build_workshop_table,
                    build_robustness_table, fig_workshop_setup, eval_transient, eval_gnorm (paper artefacts);
                    run_exp1/2/3, probe_throughput, build_tables (programme)

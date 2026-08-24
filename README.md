@@ -52,16 +52,16 @@ src/mpinde/
   sde/         model, torchsde wrappers, Brownian CRN, train loop, losses/ (data, physics, continuity)
   ode/         the σ→0 deterministic stack (Gate-2 fixture; not trained by the paper)
   systems/     sde/ (double_well_2d = the paper's testbed; ou, chemical_langevin, … = gates/programme), ode/
-  metrics/     deterministic (axis 1, used), distributional / calibration / rare_events / thermo (six-axis, unused here)
+  metrics/     deterministic (axis 1, primary), distributional / calibration / rare_events / thermo (the six-axis re-evaluation, Table `tab:sixaxis`)
   experiments/ evaluation (strata), power (paired tests, Holm), grid / exp1–3 / costing (registered programme)
 scripts/
   run_extrapolation.py     trains one (cell, seed, λ) shard and scores the strata   ← the paper's driver
   run_queue.sh             drains a job file of shards (how the sweep was run)
   eval_transient.py, eval_gnorm.py, probe_support_occupancy.py, eval_six_axis.py   eval-only derived artefacts from checkpoints
   sweep_report.py          the statistics (paired gaps, floors, Holm) — stdout
-  build_workshop_table.py, build_robustness_table.py, build_six_axis_table.py, fig_workshop_*.py   paper tables/figures
-  run_exp1/2/3.py, build_tables.py, probe_*.py   registered programme (not used by the paper)
-results/     IMMUTABLE: what the paper reads (see below); ≈ 65 MB, 472 files
+  build_*.py, fig_workshop_setup.py, fig_drift_field.py, fig_extrap_mech.py   paper tables/figures
+  run_exp1/2/3.py, build_tables.py, probe_throughput.py   registered programme (not used by the paper)
+results/     IMMUTABLE: what the paper reads (see below); ≈ 336 MB, 2327 tracked files (history.json dominates)
 runs/        raw outputs of new runs (gitignored)
 paper/       LaTeX source; every number-bearing .tex file in it is generated
 tests/       the suite; tests/test_smoke_pipeline.py is the reviewer smoke test
@@ -81,8 +81,8 @@ artefacts: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json
 λ-independent cells (NeuralSDE, +MIC) are trained once and reused across arms by `(cell, seed)`
 (`--reuse`). On disk: `conv3000/` 20 shards (4 cells × seeds 0–4), `lam0.01/` 30 shards (MPINSDE
 and +phys seeds 0–9; NeuralSDE and +MIC seeds 5–9, with 0–4 reused from `conv3000`), `lam0.1/`
-2 shards (+phys seeds 0–1), `lam10/` empty — the λ = 0.1 arm is incomplete and the λ = 10 arm was
-not run; both are reported as such in the paper (Table 1 caption), never filled.
+20 shards (physics cells, n = 10), `lam10/` + `lam10r2/` 15 + 15 (MPINSDE v1 and residual-v2
+n = 10, +phys n = 5). The arm-by-arm shard inventory is in `docs/MISSING.md`.
 
 ## Reproducing the paper
 
@@ -122,9 +122,11 @@ MPINSDE 111 min. Resume is by artefact: an existing shard JSON is skipped.
 
 ## Known limitations
 
-- **Seeds / arms.** λ_phys = 0.01 has n = 10 seeds, λ_phys = 1.0 has n = 5, λ_phys = 0.1 is
-  incomplete (2 of 10 shards, `results/lam0.1/`), λ_phys = 10 was not run (`results/lam10/` is
-  empty). The paper reports the incomplete arms as incomplete.
+- **Seeds / arms.** λ_phys = 0.01 has n = 10 seeds, λ_phys = 1.0 has n = 5 (n = 10 for the
+  λ-independent cells), λ_phys = 0.1 has n = 10 for the physics cells (`results/lam0.1/`),
+  λ_phys = 10 has n = 10 for MPINSDE and n = 5 for +phys (`results/lam10/`, `lam10r2/`).
+  Seed counts per arm are stated in the table captions; unequal arms are tested on the seed
+  intersection.
 - **One testbed.** Only the Tier-1 double well was run at paper grade. The preregistered
   measurement is the axis-1 held-out-IC error; the six-axis re-evaluation of the same 52
   checkpoints (`results/six_axis/`, Table `tab:sixaxis`) is confirmatory and, with 42 paired

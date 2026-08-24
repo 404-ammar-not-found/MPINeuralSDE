@@ -60,5 +60,5 @@ that did not run is reported as not run, never filled.
   imports `sweep_report.py` by file path and must stay beside it.
 - `run_extrapolation.py` records stage `"smoke"` in `meta.json` for every run, including the
   3000-epoch paper runs (the ledger stage label was never promoted).
-- `results/` is ≈ 64 MB in git (history.json dominates); it is within reason for a supplementary
+- `results/` is ≈ 336 MB in git (history.json dominates); it is within reason for a supplementary
   but would be better hosted as a release asset if the repository grows.
