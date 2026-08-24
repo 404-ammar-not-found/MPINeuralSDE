@@ -112,7 +112,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--n-paths must be >= 96 (64 calibration members + 32 truth draws)")
 
     jobs = []
-    for d in sorted(args.runs_root.glob("extrap.*")):
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    for d in sorted(root.glob("extrap.*")):
         if args.only and d.name not in args.only:
             continue
         if not (d / "best.pt").exists() or not (d / "meta.json").exists():

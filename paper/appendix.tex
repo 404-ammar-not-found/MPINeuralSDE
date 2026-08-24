@@ -383,7 +383,7 @@ other cell ($d_z$ and seeds in favour) that Section~\ref{sec:results} quotes;
 Table~\ref{tab:ozaki} the consistent-likelihood (Ozaki) arm; its checkpoints recover
 $\sigma$ on a grid over the training box to $|g-\sigma|/\sigma = \OzSigBase{}$
 (baseline) --- \OzSigMpinsde{} (\mpinsde;
-\texttt{results/ozaki\_sigma\_recovery.json}) --- even as held-out MSE degrades in every
+\texttt{results/derived/ozaki\_sigma\_recovery.json}) --- even as held-out MSE degrades in every
 cell relative to EM; a candidate cause is the local-linearisation mean
 $J^{-1}(e^{J\Delta} - I) f$, ill-conditioned where $\nabla f$ is near-singular, i.e.\
 between the wells;
@@ -396,7 +396,7 @@ error from \DecOdeBase{} to \DecOdeMpinsde{} ($\times 10^{-4}$ on $(0.75,1]$,
 \DecOdeVsBaseRel{}, \DecOdeVsBaseWins{} seeds), the ensemble-mean gap falls by
 \DecMeanVsBaseRel{}, and the strong error restricted to samples before first box entry
 (\DecFracPre{} of out-of-support samples; median entry time \DecMedianEntry) falls by
-\DecPreVsBaseRel{} (\texttt{results/extrap\_decompose\_box0.5.json}). The pointwise
+\DecPreVsBaseRel{} (\texttt{results/derived/extrap\_decompose\_box0.5.json}). The pointwise
 RMS-relative drift error stays high because it is dominated by magnitude errors away from
 the flow corridor the trajectories actually traverse.
 

@@ -2,7 +2,7 @@
 """Data-limited (fixed-dataset) arms: per-cell held-out MSE, each cell vs the baseline, and
 MPINSDE vs +MIC, paired by seed, plus the 2x2 interaction verdict -- one table + macros.
 
-    python scripts/build_fixed_table.py --arm Eight=results/fixed8 --arm ThirtyTwo=results/fixed32 \
+    python scripts/build_fixed_table.py --arm Eight=results/arms/fixed8 --arm ThirtyTwo=results/arms/fixed32 \
         --out paper/fixed_table.tex
 
 Arm labels must be letters (they become macro names: \\FixEightPhysIntRel etc.).

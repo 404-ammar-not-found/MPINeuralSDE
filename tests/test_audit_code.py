@@ -31,7 +31,7 @@ from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-BASELINE_RUN = RESULTS / "extrap.NeuralSDE-4307d3bcd30c-0"
+BASELINE_RUN = RESULTS / "extrap" / "extrap.NeuralSDE-4307d3bcd30c-0"
 needs_results = pytest.mark.skipif(not BASELINE_RUN.exists(), reason="shipped results/ absent")
 sys.path.insert(0, str(ROOT))
 from configs.extrapolation import CELLS, build_cfg  # noqa: E402
@@ -72,11 +72,11 @@ def test_e1_crn_same_spec_same_increments_and_streams_disjoint() -> None:
 
 @needs_results
 def test_e1_shipped_runs_evaluated_at_dt_1e3_with_disjoint_streams() -> None:
-    for d in sorted(RESULTS.glob("extrap.*"))[:60]:
+    for d in sorted((RESULTS / "extrap").glob("extrap.*"))[:60]:
         c = json.loads((d / "config.json").read_text())
         assert c["eval"]["dt_eval"] == 1e-3
         assert c["sde"]["brownian_stream"] != c["eval"]["brownian_stream"]
-    for f in sorted(RESULTS.glob("six_axis/*.json"))[:60]:
+    for f in sorted(RESULTS.glob("derived/six_axis/*.json"))[:60]:
         assert json.loads(f.read_text())["budget"]["dt_eval"] == 1e-3
 
 
@@ -249,7 +249,7 @@ def test_e7_mfpt_on_1d_well_against_kramers_quadrature() -> None:
 # ----------------------------------------------------------------------------- E8
 @needs_results
 def test_e8_true_mfpt_reference_is_a_per_seed_simulation_2p19_vs_2p18() -> None:
-    rows = [json.loads(f.read_text()) for f in sorted(RESULTS.glob("six_axis/*.json"))]
+    rows = [json.loads(f.read_text()) for f in sorted(RESULTS.glob("derived/six_axis/*.json"))]
     by_seed = {}
     for r in rows:
         by_seed.setdefault(r["seed"], set()).add(round(r["results"]["mfpt_true"]["value"], 9))
@@ -433,5 +433,5 @@ def test_t5_t6_weighting_rule_and_architecture_constants_from_shipped_configs() 
     assert (core["t1"], core["dt"], core["dt_obs"], core["epochs"], core["mic_batch"],
             core["mic_num_segments"]) == (10.0, 0.01, 0.1, 3000, 64, 4)
     assert sde["data_loss"] == "em_nll" and sde["continuity_loss"] == "lna"
-    phys_cfg = json.loads(next(RESULTS.glob("extrap.NeuralSDE+phys-*/config.json")).read_text())
+    phys_cfg = json.loads(next(RESULTS.glob("extrap/extrap.NeuralSDE+phys-*/config.json")).read_text())
     assert phys_cfg["sde"]["physics_anchor"] == "drift"

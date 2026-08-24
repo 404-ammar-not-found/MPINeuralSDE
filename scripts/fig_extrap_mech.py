@@ -10,10 +10,10 @@ throughout (the gain is the MIC treatment's).
 
 Usage (from mpinde/):
     python scripts/fig_extrap_mech.py \
-        --base results/extrap.NeuralSDE.box0.5.L200-96b944cd08ee-0 \
-        --phys results/extrap.NeuralSDE+phys.box0.5.L200-0c041418b0ad-0 \
-        --mic results/extrap.NeuralSDE+MIC.box0.5.L200-e6f5002b61aa-0 \
-        --mpinsde results/extrap.MPINeuralSDE.box0.5.L200-5572e01183e7-0 \
+        --base results/extrap/extrap.NeuralSDE.box0.5.L200-96b944cd08ee-0 \
+        --phys results/extrap/extrap.NeuralSDE+phys.box0.5.L200-0c041418b0ad-0 \
+        --mic results/extrap/extrap.NeuralSDE+MIC.box0.5.L200-e6f5002b61aa-0 \
+        --mpinsde results/extrap/extrap.MPINeuralSDE.box0.5.L200-5572e01183e7-0 \
         --out paper/figures/fig_extrap_mech.pdf
 """
 

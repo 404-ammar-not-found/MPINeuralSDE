@@ -5,8 +5,8 @@
 "MPINSDE beats the other cells": it says nothing about the gap between MPINSDE and +MIC.
 This report computes the direct contrasts from the CRN-paired per-seed shard rows:
 
-    python scripts/build_pairwise_table.py --arm 0.01=results/lam0.01 --arm 1.0=results/conv3000 \
-        --arm 0.1=results/lam0.1 --reuse results/conv3000 [--out paper/pairwise_table.tex]
+    python scripts/build_pairwise_table.py --arm 0.01=results/arms/lam0.01 --arm 1.0=results/arms/conv3000 \
+        --arm 0.1=results/arms/lam0.1 --reuse results/arms/conv3000 [--out paper/pairwise_table.tex]
 
 For each (lambda, stratum, rival in {NeuralSDE, +phys, +MIC}): mean paired improvement of
 MPINSDE over the rival (absolute, x1e-2 and relative), the preregistered floor

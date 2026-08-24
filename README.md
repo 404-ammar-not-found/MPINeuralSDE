@@ -91,12 +91,13 @@ One command per artefact, all from the repository root, all reading `results/` �
 In short:
 
 ```bash
-python scripts/build_workshop_table.py --arm 0.01=results/lam0.01 --arm 0.1=results/lam0.1 \
-    --arm 1.0=results/conv3000 --arm 10=results/lam10 --reuse results/conv3000 \
+python scripts/build_workshop_table.py --arm 0.01=results/arms/lam0.01 --arm 0.1=results/arms/lam0.1 \
+    --arm 1.0=results/arms/conv3000 --arm 10=results/arms/lam10 \
+    --reuse results/arms/conv3000 --reuse results/arms/lam0.01 \
     --runs-root results --out paper                       # table1/2, transient, gnorm tables, numbers.tex
 python scripts/build_robustness_table.py --runs-root results --out paper/robustness_table.tex
-python scripts/fig_workshop_setup.py --mpinsde results/extrap.MPINeuralSDE-4033bdca050c-0 \
-    --baseline results/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf
+python scripts/fig_workshop_setup.py --mpinsde results/extrap/extrap.MPINeuralSDE-4033bdca050c-0 \
+    --baseline results/extrap/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf
 cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex
 ```
 
@@ -117,19 +118,19 @@ python scripts/sweep_report.py --arm 0.01=runs/lam0.01 --arm 1.0=runs/conv3000 -
 
 `-` means the CoreConfig default λ_phys = 1.0. Each shard is one process
 (`OMP_NUM_THREADS=2`); measured wall-clock per 3000-epoch shard on the uncontended run
-(`results/conv3000/*.json`, field `seconds`, medians): NeuralSDE 22 min, +phys 63 min, +MIC 67 min,
+(`results/arms/conv3000/*.json`, field `seconds`, medians): NeuralSDE 22 min, +phys 63 min, +MIC 67 min,
 MPINSDE 111 min. Resume is by artefact: an existing shard JSON is skipped.
 
 ## Known limitations
 
 - **Seeds / arms.** λ_phys = 0.01 has n = 10 seeds, λ_phys = 1.0 has n = 5 (n = 10 for the
-  λ-independent cells), λ_phys = 0.1 has n = 10 for the physics cells (`results/lam0.1/`),
-  λ_phys = 10 has n = 10 for MPINSDE and n = 5 for +phys (`results/lam10/`, `lam10r2/`).
+  λ-independent cells), λ_phys = 0.1 has n = 10 for the physics cells (`results/arms/lam0.1/`),
+  λ_phys = 10 has n = 10 for MPINSDE and n = 5 for +phys (`results/arms/lam10/`, `lam10r2/`).
   Seed counts per arm are stated in the table captions; unequal arms are tested on the seed
   intersection.
 - **One testbed.** Only the Tier-1 double well was run at paper grade. The preregistered
   measurement is the axis-1 held-out-IC error; the six-axis re-evaluation of the same 52
-  checkpoints (`results/six_axis/`, Table `tab:sixaxis`) is confirmatory and, with 42 paired
+  checkpoints (`results/derived/six_axis/`, Table `tab:sixaxis`) is confirmatory and, with 42 paired
   tests at n = 10, cannot survive Holm correction by construction. The other testbeds and the
   external baselines in `docs/overview.md` are implemented but not part of the study.
 - **Provenance of the shipped runs.** They were produced on a remote Linux CPU host from a
@@ -137,7 +138,7 @@ MPINSDE 111 min. Resume is by artefact: an existing shard JSON is skipped.
   CPU model and thread count are not recorded. Re-training reproduces the *procedure* and the
   seeds; bitwise-identical losses across machines are not promised (see REPRODUCE.md).
 - **Rare events.** On the six-axis table every treated cell's mean first-passage time is
-  further from the truth than the baseline's (`results/six_axis/`); the paper gives this a
+  further from the truth than the baseline's (`results/derived/six_axis/`); the paper gives this a
   Kramers reading (cancelling errors in the baseline) that was not tested by measuring the
   learned barrier directly.
 

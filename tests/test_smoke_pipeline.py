@@ -3,7 +3,7 @@
 Two guarantees:
 
 1. ``configs/extrapolation.py`` still describes the shipped runs.  Every run directory under
-   ``results/extrap.*`` is rebuilt from its own ``config.json`` through ``build_cfg`` and must
+   ``results/extrap/extrap.*`` is rebuilt from its own ``config.json`` through ``build_cfg`` and must
    reproduce the stored ``config_hash`` -- the 12-hex identity in the directory name.  If this
    fails, the paper's run directories are no longer addressable from the code.
 2. ``scripts/run_extrapolation.py`` trains the baseline and MPINSDE for a handful of epochs on a
@@ -35,7 +35,7 @@ def _cell_of(method: str) -> tuple[str, str | None, bool]:
 
 @pytest.mark.skipif(not RESULTS.exists(), reason="results/ not present")
 def test_every_shipped_run_is_addressable_from_the_config_module() -> None:
-    dirs = sorted(RESULTS.glob("extrap.*"))
+    dirs = sorted((RESULTS / "extrap").glob("extrap.*"))
     assert dirs, "no run directories under results/"
     for d in dirs:
         stored = json.loads((d / "config.json").read_text())
@@ -91,10 +91,10 @@ def test_pipeline_smoke(tmp_path: Path) -> None:
     assert fig.exists() and fig.with_suffix(".json").exists()
 
 
-@pytest.mark.skipif(not (RESULTS / "six_axis").exists(), reason="results/six_axis not present")
+@pytest.mark.skipif(not (RESULTS / "derived" / "six_axis").exists(), reason="results/derived/six_axis not present")
 def test_six_axis_table_builds_from_shipped_artefacts(tmp_path: Path) -> None:
     out = tmp_path / "six_axis_table.tex"
-    subprocess.run([PY, "scripts/build_six_axis_table.py", "--in-dir", str(RESULTS / "six_axis"),
+    subprocess.run([PY, "scripts/build_six_axis_table.py", "--in-dir", str(RESULTS / "derived" / "six_axis"),
                     "--lam", "0.01", "--out", str(out)], cwd=ROOT, check=True, timeout=120)
     macros = (tmp_path / "six_axis_table_macros.tex").read_text()
     assert r"\newcommand{\SixGerrMpinsde}" in macros

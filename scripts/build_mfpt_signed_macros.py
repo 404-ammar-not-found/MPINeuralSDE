@@ -2,8 +2,8 @@
 """Signed MFPT errors from the six-axis JSONs (the lam0.01 / lam0 checkpoints of
 Table tab:sixaxis): (model - true)/true, plus the count of seeds crossing too fast.
 
-    python scripts/build_mfpt_signed_macros.py --in-dir results/six_axis \
-        --json-out results/mfpt_signed.json --out paper/mfpt_signed_macros.tex
+    python scripts/build_mfpt_signed_macros.py --in-dir results/derived/six_axis \
+        --json-out results/derived/mfpt_signed.json --out paper/mfpt_signed_macros.tex
 """
 from __future__ import annotations
 import argparse, json
@@ -18,7 +18,7 @@ PATS = {"NeuralSDE": ("NeuralSDE.lam0.s*.json", "Base"),
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--in-dir", type=Path, default=Path("results/six_axis"))
+    ap.add_argument("--in-dir", type=Path, default=Path("results/derived/six_axis"))
     ap.add_argument("--json-out", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)

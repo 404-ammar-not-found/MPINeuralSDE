@@ -22,7 +22,7 @@ from mpinde.sde.model import MPINeuralSDE
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
-BASELINE_RUN = RESULTS / "extrap.NeuralSDE-4307d3bcd30c-0"
+BASELINE_RUN = RESULTS / "extrap" / "extrap.NeuralSDE-4307d3bcd30c-0"
 needs_results = pytest.mark.skipif(not BASELINE_RUN.exists(), reason="shipped results/ absent")
 
 
@@ -277,7 +277,7 @@ def test_m6_lemma9_additive_scores_give_s_zero_and_old_rule_fires() -> None:
 def test_m7_appendix_b_mechanism_ratio_recomputed_from_stored_init_logs() -> None:
     """App. B: 8.93e6 / 1404 = 6,364x from history.json[0]['phys'] of the lambda=1 runs."""
     vals: dict[str, list[float]] = {"NeuralSDE+phys": [], "MPINeuralSDE": []}
-    for d in sorted(RESULTS.glob("extrap.*")):
+    for d in sorted((RESULTS / "extrap").glob("extrap.*")):
         if not (d / "history.json").exists():
             continue
         cfg = json.loads((d / "config.json").read_text())

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""Six-axis comparison table + macros for the paper, from ``scripts/eval_six_axis.py`` output.
 
-    python scripts/build_six_axis_table.py --in-dir results/six_axis --lam 0.01 \
+    python scripts/build_six_axis_table.py --in-dir results/derived/six_axis --lam 0.01 \
         --out paper/six_axis_table.tex
 
 Writes ``six_axis_table.tex`` and, beside it, ``six_axis_macros.tex``.  One arm: the
@@ -99,7 +99,7 @@ def holm(pvals: list[float]) -> list[float]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--in-dir", type=Path, default=Path("results/six_axis"))
+    ap.add_argument("--in-dir", type=Path, default=Path("results/derived/six_axis"))
     ap.add_argument("--lam", type=float, default=0.01)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--label", default="tab:sixaxis")

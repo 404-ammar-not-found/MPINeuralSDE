@@ -2,7 +2,7 @@
 """What exactly extrapolates? Decompose the extrapolation arm's out-of-support gain.
 
     python scripts/eval_extrap_decompose.py --runs-root results --filter box0.5.L200 \
-        --shells 0.25 0.5 0.75 1.0 1.5 --out results/extrap_decompose_box0.5.json
+        --shells 0.25 0.5 0.75 1.0 1.5 --out results/derived/extrap_decompose_box0.5.json
 
 Same run dirs, ICs, CRN paths and shells as ``eval_extrap_shells.py`` (identical seeding, so
 ``mse_oos`` here must reproduce that script's numbers -- the built-in validation), plus three
@@ -78,7 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     if edges[0] > 0.0:
         edges = [0.0, *edges]
     rows = []
-    for d in sorted(args.runs_root.glob("extrap.*")):
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    for d in sorted(root.glob("extrap.*")):
         name = d.name
         if (args.filter not in name or ".resid2" in name or ".colloc" in name
                 or not (d / "best.pt").exists()):

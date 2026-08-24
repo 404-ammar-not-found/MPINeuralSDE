@@ -133,10 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
 
-    runs = load_runs(args.runs_root, args.tag)
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    runs = load_runs(root, args.tag)
     if args.reuse_tag:
         have = {(c, s) for c, s, _ in runs}
-        runs += [(c, s, d) for c, s, d in load_runs(args.runs_root, args.reuse_tag)
+        runs += [(c, s, d) for c, s, d in load_runs(root, args.reuse_tag)
                  if c in REUSABLE_CELLS and (c, s) not in have]
     if not runs:
         raise SystemExit(f"no checkpoints under {args.runs_root} for tag {args.tag!r}")

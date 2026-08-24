@@ -11,7 +11,7 @@ that did not run is reported as not run, never filled.
    and killed/stub run directories (status `running` or `raised`) stay in the private `runs/` and
    are not part of any reported number.
 2. **Six-axis evaluation at training scale.** The six axes were run eval-only on the 52
-   shipped checkpoints (`results/six_axis/`, 32 ICs × 128 paths, t_long = 30) and are in the
+   shipped checkpoints (`results/derived/six_axis/`, 32 ICs × 128 paths, t_long = 30) and are in the
    paper as a confirmatory table; they were not part of the preregistration, the learned
    barrier behind the MFPT finding was not measured directly, and the signature-kernel score
    (`metrics.distributional.signature_kernel_score`) is unimplemented (no PyPI dependency).
@@ -35,15 +35,15 @@ that did not run is reported as not run, never filled.
 
 | Arm | Shards on disk | Status |
 |---|---|---|
-| λ_phys = 1.0 (`results/conv3000/`) | 20 (4 cells × seeds 0–4) | complete, n = 5 (preregistered) |
-| λ_phys = 0.01 (`results/lam0.01/` + reuse) | 30 (+ 10 reused) | complete, n = 10 |
-| λ_phys = 0.1 (`results/lam0.1/`) | 20 | complete, n = 10 (physics cells); λ-independent cells reused |
-| λ_phys = 10 (`results/lam10/`, `lam10r2/`) | 15 + 15 | complete, n = 10 for MPINSDE (v1 and residual v2), n = 5 for +phys |
-| fixed data N = 8 / 32 (`results/fixed8/`, `results/fixed32/`) | 20 + 20 | complete, n = 5 |
-| residual v2 (`results/resid2/`, `resid2lam1/`, `resid2fixed8/`) | 10 + 10 + 10 | complete, n = 5 |
-| extrapolation, small box (`results/extrapS/`, `extrapSlam1r2/`) | 20 + 10 | complete, n = 5 |
-| extrapolation, collocation box (`results/extrapScolloc*/`) | 5 + 5 (MPINSDE at λ = 1 v2 and λ = 0.01) | complete, n = 5 |
-| consistent-likelihood (Ozaki) arm (`results/ozaki/`, `ozakilam1r2/`, `ozakiK50/`, `ozakiK50lam1r2/`) | 10 + 10 + 5 + 5 | complete, n = 5, **1500 epochs** (MIC cells with the segment-boundary LNA at K = 4 and K = 50) |
+| λ_phys = 1.0 (`results/arms/conv3000/`) | 20 (4 cells × seeds 0–4) | complete, n = 5 (preregistered) |
+| λ_phys = 0.01 (`results/arms/lam0.01/` + reuse) | 30 (+ 10 reused) | complete, n = 10 |
+| λ_phys = 0.1 (`results/arms/lam0.1/`) | 20 | complete, n = 10 (physics cells); λ-independent cells reused |
+| λ_phys = 10 (`results/arms/lam10/`, `lam10r2/`) | 15 + 15 | complete, n = 10 for MPINSDE (v1 and residual v2), n = 5 for +phys |
+| fixed data N = 8 / 32 (`results/arms/fixed8/`, `results/arms/fixed32/`) | 20 + 20 | complete, n = 5 |
+| residual v2 (`results/arms/resid2/`, `resid2lam1/`, `resid2fixed8/`) | 10 + 10 + 10 | complete, n = 5 |
+| extrapolation, small box (`results/arms/extrapS/`, `extrapSlam1r2/`) | 20 + 10 | complete, n = 5 |
+| extrapolation, collocation box (`results/arms/extrapScolloc*/`) | 5 + 5 (MPINSDE at λ = 1 v2 and λ = 0.01) | complete, n = 5 |
+| consistent-likelihood (Ozaki) arm (`results/arms/ozaki/`, `ozakilam1r2/`, `ozakiK50/`, `ozakiK50lam1r2/`) | 10 + 10 + 5 + 5 | complete, n = 5, **1500 epochs** (MIC cells with the segment-boundary LNA at K = 4 and K = 50) |
 | Ozaki at λ = 0.01 / λ = 10, Ozaki small-box and collocation, FDT coupling, support-aware residual | — | not run to completion for lack of compute (flags exist; see REPRODUCE.md) |
 
 ## Pending for the submission (not code)

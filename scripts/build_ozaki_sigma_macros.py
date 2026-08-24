@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""Macros for the Ozaki arm's diffusion recovery (results/ozaki_sigma_recovery.json).
+"""Macros for the Ozaki arm's diffusion recovery (results/derived/ozaki_sigma_recovery.json).
 
-    python scripts/build_ozaki_sigma_macros.py --in results/ozaki_sigma_recovery.json \
+    python scripts/build_ozaki_sigma_macros.py --in results/derived/ozaki_sigma_recovery.json \
         --out paper/ozaki_sigma_macros.tex
 """
 from __future__ import annotations

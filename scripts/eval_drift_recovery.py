@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Drift recovery, effective barrier and the EM-bias-by-region diagnostic, eval-only.
 
-For every shipped checkpoint (``results/extrap.*``, 3000 epochs, status ok):
+For every shipped checkpoint (``results/extrap/extrap.*``, 3000 epochs, status ok):
 
 * drift error  ``E_z ||f_theta(z) - f(z)|| / ||f(z)||`` over (a) exact stationary samples,
   (b) a uniform grid on the training box, (c) a grid on the exterior band (sup-norm 1..2);
@@ -111,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     z_ext = z_all[z_all.abs().max(dim=-1).values > 1.0]
     truth = effective_barrier(system.drift)
     per_run = []
-    for d in sorted(args.runs_root.glob("extrap.*")):
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    for d in sorted(root.glob("extrap.*")):
         if not (d / "best.pt").exists():
             continue
         meta = json.loads((d / "meta.json").read_text())

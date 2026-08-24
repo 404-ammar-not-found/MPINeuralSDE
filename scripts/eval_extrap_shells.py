@@ -2,9 +2,9 @@
 """Extrapolation, measured where it can be measured: per-shell errors outside the training box.
 
     python scripts/eval_extrap_shells.py --runs-root results --filter box0.5 \
-        --shells 0.25 0.5 0.75 1.0 1.5 --out results/extrap_shells_box0.5.json
+        --shells 0.25 0.5 0.75 1.0 1.5 --out results/derived/extrap_shells_box0.5.json
     python scripts/eval_extrap_shells.py --runs-root results --filter '' \
-        --shells 0.5 1.0 1.25 1.5 2.0 --out results/extrap_shells_box1.json     # shipped runs
+        --shells 0.5 1.0 1.25 1.5 2.0 --out results/derived/extrap_shells_box1.json     # shipped runs
 
 For every 3000-epoch run directory (filtered by a name substring) and every sup-norm shell
 ``(r_lo, r_hi]`` about the origin (absolute units), from ``n_ics`` ICs uniform in radius on the
@@ -76,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         edges = [0.0, *edges]
     rows = []
     occupancy: dict[str, dict[str, float]] = {}
-    for d in sorted(args.runs_root.glob("extrap.*")):
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    for d in sorted(root.glob("extrap.*")):
         if args.filter not in d.name or not (d / "best.pt").exists():
             continue
         meta = json.loads((d / "meta.json").read_text())

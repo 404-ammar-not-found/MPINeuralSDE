@@ -99,9 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     true_norm = args.sigma * math.sqrt(args.state_dim)
-    data = collect(args.runs_root, args.tag)
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    data = collect(root, args.tag)
     if args.reuse_tag:
-        donor = collect(args.runs_root, args.reuse_tag)
+        donor = collect(root, args.reuse_tag)
         for cell in REUSABLE_CELLS:
             for seed, row in donor.get(cell, {}).items():
                 data[cell].setdefault(seed, row)

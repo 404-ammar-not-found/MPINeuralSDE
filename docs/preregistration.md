@@ -9,7 +9,7 @@
 > raise of the λ = 0.01 arm to n = 10 was registered on 2026-08-20 — after the n = 5 look,
 > with the stopping rule fixed (seeds 5–9 to completion, reported either way) before those
 > seeds ran, 2026-08-20 00:27–06:01 UTC. The six-axis re-evaluation (2026-08-20) is
-> eval-only and exploratory. Every timestamp is also in `results/extrap.*/meta.json`.
+> eval-only and exploratory. Every timestamp is also in `results/extrap/extrap.*/meta.json`.
 
 This document states the experimental design **before** any result exists. Nothing in it is
 conditioned on an outcome. It is the reference against which the reported experiments should be

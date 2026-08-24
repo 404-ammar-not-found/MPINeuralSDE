@@ -182,7 +182,9 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
         r" degrades with $\lambda$. Last block: \mpinsde{} vs \base{} paired by seed: relative"
         r" reduction, seeds in favour, the verdict (\emph{win}: gap clears the floor, $d_z>1$)"
         r" with the paired-$t$ $p$, Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis"
-        r" family ($\star$: survives). \emph{closure}: interaction verdict. Non-physics cells are"
+        r" family ($\star$: survives). \emph{closure}: interaction verdict; \emph{synergy} at"
+        r" $\lambda = 1, 10$ is the broken \phys{} arm entering $S$, not a gain of the combination"
+        r" (Section~\ref{sec:results}). Non-physics cells are"
         r" $\lambda$-independent. Arms not completed, reported not omitted:" + " "
         + r"\SweepMissingNote}",
         r"  \label{tab:sweep}",
@@ -344,7 +346,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     for tag, pattern in (("PhysOnly", "extrap.NeuralSDE+phys-*"),
                          ("Both", "extrap.MPINeuralSDE-*")):
         vals = []
-        for d in sorted(RUNS.glob(pattern)):
+        for d in sorted(EXTRAP.glob(pattern)):
             try:
                 cfg = json.loads((d / "config.json").read_text())
                 if cfg["core"]["epochs"] != 3000 or cfg["sde"]["lambda_phys"] != 1.0:
@@ -362,7 +364,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     # Collapse guard, summarised over every 3000-epoch run directory that backs the table:
     # the F2 verdict flag and the final E||g_phi|| as a multiple of the head's floor.
     ratios, collapsed = [], 0
-    for d in sorted(RUNS.glob("extrap.*")):
+    for d in sorted(EXTRAP.glob("extrap.*")):
         try:
             cfg = json.loads((d / "config.json").read_text())
             if cfg["core"]["epochs"] != 3000:
@@ -378,7 +380,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
         macro("GNormMinRatio", f"{min(ratios):.0f}")
 
     # What the exterior stratum exercises, from scripts/probe_support_occupancy.py.
-    occ_path = RUNS / "support_occupancy.json"
+    occ_path = DERIVED / "support_occupancy.json"
     if occ_path.exists():
         occ = json.loads(occ_path.read_text())
         macro("ExtOccupancyPct", f"{100 * occ['frac_samples_out_of_support']:.1f}\\%")
@@ -455,7 +457,7 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
     support (``stratum@w:outfrac``).  Rendered as: window, out-of-support share of the
     exterior window, and the \\mpinsde-vs-\\base relative error reduction per stratum.
     """
-    files = sorted(RUNS.glob("transient_*.json"))
+    files = sorted(DERIVED.glob("transient_*.json"))
     if not files:
         return "", "", {}
     blocks: dict[str, list[str]] = {}
@@ -592,7 +594,7 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
     set drawn from the TRUE system's validation trajectories -- identical across cells
     at a given seed, so the comparison cannot be biased by the MIC treatment.
     """
-    path = RUNS / "gnorm_lam0.01.json"
+    path = DERIVED / "gnorm_lam0.01.json"
     if not path.exists():
         return "", {}
     d = json.loads(path.read_text())
@@ -662,10 +664,12 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
 #: support_occupancy.json) are read from.  ``--runs-root`` overrides it; the arms are
 #: separate because they are directories of shard files, not run directories.
 RUNS = Path("runs")
+EXTRAP = RUNS
+DERIVED = RUNS
 
 
 def main(argv: list[str] | None = None) -> int:
-    global RUNS
+    global RUNS, EXTRAP, DERIVED
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR, repeatable")
     ap.add_argument("--reuse", type=Path, action="append", default=None)
@@ -674,6 +678,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="directory holding the extrap.* run dirs and derived json")
     args = ap.parse_args(argv)
     RUNS = args.runs_root
+    EXTRAP = RUNS / "extrap" if (RUNS / "extrap").is_dir() else RUNS
+    DERIVED = RUNS / "derived" if (RUNS / "derived").is_dir() else RUNS
 
     labels: list[str] = []
     arms: dict[str, list] = {}

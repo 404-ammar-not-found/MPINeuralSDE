@@ -70,7 +70,8 @@ def main(argv=None):
     axes[0].set_ylabel("$x_2$")
     fig.subplots_adjust(left=0.05, right=0.995, top=0.85, bottom=0.2, wspace=0.1)
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(a.out, bbox_inches="tight")
+    fig.savefig(a.out, bbox_inches="tight",
+                metadata={"CreationDate": None, "Creator": None, "Producer": None})
     print("wrote", a.out); return 0
 
 if __name__ == "__main__":

@@ -15,7 +15,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     inv = collections.Counter()
     total = 0
-    for d in sorted(args.runs_root.glob("extrap.*")):
+    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    for d in sorted(root.glob("extrap.*")):
         if not (d / "best.pt").exists():
             continue
         meta = json.loads((d / "meta.json").read_text())

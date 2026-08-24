@@ -30,10 +30,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     root = args.runs_root
+    arms = root / "arms" if (root / "arms").is_dir() else root
+    derived = root / "derived" if (root / "derived").is_dir() else root
 
     def load(tag: str) -> list[dict]:
         out: list[dict] = []
-        for f in sorted(glob.glob(str(root / tag / "*.json"))):
+        for f in sorted(glob.glob(str(arms / tag / "*.json"))):
             out.extend(json.loads(Path(f).read_text(encoding="utf-8")))
         return out
 
@@ -45,12 +47,12 @@ def main(argv: list[str] | None = None) -> int:
     def mse(cell: str, st: str) -> float:
         return float(np.mean([r["strata"][st]["oos_mse"] for r in rows if r["cell"] == cell]))
 
-    tr = json.loads((root / "transient_lam0.01.json").read_text(encoding="utf-8"))
+    tr = json.loads((derived / "transient_lam0.01.json").read_text(encoding="utf-8"))
 
     def win(cell: str, key: str) -> float:
         return float(np.mean([r[key] for r in tr if r["cell"] == cell]))
 
-    gn = json.loads((root / "gnorm_lam0.01.json").read_text(encoding="utf-8"))
+    gn = json.loads((derived / "gnorm_lam0.01.json").read_text(encoding="utf-8"))
     true_norm = gn["true_norm"]
 
     def gerr(cell: str) -> float:

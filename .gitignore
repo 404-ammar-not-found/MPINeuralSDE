@@ -91,6 +91,10 @@ paper/main.fls
 paper/main.log
 paper/main.out
 paper/main.pdf
+# build_workshop_table.py still emits the tables cut from the 8-page paper (macros only survive)
+paper/transient_table.tex
+paper/transient_table_registered.tex
+paper/gnorm_table.tex
 
 # Internal working notes and planning documents. Kept locally, not published.
 # The design and the registered plan are published, restated for a reader, in
@@ -100,6 +104,8 @@ AGENTS.md
 .claude/
 .cursor/
 .aider*
+# Append-only local run index written by core/ledger.py (tests append to it too).
+RESULTS_LEDGER.md
 
 # Per-epoch training curves of new runs; the shipped runs' curves stay tracked.
-results/*/history.json
+results/extrap/*/history.json
