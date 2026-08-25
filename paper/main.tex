@@ -57,25 +57,27 @@
 \maketitle
 
 \begin{abstract}
-Does stochastic and physical structure built into a neural SDE keep the learned simulator
-faithful outside its training regime? On a bistable double well standing in for a
-\emph{queryable} process (a simulator or resettable experiment), it does: MPINSDE wins on
-extrapolation, and the evidence says which ingredient does the work. MPINSDE trains a neural SDE with a physics residual on the drift and a
-multiple-initial-condition (MIC) multiple-shooting curriculum, each ingredient rebuilt for noise: a transition pseudo-likelihood
-replaces rollout error (which provably rewards collapse), continuity is scored under a
-transition density, and the SDE is well-posed by construction. Where extrapolation is representable and unvisited (a dedicated arm: raised clamp,
-training confined to $[-0.5,0.5]^2$), MPINSDE cuts the plain
-neural SDE's out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed (first-step clears
-the floor; full-horizon just short) and is level with MIC alone: the gain is the MIC treatment's,
-not the residual's. The standard held-out-IC
-``exterior'' stratum is only \ExtOccupancyPct{} out of support by sample and drift-saturated: it measures
-recovery, not extrapolation; there too MPINSDE has the best mean at every physics weight,
-within MIC's floor. In-support it matches MIC --- a gain from MIC's continuity
-likelihood (a consistent data term removes it) --- and clears the floor on diffusion,
-calibration and invariant-law recovery; but every non-baseline model crosses the barrier too
-fast. Across the weight sweep under the Euler--Maruyama likelihood it is the one cell
-that never loses to the baseline: in its queryable regime, it is the safe
-default.
+Neural SDEs are used as learned simulators of noisy dynamics, and structure --- a physics
+residual on the drift, a multiple-shooting curriculum --- is built in so that the
+simulator stays accurate outside its training regime. Whether it does is rarely measured: on
+a bistable double well standing in for a \emph{queryable} process (a simulator or resettable
+experiment), we show the standard held-out-initial-condition ``exterior'' stratum is only
+\ExtOccupancyPct{} out of support by sample and drift-saturated --- it measures recovery, not
+extrapolation. We present MPINSDE, a neural SDE trained with a physics residual and a
+multiple-initial-condition (MIC) multiple-shooting curriculum, each ingredient reformulated
+for noise: a transition pseudo-likelihood replaces rollout error (which provably rewards
+collapse), continuity is scored under a transition density, and the SDE is well-posed by
+construction. A dedicated arm then makes extrapolation representable and unvisited --- the
+drift head's output bound raised so the true drift is expressible out of support, training
+confined to $[-0.5,0.5]^2$. There MPINSDE cuts the plain neural SDE's out-of-support error by
+\ShellAOosSOneVsBaseRel{} on every seed (first-step clears the preregistered floor;
+full-horizon just short) and is level with MIC alone: the gain is the MIC treatment's, not
+the residual's. In-support it clears the floor on diffusion, calibration and invariant-law
+recovery, and across the physics-weight sweep under the Euler--Maruyama likelihood it is the
+one cell that never loses to the baseline. Rare events are not solved: every treated model
+crosses the barrier too fast. In its queryable regime MPINSDE is the safe default; more
+broadly, extrapolation claims made from held-out initial conditions should be read against
+the support occupancy and clamp saturation we measure.
 \end{abstract}
 
 \input{sections/intro}
