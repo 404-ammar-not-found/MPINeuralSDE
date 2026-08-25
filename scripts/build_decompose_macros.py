@@ -2,7 +2,7 @@
 """Macros for the extrapolation-gain decomposition (eval_extrap_decompose.py output).
 
     python scripts/build_decompose_macros.py --in results/derived/extrap_decompose_box0.5.json \
-        --shell '(0.75,1]' --lam 0.01 --out paper/decompose_macros.tex
+        --shell '(0.75,1]' --lam 0.01 --out paper/generated/decompose_macros.tex
 
 Emits, for the given shell, per-cell means (x 10^-4) of the drift-only out-of-support ODE
 error and the pre-entry strong error, the MPINSDE-vs-baseline paired relative reductions

@@ -2,7 +2,7 @@
 """Per-shell extrapolation table + macros from scripts/eval_extrap_shells.py output.
 
     python scripts/build_extrap_shell_table.py --in results/derived/extrap_shells_box0.5.json \
-        --lam 1.0 --prefix ShellS --out paper/extrap_shell_table.tex
+        --lam 1.0 --prefix ShellS --out paper/generated/extrap_shell_table.tex
 
 Rows: shells; columns: the four cells' mean (over seeds) of the chosen metric, plus the
 paired MPINSDE-vs-baseline and MPINSDE-vs-+MIC contrasts (relative reduction, seeds in favour,

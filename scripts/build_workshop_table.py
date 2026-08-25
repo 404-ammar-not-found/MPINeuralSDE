@@ -9,7 +9,7 @@ header comment.
 Usage (from mpinde/):
     python scripts/build_workshop_table.py \
         --arm 0.01=runs/lam0.01 --arm 0.1=runs/lam0.1 --arm 1.0=runs/conv3000 \
-        --arm 10=runs/lam10 --reuse runs/conv3000 --out paper
+        --arm 10=runs/lam10 --reuse runs/conv3000 --out paper/generated/generated
 
 An --arm whose directory is missing or empty renders as a visible "not run" row rather
 than disappearing (E39 caveat 2: a chosen-but-unrun arm must be reported as not run).
@@ -673,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR, repeatable")
     ap.add_argument("--reuse", type=Path, action="append", default=None)
-    ap.add_argument("--out", type=Path, required=True, help="paper directory")
+    ap.add_argument("--out", type=Path, required=True, help="output directory (paper/generated)")
     ap.add_argument("--runs-root", type=Path, default=RUNS,
                     help="directory holding the extrap.* run dirs and derived json")
     args = ap.parse_args(argv)

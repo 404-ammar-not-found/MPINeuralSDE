@@ -2,7 +2,7 @@
 """Macros for the Ozaki arm's diffusion recovery (results/derived/ozaki_sigma_recovery.json).
 
     python scripts/build_ozaki_sigma_macros.py --in results/derived/ozaki_sigma_recovery.json \
-        --out paper/ozaki_sigma_macros.tex
+        --out paper/generated/ozaki_sigma_macros.tex
 """
 from __future__ import annotations
 import argparse, json

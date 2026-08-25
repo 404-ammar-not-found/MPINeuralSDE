@@ -1,6 +1,6 @@
 r"""Robustness table: improvement over the baseline on EVERY measure in the study.
 
-    python scripts/build_robustness_table.py --out paper/robustness_table.tex
+    python scripts/build_robustness_table.py --out paper/generated/robustness_table.tex
 
 The headline comparisons each score one metric on one stratum. This asks a different and
 harder question: is there any cell that never *loses* to the plain baseline anywhere? It is a

@@ -3,7 +3,7 @@
 Table tab:sixaxis): (model - true)/true, plus the count of seeds crossing too fast.
 
     python scripts/build_mfpt_signed_macros.py --in-dir results/derived/six_axis \
-        --json-out results/derived/mfpt_signed.json --out paper/mfpt_signed_macros.tex
+        --json-out results/derived/mfpt_signed.json --out paper/generated/mfpt_signed_macros.tex
 """
 from __future__ import annotations
 import argparse, json

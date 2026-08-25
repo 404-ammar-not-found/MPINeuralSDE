@@ -1,4 +1,4 @@
-"""Derive the short-paper tables from the generated ones (paper/ is the cwd or pass --paper).
+"""Derive the short-paper tables from the generated ones (pass --paper, default paper/generated/).
 
   table1.tex       -> table1_short.tex          (lambda = 0.01 and 10 rows; Holm/closure columns dropped)
                    -> table1_full_appendix.tex  (same table, label tab:sweep-full, for the appendix)
@@ -64,7 +64,7 @@ def short_table1(src: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--paper", type=Path, default=Path("paper"))
+    ap.add_argument("--paper", type=Path, default=Path("paper/generated"))
     a = ap.parse_args(); p = a.paper
     t1 = (p / "table1.tex").read_text()
     (p / "table1_short.tex").write_text(short_table1(t1))

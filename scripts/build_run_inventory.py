@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Run inventory: arm x cell x seed count, scanned from the run directories themselves.
 
-    python scripts/build_run_inventory.py --runs-root results --out paper/run_inventory.tex
+    python scripts/build_run_inventory.py --runs-root results --out paper/generated/run_inventory.tex
 """
 from __future__ import annotations
 import argparse, collections, json, re

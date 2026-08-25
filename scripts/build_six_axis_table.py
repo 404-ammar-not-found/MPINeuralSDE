@@ -2,7 +2,7 @@
 r"""Six-axis comparison table + macros for the paper, from ``scripts/eval_six_axis.py`` output.
 
     python scripts/build_six_axis_table.py --in-dir results/derived/six_axis --lam 0.01 \
-        --out paper/six_axis_table.tex
+        --out paper/generated/six_axis_table.tex
 
 Writes ``six_axis_table.tex`` and, beside it, ``six_axis_macros.tex``.  One arm: the
 lambda-dependent cells (+phys, MPINSDE) at ``--lam``; the lambda-independent cells

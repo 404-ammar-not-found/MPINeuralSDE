@@ -82,19 +82,14 @@ pip-log.txt
 # The paper source is a deliverable, so it survives the blanket *.tex rule above.
 !paper/*.tex
 !paper/sections/*.tex
-# latexmk by-products of the paper build
-paper/main.aux
-paper/main.bbl
-paper/main.blg
-paper/main.fdb_latexmk
-paper/main.fls
-paper/main.log
-paper/main.out
+!paper/generated/*.tex
+# latexmk by-products of the paper build (paper/.latexmkrc routes them into paper/build/)
+paper/build/
 paper/main.pdf
 # build_workshop_table.py still emits the tables cut from the 8-page paper (macros only survive)
-paper/transient_table.tex
-paper/transient_table_registered.tex
-paper/gnorm_table.tex
+paper/generated/transient_table.tex
+paper/generated/transient_table_registered.tex
+paper/generated/gnorm_table.tex
 
 # Internal working notes and planning documents. Kept locally, not published.
 # The design and the registered plan are published, restated for a reader, in

@@ -400,11 +400,11 @@ error from \DecOdeBase{} to \DecOdeMpinsde{} ($\times 10^{-4}$ on $(0.75,1]$,
 RMS-relative drift error stays high because it is dominated by magnitude errors away from
 the flow corridor the trajectories actually traverse.
 
-\input{table1_short}
-\input{table2}
-\input{ozaki_table_short}
-\input{shell_Oos_A}
-\input{shell_Step_A}
+\input{generated/table1_short}
+\input{generated/table2}
+\input{generated/ozaki_table_short}
+\input{generated/shell_Oos_A}
+\input{generated/shell_Step_A}
 \begin{figure}[h]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_drift_extrap.pdf}
@@ -415,8 +415,8 @@ the flow corridor the trajectories actually traverse.
   the true field far from the box.}
   \label{fig:drift-extrap}
 \end{figure}
-\input{pairwise_compact}
-\input{pairwise_table}
+\input{generated/pairwise_compact}
+\input{generated/pairwise_table}
 \begin{figure}[h]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_setup.pdf}
@@ -451,11 +451,11 @@ wells, so the baseline's $\SixDbBase$ is ${\approx}1.5\%$ in relative terms.
 Table~\ref{tab:sixaxis} is the six-axis re-scoring of the same checkpoints on the measures the
 literature uses (weak error, invariant law, first-passage time, calibration, coefficient
 recovery, physics consistency), each against the double well's exact reference.
-\input{robustness_table}
-\input{six_axis_table}
+\input{generated/robustness_table}
+\input{generated/six_axis_table}
 
 \section{Reproducibility and implementation details}
-\input{run_inventory}
+\input{generated/run_inventory}
 \label{app:repro}
 
 Every number in this paper is generated into the manuscript by script from run artefacts
