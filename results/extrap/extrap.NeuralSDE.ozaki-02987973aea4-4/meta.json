@@ -101,7 +101,7 @@
       "?? mpinde/paper/table1_short.tex",
       "?? mpinde/scripts/make_short_tables.py"
     ],
-    "root": "/Users/ammarnagri/Documents/GitHub/MPINeuralODE",
+    "root": "",
     "sha": "a8ba3b5d88fbcce0adddad55bc446151c64fbee9"
   },
   "method": "NeuralSDE",
