@@ -63,7 +63,8 @@ scripts/
   run_exp1/2/3.py, build_tables.py, probe_throughput.py   registered programme (not used by the paper)
 results/     IMMUTABLE: what the paper reads (see below); ≈ 336 MB, 2327 tracked files (history.json dominates)
 runs/        raw outputs of new runs (gitignored)
-paper/       LaTeX source; every number-bearing .tex file in it is generated
+paper/       LaTeX source: hand-written prose at the root (main.tex, appendix.tex, sections/); every
+             number-bearing .tex file is generated into paper/generated/; latexmk by-products go to paper/build/
 tests/       the suite; tests/test_smoke_pipeline.py is the reviewer smoke test
 docs/        REPRODUCE.md, MISSING.md, overview.md (programme), preregistration.md, design-decisions.md
 ```
@@ -74,9 +75,13 @@ A curated, byte-for-byte copy of the run outputs the paper reads — nothing is 
 is added. Per-run directories are named `extrap.<cell>-<sha256(config)[:12]>-<seed>` (the hash
 is over the full `RunConfig`; `config.json`, `meta.json`, `metrics.json`, `history.json`,
 `best.pt`, `grad_snr.json`, `g_norm_trajectory.json` inside). Method and seed are in the name;
-λ_phys and the system are in `config.json`. Sweep shards are `results/<tag>/<cell, '+'→'_'>.s<seed>.json`
-with tag ∈ {`conv3000` (λ_phys = 1.0), `lam0.01`, `lam0.1`, `lam10`}. Derived, eval-only
-artefacts: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json`, and
+λ_phys and the system are in `config.json`. Run directories live under `results/extrap/`; sweep
+shards are `results/arms/<tag>/<cell, '+'→'_'>.s<seed>.json` across 18 arm tags: the λ sweep
+(`conv3000` = λ_phys 1.0, `lam0.01`, `lam0.1`, `lam10`/`lam10r2`), the fixed-data arms
+(`fixed8`, `fixed32`), residual v2 (`resid2*`), the small-box extrapolation arms (`extrapS*`),
+and the consistent-likelihood Ozaki arms (`ozaki*`). Derived, eval-only artefacts sit in
+`results/derived/`: `transient_<tag>.json`, `gnorm_lam0.01.json`, `support_occupancy.json`,
+per-shell extrapolation scores (`extrap_shells_*.json`, `extrap_decompose_*.json`), and
 `six_axis/<cell>.lam<λ>.s<seed>.json` (one six-axis evaluation per shipped checkpoint). The two
 λ-independent cells (NeuralSDE, +MIC) are trained once and reused across arms by `(cell, seed)`
 (`--reuse`). On disk: `conv3000/` 20 shards (4 cells × seeds 0–4), `lam0.01/` 30 shards (MPINSDE
@@ -102,8 +107,8 @@ The main ones:
 python scripts/build_workshop_table.py --arm 0.01=results/arms/lam0.01 --arm 0.1=results/arms/lam0.1 \
     --arm 1.0=results/arms/conv3000 --arm 10=results/arms/lam10 \
     --reuse results/arms/conv3000 --reuse results/arms/lam0.01 \
-    --runs-root results --out paper                       # table1/2, transient, gnorm tables, numbers.tex
-python scripts/build_robustness_table.py --runs-root results --out paper/robustness_table.tex
+    --runs-root results --out paper/generated             # table1/2, numbers.tex + macros
+python scripts/build_robustness_table.py --runs-root results --out paper/generated/robustness_table.tex
 python scripts/fig_workshop_setup.py --mpinsde results/extrap/extrap.MPINeuralSDE-4033bdca050c-0 \
     --baseline results/extrap/extrap.NeuralSDE-4307d3bcd30c-0 --out paper/figures/fig_setup.pdf
 cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex
