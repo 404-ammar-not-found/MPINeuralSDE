@@ -290,6 +290,31 @@ $0.69$ rather than $1 - \kappa\Delta$; the regime is not asymptotic, which is wh
 recovered $\sigma$ is reported with the bias stated and never corrected by $\kappa\Delta$.
 \end{remark*}
 
+\begin{remark*}[why the MIC cells escape the bias]
+Axis 5 probes $\hat g$ on the model's post-burn-in long-run law, which concentrates at the
+wells, so the bias bites exactly where it is measured: averaging the linearised exact factor
+over $\rho_\infty$ predicts a baseline error $1 -
+\mathbb{E}_{\rho_\infty}\big[(1-e^{-2\kappa\Delta})/(2\kappa\Delta)\big]^{1/2} \approx 0.21$,
+and \SixGerrBase{} is measured. The shipped checkpoints are spatially flat ---
+$\lVert\hat g\rVert/\lVert g\rVert \approx 0.81$ for the baseline at wells, saddle and
+stationary probe alike, $0.99$--$1.00$ for the MIC cells --- so each cell fits one global
+scale set by whichever likelihood dominates. It is not the IC curriculum: the law of
+training transition states is statistically the same under uniform and MIC initial
+conditions ($\mathbb{E}[\text{factor}]^{1/2} = 0.80$ both ways; relaxation is $O(1)$
+against $t_1 = 10$, and an initial condition is one of 101 observation columns). The
+mechanism is the term mix. The MIC cells add the interval-wise LNA continuity term, which
+scores the \emph{same} $\Delta = 0.1$ transitions under moments propagated at the solver
+step --- a near-consistent density whose recovered-scale bias is measured at $+4\%$ on this
+system, against EM's $-45\%$/$-17\%$ per well eigendirection --- and the
+gradient-norm balancer drives $\lambda_{\text{cont}}$ to $10^2$--$10^3$ against
+$\lambda_{\text{data}} = 1$ (median at the $10^3$ ceiling, never below $98$, across every
+MIC run's \texttt{metrics.json}). The diffusion scale is therefore estimated by the
+near-consistent likelihood, with EM outvoted by at least two orders of magnitude; the
+weighted optimum sits at $\hat\sigma/\sigma \approx 1$, where the checkpoints are. This is the axis-5 face of the Ozaki dissociation of
+Table~\ref{tab:ozaki}: a consistent transition density recovers $\sigma$ whichever term
+supplies it --- there the data term, here the curriculum's continuity term.
+\end{remark*}
+
 \subsection{The exact references supplied by the double well}
 \label{app:exact}
 

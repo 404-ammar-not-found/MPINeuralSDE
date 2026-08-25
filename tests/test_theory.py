@@ -291,3 +291,68 @@ def test_m7_appendix_b_mechanism_ratio_recomputed_from_stored_init_logs() -> Non
     phys_only, both = np.mean(vals["NeuralSDE+phys"]), np.mean(vals["MPINeuralSDE"])
     assert abs(phys_only / 8.93e6 - 1) < 5e-3 and abs(both - 1404) < 1
     assert round(phys_only / both) == 6364
+
+
+# ----------------------------------------------------------------------------- M8
+@needs_results
+def test_m8_gerr_mechanism_stationary_average_and_lambda_ceiling() -> None:
+    """Appendix remark 'why the MIC cells escape the bias', pinned by independent routes.
+
+    (i)  Averaging the drift-absorbed EM factor (1-e^{-2 k D})/(2 k D) over the exact
+         stationary law -- Hessian eigenvalues from the closed form 2p'(u) and 4, not from
+         autograd -- predicts the baseline g_err ~ 0.21, matching the shipped six-axis mean.
+    (ii) The shipped checkpoints are spatially flat: baseline ||g_hat||/||g|| ~ 0.81 at
+         wells, saddle and stationary probe alike; the MIC cells sit at ~1.
+    (iii) Every MIC run's metrics.json records lambda_cont in [98, 1000] (median at the
+         1e3 gradnorm ceiling) with lambda_data = 1; no non-MIC run carries a lambda_cont.
+    """
+    delta, sigma = 0.1, 0.5
+    system = DoubleWell2D(sigma=sigma).double()
+    gen = torch.Generator().manual_seed(0)
+    z = system.sample_stationary(20000, generator=gen).double()
+    u = z[:, 0] + z[:, 1]
+    kap = torch.stack((96.0 * u * u - 8.0, torch.full_like(u, 4.0)), dim=-1)  # 2p'(u), 4
+    x = 2.0 * kap * delta
+    factor = torch.where(x.abs() < 1e-12, torch.ones_like(x), (1.0 - torch.exp(-x)) / x)
+    predicted_gerr = float(1.0 - factor.mean(dim=-1).sqrt().mean())
+    assert abs(predicted_gerr - 0.21) < 0.01
+
+    shards = sorted((RESULTS / "derived" / "six_axis").glob("NeuralSDE.lam0.s*.json"))
+    assert len(shards) == 10
+    measured = np.mean(
+        [json.loads(p.read_text())["results"]["g_err"]["value"] for p in shards])
+    assert abs(predicted_gerr - measured) < 0.02
+
+    probes = {
+        "wells": torch.tensor([[0.25, 0.25], [-0.25, -0.25]], dtype=torch.float64),
+        "saddle": torch.zeros(1, 2, dtype=torch.float64),
+        "stationary": z[:4096],
+    }
+    runs = {
+        "NeuralSDE": "extrap.NeuralSDE-4307d3bcd30c-0",
+        "NeuralSDE+MIC": "extrap.NeuralSDE+MIC-2296301d10ec-0",
+        "MPINeuralSDE": "extrap.MPINeuralSDE-4033bdca050c-0",
+    }
+    zero = torch.zeros((), dtype=torch.float64)
+    for method, name in runs.items():
+        model = _load(RESULTS / "extrap" / name)
+        with torch.no_grad():
+            ratios = [float((model.diffusion(zero, pts).norm(dim=-1)
+                             / (sigma * math.sqrt(2.0))).mean()) for pts in probes.values()]
+        lo, hi = (0.78, 0.84) if method == "NeuralSDE" else (0.97, 1.02)
+        assert all(lo < r < hi for r in ratios), (method, ratios)
+        assert max(ratios) - min(ratios) < 0.02, (method, ratios)  # spatially flat
+
+    lam_cont: list[float] = []
+    for d in sorted((RESULTS / "extrap").glob("extrap.*")):
+        if not (d / "metrics.json").exists():
+            continue
+        metrics = json.loads((d / "metrics.json").read_text())
+        cfg = json.loads((d / "config.json").read_text())
+        if cfg["method"] in ("NeuralSDE+MIC", "MPINeuralSDE"):
+            lam_cont.append(metrics["lambda_cont"])
+            assert 98.0 <= metrics["lambda_cont"] <= 1000.0, d.name
+            assert metrics["lambda_data"] == 1.0, d.name
+        else:
+            assert "lambda_cont" not in metrics, d.name
+    assert len(lam_cont) > 100 and float(np.median(lam_cont)) > 900.0
