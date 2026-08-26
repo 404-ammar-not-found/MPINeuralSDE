@@ -1,6 +1,6 @@
 r"""Statistical resolution of the Experiment-2 pilot: can the §6 grid see the effect?
 
-Paper sections: §6 (the ablation grid *is* the paper), §8.4 (>= 5 seeds; a gap below the
+Spec sections: §6 (the ablation grid *is* the paper), §8.4 (>= 5 seeds; a gap below the
 seed spread is a null result), §8.5 (Monte-Carlo error is a separate, real error bar).
 
 This module contains **no training and no simulation**.  It takes per-seed scalars from
@@ -1033,6 +1033,12 @@ def closure_interaction(
     remains available on each :class:`InteractionStat` for budgeting, which is its job.
 
     Args as :func:`interaction_contrast`, minus ``scale``.  Returns a :class:`ClosureInteraction`.
+
+    Cell names here are the 2x2 factors; the paper and ``results/`` use the method names:
+    ``baseline`` = NeuralSDE, ``phys_only`` = NeuralSDE+phys, ``mic_only`` = NeuralSDE+MIC,
+    ``both`` = MPINeuralSDE.  ``scripts/build_workshop_table.py`` produces the paper's
+    number (``paper/generated/table1.tex``, the closure column); ``scripts/sweep_report.py``
+    is its human-readable stdout twin.
     """
     # A non-positive cell score cannot have a log, and -- more to the point -- a score at or
     # below zero is at or below ANY non-negative resolution floor, so the interaction is

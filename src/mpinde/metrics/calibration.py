@@ -1,6 +1,6 @@
 """Axis 4 -- calibration: CRPS, PIT / rank histograms, nominal-band coverage.
 
-Paper section: §6 axis 4 ("calibrated, not merely accurate"), §8.5 (Monte-Carlo error is a
+Spec section: §6 axis 4 ("calibrated, not merely accurate"), §8.5 (Monte-Carlo error is a
 real error bar).
 
 **Why calibration is its own axis.**  Accuracy and calibration are logically independent.
@@ -73,7 +73,7 @@ __all__ = [
 # Default number of bootstrap resamples for the reliability index.  200 pins the standard
 # error of the standard error to ~1/sqrt(2*200) ~ 5% relative, which is far finer than a
 # Monte-Carlo error bar ever needs, and keeps the resampling loop at CPU-seconds.
-_N_BOOTSTRAP_DEFAULT = 200
+_DEFAULT_N_BOOTSTRAP = 200
 
 
 def _move_sample_axis(ensemble: Tensor, obs: Tensor, dim: int) -> Tensor:
@@ -342,7 +342,7 @@ def rank_uniformity(
     dim: int = 1,
     n_bins: int | None = None,
     generator: torch.Generator | None = None,
-    n_bootstrap: int = _N_BOOTSTRAP_DEFAULT,
+    n_bootstrap: int = _DEFAULT_N_BOOTSTRAP,
 ) -> MetricResult:
     r"""Reliability index of the rank histogram: total-variation-style deviation from uniform.
 

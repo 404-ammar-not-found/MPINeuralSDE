@@ -1,6 +1,6 @@
 """The ODE<->SDE contract: ABCs and Protocols that every stack in ``mpinde`` speaks.
 
-Paper section: §7 (repository architecture).  The correctness gates of §2 are stated
+Spec section: §7 (repository architecture).  The correctness gates of §2 are stated
 *against this module*: Gate 2 (the sigma -> 0 deterministic limit) is only a genuine
 differential test because an ODE system and an SDE system are described by the **same**
 :class:`BaseSystem` ABC and integrated through the **same** :class:`Solver` interface.
@@ -67,7 +67,7 @@ integral.  This matters and is not cosmetic:
   reason.
 
 ===============================================================================
-CONVENTION 4 -- BROWNIAN STREAM NAMES ARE A CLOSED SET.
+CONVENTION 3 -- BROWNIAN STREAM NAMES ARE A CLOSED SET.
 ===============================================================================
 
 A Brownian realisation in this repo is addressed by ``(seed, stream)`` and is
@@ -90,7 +90,7 @@ a stream name instead of reading it from the :class:`~mpinde.core.config.RunConf
 outside the check.
 
 ===============================================================================
-CONVENTION 3 -- ``MetricResult.mc_stderr`` is mandatory, not decorative.
+CONVENTION 4 -- ``MetricResult.mc_stderr`` is mandatory, not decorative.
 ===============================================================================
 
 §8.5 makes Monte-Carlo error a real error bar reported alongside seed spread; a
@@ -159,11 +159,12 @@ ICSamplerName = Literal["uniform", "mic", "occupation", "annealed"]
 #: cross-basin stratum is empty by construction, because a box symmetric about the separatrix
 #: puts exactly half its mass in each basin.
 ICRegionName = Literal["full", "upper_basin"]
-#: Names a run config may give a Brownian stream (Convention 4).  One per data split, and
+#: Names a run config may give a Brownian stream (Convention 3).  One per data split, and
 #: closed on purpose: a free-form string lets a typo ("evel") or a copy-paste silently point
 #: evaluation at the training realisation, which is byte-identical, not merely similar.
-#: ``"val"`` exists because §8.3 tunes on a held-out validation split whose noise must be
-#: disjoint from both of the other two.
+#: ``"val"`` is reserved and currently unused by any Brownian path; the in-training
+#: validation rollout uses the stream named ``"eval"`` (``EvalConfig.brownian_stream``) and
+#: the held-out score uses ``"eval:extrap"`` (``scripts/run_extrapolation.py``).
 BrownianStreamName = Literal["train", "val", "eval"]
 
 SDE_TYPES: tuple[str, ...] = ("ito", "stratonovich")
@@ -353,7 +354,7 @@ class BaseSystem(nn.Module, ABC):
 class Solver(Protocol):
     """Uniform integration interface over ``torchdiffeq`` (ODE) and ``torchsde`` (SDE).
 
-    Shape contract (module docstring, Convention 1), restated because every other agent
+    Shape contract (module docstring, Convention 1), restated because every other module
     codes against it:
 
         ``integrate(system, z0, ts) -> (T, B, D)``  with  ``z0: (B, D)``, ``ts: (T,)``.
@@ -489,9 +490,9 @@ class Metric(Protocol):
     is a module-level function; functions carry ``__name__`` but not ``name``, so requiring
     ``name: str`` here made ``isinstance(fn, Metric)`` ``False`` for all nineteen of them --
     a protocol with zero conformers, which type-checks nothing and documents a shape the
-    repo does not use.  The name of a metric is supplied by the key it is registered under
-    in ``mpinde.metrics.METRICS``, which is also the name the ledger reports it by, so
-    carrying it twice would let the two disagree.  A stateful metric object (one holding a
+    repo does not use.  The name of a metric is the key it is registered under in
+    ``mpinde.metrics.METRICS``; carrying it a second time on the object would let the two
+    disagree.  A stateful metric object (one holding a
     fitted reference cloud, say) still conforms: it only needs ``__call__``.
     """
 

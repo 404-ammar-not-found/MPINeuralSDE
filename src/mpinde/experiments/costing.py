@@ -1,6 +1,6 @@
 r"""Turn **one** measured throughput into money, with the uncertainty carried through.
 
-Paper section: §8.1 (*"never fabricate, extrapolate or hand-edit a number"*), §6 (the grid
+Spec section: §8.1 (*"never fabricate, extrapolate or hand-edit a number"*), §6 (the grid
 being priced).
 
 **This module does arithmetic; it does not know anything.**  Every number it multiplies
@@ -294,7 +294,7 @@ MEASURED_CPU = Basis(
     # efficiency cores.  Measured on a quiet machine, twice, independently: 7.66x and 7.45x
     # (91-92 ms/epoch/config), flat from N=12 to N=32.  The lower is used.
     #
-    # RE-MEASURED TODAY AT LOAD 30-41 (other agents on the same laptop) IT WAS 4.89x -- and
+    # RE-MEASURED TODAY AT LOAD 30-41 (other jobs on the same laptop) IT WAS 4.89x -- and
     # the N=1 baseline of that same sweep was taken at load 6.1, so the ratio compares one
     # process against ~6 competitors with twelve against ~30.  That is not a property of the
     # hardware; it is a property of the afternoon.  It is not discarded, though: it is the
@@ -316,10 +316,9 @@ MEASURED_CPU = Basis(
     ),
     measured_on="2026-07-27",
     unpriced=(
-        "The §6 objective. 0 of the 1,400 enumerated cells are implemented "
-        "(sde/train.py::_IMPLEMENTED); the timing substitutes `pathwise_mse`. The six real "
-        "data losses are at least quadratic in the path batch (sinkhorn/mmd/sig_kernel) or "
-        "add a network (elbo/gan). This term could be large.",
+        "The §6 objective was timed at `pathwise_mse` on 2026-07-27, before `em_nll` "
+        "landed; the six registered data losses are at least quadratic in the path batch "
+        "(sinkhorn/mmd/sig_kernel) or add a network (elbo/gan). This term could be large.",
         "Metric computation. `eval_s` times the rollout only. EvalConfig.n_bootstrap=1000 "
         "and the W2 estimate (superlinear in n) are on top of it.",
         "§9's discretisation re-check: a second evaluation per run at a finer dt_eval.",
@@ -473,7 +472,8 @@ def quote(
               \text{GBP} = \text{hours} \times \text{USD/h} \times \text{GBP/USD}
 
     Args:
-        n_runs: total training runs (§6: 1,400 for the four-testbed grid as enumerated).
+        n_runs: total training runs (§6: ``FULL_GRID`` for the four-testbed grid as
+            enumerated, extrapolation arm included).
         runs_per_hour: throughput of **one whole rented unit** at saturation concurrency --
             from :func:`runs_per_hour`, ultimately from ``scripts/probe_throughput.py``.
             Never ``1 / hours_per_run``: that prices serial execution of a workload that
@@ -614,7 +614,7 @@ def report(budget_gbp: float = 50.0, *, basis: Basis = MEASURED_CPU) -> str:
 def _selftest() -> None:  # pragma: no cover - runnable check, not part of the suite
     """Check the arithmetic, the band, and that the ONE model has stayed one model."""
     # The grid size is the runner's enumeration, not a re-typed total.  The brief's
-    # arithmetic says 1,380; `enumerate_cells` produces 1,400; the bill follows the runner.
+    # arithmetic says 1,380; `enumerate_cells` produces `FULL_GRID`; the bill follows the runner.
     from mpinde.experiments.grid import enumerate_cells
 
     cells = enumerate_cells()

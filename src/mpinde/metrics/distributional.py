@@ -1,6 +1,6 @@
 """Distributional metrics: W2, MMD, energy distance, KL to a known density.
 
-Paper section: §6 axis 1 (out-of-sample path/marginal distribution) and §6 axis 2
+Spec section: §6 axis 1 (out-of-sample path/marginal distribution) and §6 axis 2
 (long-horizon convergence to the invariant measure, where the Tier-1 double well supplies
 an exact ``rho_inf``).  Together with ``metrics.deterministic`` these are the two axes a
 Neural SDE can be scored on without a rare-event or thermodynamic simulation.
@@ -71,16 +71,14 @@ pass the pooled tail ``paths[t >= t_burn].reshape(-1, D)`` and remember those po
 autocorrelated, so the effective sample size is far below ``N`` and the bootstrap standard
 error is optimistic (thin the sample by the integrated autocorrelation time first).
 
-These metrics compare *marginals*.  Two processes with identical marginals at every ``t``
-can still have different path laws; only the signature-kernel score
-(:func:`signature_kernel_score`, v1) discriminates path measures.
+These metrics compare *marginals*; a path-law score (signature kernel) is not implemented,
+see docs/design-decisions.md D2.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from typing import Any, NoReturn
 
 import numpy as np
 import ot
@@ -98,7 +96,6 @@ __all__ = [
     "median_bandwidth",
     "mmd2",
     "null_floor",
-    "signature_kernel_score",
     "w2",
 ]
 
@@ -553,41 +550,6 @@ def null_floor(
     return {
         key: (float(np.mean(v)), float(np.std(v, ddof=1))) for key, v in acc.items()
     }
-
-
-# ---------------------------------------------------------------------------
-# v1 -- deliberately not implemented
-# ---------------------------------------------------------------------------
-
-
-def signature_kernel_score(*args: Any, **kwargs: Any) -> NoReturn:
-    r"""STUB (v1).  Signature-kernel scoring rule on path space.
-
-    .. math::
-        S(\mu, y) = E_{X \sim \mu}\, k_{\mathrm{sig}}(X, X)
-                  - 2\, E_{X \sim \mu}\, k_{\mathrm{sig}}(X, y)
-
-    the kernel score of the signature kernel ``k_sig``, which is *strictly proper* on path
-    measures with a suitable signature kernel: its expectation is minimised uniquely at
-    ``\mu = `` the law of ``y`` (Issa, Horvath, Lemercier & Salvi, "Non-adversarial training
-    of neural SDEs with signature kernel scores", NeurIPS 2023).
-
-    This is the one metric in this module that scores the **path law** rather than a
-    marginal: everything above compares ``(N, D)`` point clouds at a fixed time, and two
-    processes with identical marginals at every ``t`` can have entirely different path
-    measures (different autocorrelation, different transition rates).  Axis 1 of §6 names
-    it first for that reason.
-
-    Not implemented in v0 by decision, not by oversight: ``sigkernel`` is not installed
-    (``pyproject.toml`` extra ``sig``), and ``signatory`` is unmaintained and does not build
-    against modern torch -- do not substitute it.  Implement against ``sigkernel``'s PDE
-    solver, on paths normalised to a common time parametrisation and lead-lag or
-    time-augmented so the kernel sees increments.
-    """
-    raise NotImplementedError(
-        "signature_kernel_score is v1: install the 'sig' extra (sigkernel) first. "
-        "Do not substitute signatory (unmaintained, will not build)."
-    )
 
 
 # ---------------------------------------------------------------------------

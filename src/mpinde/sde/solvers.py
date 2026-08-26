@@ -1,6 +1,6 @@
 """torchsde wrappers: solver choice, Itô/Stratonovich safety, and gradient-path choice.
 
-Paper section: §4 F5 (convergence order -- *"establish the empirical strong/weak order
+Spec section: §4 F5 (convergence order -- *"establish the empirical strong/weak order
 before trusting anything downstream"*) and §4 F6 (*"gradient variance, not bias, kills
 Neural SDE training"*).  The measured orders live in ``tests/test_solver_order.py``.
 
@@ -52,7 +52,7 @@ values* differ for one entry::
     METHODS.log_ode_midpoint == 'log_ode'          # every other entry is name == value
 
 ``torchsde._core.methods.select`` dispatches on the **value**.  So a validator built from
-``dir(METHODS)`` -- as this module's did until it was measured -- advertises the string
+``dir(METHODS)`` advertises the string
 ``'log_ode_midpoint'``, which torchsde then rejects at integrate time for both ``sde_type``
 values and all four Lévy settings::
 
@@ -263,9 +263,8 @@ class SDESolver:
             *SDE_METHODS,
             *ADJOINT_ONLY_METHODS,
         ):
-            # Unvalidated until v0.5: an adjoint_method torchsde cannot dispatch used
-            # to survive construction and fail only on the backward pass, i.e. after the
-            # forward rollout had already been paid for.
+            # Checked at construction so an adjoint_method torchsde cannot dispatch fails
+            # here rather than on the first backward pass, after a forward rollout was paid for.
             raise ValueError(
                 f"unknown adjoint_method {self.adjoint_method!r}; torchsde dispatches "
                 f"{(*SDE_METHODS, *ADJOINT_ONLY_METHODS)}"
@@ -288,21 +287,6 @@ class SDESolver:
         """Ledger-friendly identity, e.g. ``euler/backprop/dt=0.01``  (§8.1)."""
         step = "adaptive" if self.adaptive else f"dt={self.dt:g}"
         return f"{self.method}/{self.gradient}/{step}"
-
-    # -- introspection ----------------------------------------------------
-    def strong_order(self, sde_type: str = "ito") -> float | None:
-        """Declared strong order, or ``None`` where torchsde declares none.
-
-        ``None`` is not "unknown to science" -- it is "torchsde does not assert it", which
-        is precisely why §4 F5 requires the order to be *measured*.
-        """
-        order = getattr(solver_class(self.method, sde_type), "strong_order", None)
-        return float(order) if isinstance(order, (int, float)) else None
-
-    def weak_order(self, sde_type: str = "ito") -> float | None:
-        """Declared weak order, or ``None``.  See :meth:`strong_order`."""
-        order = getattr(solver_class(self.method, sde_type), "weak_order", None)
-        return float(order) if isinstance(order, (int, float)) else None
 
     # -- integration ------------------------------------------------------
     def integrate(
@@ -456,7 +440,7 @@ class SDESolver:
           past the end of the path, with no exception and no non-finite value to catch.
 
         The second is the reason this raises rather than warns: rolling a model out past
-        the horizon its ``bm`` was built for is the natural Wave-1 mistake, and it produces
+        the horizon its ``bm`` was built for is an easy mistake, and it produces
         a plausible-looking noiseless trajectory.
 
         The tolerance is one ulp of ``ts``'s own dtype at the endpoint magnitude

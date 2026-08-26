@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""Does MPINeuralSDE extrapolate better?  Axis 1, resolved by distance from training support.
 
-Paper section: §6 axis 1, §8.1 (every number traces to a committed run directory), §8.7.
+Spec section: §6 axis 1, §8.1 (every number traces to a committed run directory), §8.7.
 
     python scripts/run_extrapolation.py --epochs 1000 --seeds 0 1 2
     python scripts/run_extrapolation.py --ic-region upper_basin     # the cross-basin arm
@@ -156,7 +156,9 @@ def main(argv: list[str] | None = None) -> int:
                          "shrinks as it is satisfied, so its lambda is amplified (measured "
                          "247-295 on MPINeuralSDE against a data term of order 1) and the "
                          "term dominates the objective. Any physics-vs-no-physics comparison "
-                         "run adaptively measures the weighting, not the inductive bias.")
+                         "run adaptively measures the weighting, not the inductive bias. "
+                         "The paper's arms use pinned_phys (gradnorm on cont, phys and reg "
+                         "fixed).")
     ap.add_argument("--cells", nargs="+", default=None,
                     choices=[c[0] for c in CELLS],
                     help="subset of the 2x2 to run. Exists so one (cell, seed) can be a "
@@ -170,10 +172,8 @@ def main(argv: list[str] | None = None) -> int:
                          "realisation than a cpu run at the same seed -- a fresh "
                          "Monte-Carlo replicate, never a reproduction of one.")
     ap.add_argument("--lambda-phys", type=float, default=None,
-                    help="override SDEConfig.lambda_phys on the physics cells. The ODE "
-                         "paper (arXiv:2605.13305 Table II) swept this over [0.1, 100] "
-                         "and found 10 optimal with the HIGHEST sensitivity of any "
-                         "hyperparameter; the SDE port has never swept it.")
+                    help="override SDEConfig.lambda_phys on the physics cells; the paper "
+                         "sweeps 0.01 / 0.1 / 1 (default) / 10, see configs/extrapolation.py")
     ap.add_argument("--fixed-data", action="store_true",
                     help="data-limited regime: a fixed dataset of --n-traj trajectories drawn "
                          "once (ICs uniform over the box for every cell) instead of fresh "

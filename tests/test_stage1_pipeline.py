@@ -1,6 +1,6 @@
 """Tests for the Stage-1 / Stage-2 launch path: run staging, table generation, CLI defaults.
 
-Paper section: §7 (tables are generated, never hand-typed), §8.1 (provenance), §8.2 (what a
+Spec section: §7 (tables are generated, never hand-typed), §8.1 (provenance), §8.2 (what a
 row *is*), §8.4 (>= 5 seeds before anything is reportable).
 
 Every test here exists because an audit found a defect that the suite did not see, and each

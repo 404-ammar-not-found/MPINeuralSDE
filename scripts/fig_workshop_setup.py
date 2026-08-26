@@ -8,10 +8,10 @@ straight from run directories (config.json + best.pt), integrated at the evaluat
 
 Output: vector PDF, 5.5 in wide, serif, 8/9 pt.
 
-Usage (from mpinde/):
+Usage:
     python scripts/fig_workshop_setup.py \
-        --mpinsde runs/extrap.MPINeuralSDE-4033bdca050c-0 \
-        --baseline runs/extrap.NeuralSDE-4307d3bcd30c-0 \
+        --mpinsde results/extrap/extrap.MPINeuralSDE-4033bdca050c-0 \
+        --baseline results/extrap/extrap.NeuralSDE-4307d3bcd30c-0 \
         --out paper/figures/fig_setup.pdf
 """
 
@@ -58,7 +58,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="out-of-support IC (sup-norm radius must lie in (1, 4])")
     ap.add_argument("--n-paths", type=int, default=32)
     ap.add_argument("--t1", type=float, default=10.0)
-    ap.add_argument("--dt", type=float, default=1e-3, help="evaluation step (D26 ceiling)")
+    ap.add_argument("--dt", type=float, default=1e-3,
+                    help="evaluation step (the dt the extrapolation ceiling was measured at)")
     ap.add_argument("--seed", type=int, default=0, help="Brownian seed for the figure")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
@@ -129,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight",
                 metadata={"CreationDate": None, "Creator": None, "Producer": None})
-    # provenance beside the artefact (S8.1): which checkpoints drew panel B
+    # provenance beside the artefact: which checkpoints drew panel B
     args.out.with_suffix(".json").write_text(json.dumps({
         "mpinsde": str(args.mpinsde), "baseline": str(args.baseline),
         "ic": list(args.ic), "n_paths": args.n_paths, "dt": args.dt,

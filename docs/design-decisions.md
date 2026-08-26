@@ -7,9 +7,16 @@ A choice defended only in a commit message does not exist. Several of these entr
 specifically because a reviewer familiar with the deterministic predecessor will ask why something
 was dropped, and the answer needs to be on the record rather than reconstructed.
 
-Section references (`§2`, `§5`, `§9`, …) point to the paper. The `F<n>` labels are the anticipated
-failure modes catalogued in [Appendix: failure modes](#appendix-failure-modes) at the end of this
-document; the source refers to them by number.
+Section references of the form `§n` in the source, together with the `F<n>` (failure mode),
+`Tier n` and `axis n` labels, follow the internal specification the programme was written
+against. That document is not part of this release, and the workshop paper's sections are not
+numbered, so the references resolve as follows: §2 correctness gates -> docs/preregistration.md
+section 7; §3 the contribution (paper, Method); §4 F<n> -> the failure-mode table at the end of
+docs/design-decisions.md; §5 Tier n -> docs/preregistration.md section 2 (testbeds); §6 ->
+docs/preregistration.md sections 3 (evaluation axes) and 4 (the ablation grid); §7 repository
+layout -> docs/package_reference.md; §8.n reporting rules -> docs/preregistration.md section 6,
+item n; §9 adversarial audits (baseline sandbagging, metric gaming, oracle confusion) are cited
+by name where they apply.
 
 **Where this sits in the literature.** The related-work positioning lives in the repository
 [README](../README.md#related-work): SPINODE (O'Leary, Paulson & Mesbah, *J. Comput. Phys.*

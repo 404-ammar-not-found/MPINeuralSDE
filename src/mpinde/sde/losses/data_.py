@@ -1,6 +1,6 @@
 r"""Data-fit objectives: the ``sigma -> 0`` anchor, and the transition-density pseudo-likelihoods.
 
-Paper section: §4 F1 (pathwise MSE is the wrong data loss), §2 Gate 2, approach family A
+Spec section: §4 F1 (pathwise MSE is the wrong data loss), §2 Gate 2, approach family A
 routes A1 and A2.
 
 Three losses live here.  :class:`PathwiseMSE` is the deterministic-limit anchor and the
@@ -11,7 +11,7 @@ rollout at all.  :class:`LocalLinearizationNLL` is route A2, the higher-order tr
 expansion that removes A1's ``O(Delta)`` truncation by linearising the drift *inside* the
 observation interval instead of freezing it at the left endpoint.  The remaining replacements
 F1 names (signature-kernel scoring rule, MMD, Sinkhorn on marginals, latent-SDE ELBO,
-SDE-GAN) land beside them.
+SDE-GAN) are registered but not implemented.
 
 ===============================================================================
 REDUCTION CONVENTION -- THE TWO LOSSES ARE NOT IN THE SAME UNITS, BY CONSTRUCTION.

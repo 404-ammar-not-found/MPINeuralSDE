@@ -1,6 +1,6 @@
 """MPINeuralODE: the learned field ``f_theta`` and the structured oracle (§2).
 
-Paper section: §2 (model), §6 (required baselines), §9 ("oracle confusion").
+Spec section: §2 (model), §6 (required baselines), §9 ("oracle confusion").
 
 The learned model is deliberately a :class:`~mpinde.core.protocols.BaseSystem`, not a bare
 ``nn.Module``.  A trained model and a ground-truth system are then the *same kind of

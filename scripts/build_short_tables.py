@@ -62,10 +62,10 @@ def short_table1(src: str) -> str:
         out.append(line)
     return recaption("\n".join(out), CAP1, r"\label{tab:sweep}")
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--paper", type=Path, default=Path("paper/generated"))
-    a = ap.parse_args(); p = a.paper
+    a = ap.parse_args(argv); p = a.paper
     t1 = (p / "table1.tex").read_text()
     (p / "table1_short.tex").write_text(short_table1(t1))
     full = drop_last_col(t1, "llrrrrrclrl", "llrrrrrclr").replace(r"\label{tab:sweep}", r"\label{tab:sweep-full}")
@@ -74,6 +74,7 @@ def main() -> None:
     oz = drop_last_col(oz, "llrrrrrl", "llrrrrr")
     (p / "ozaki_table_short.tex").write_text(recaption(oz, CAP3, r"\label{tab:ozaki}"))
     print("wrote table1_short.tex table1_full_appendix.tex ozaki_table_short.tex")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

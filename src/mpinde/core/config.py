@@ -1,6 +1,6 @@
 """Frozen, hashable configuration objects.  One config -> one run directory.
 
-Paper section: §7 (repository architecture, ``configs/``), §8.1 (every reported number
+Spec section: §7 (repository architecture, ``configs/``), §8.1 (every reported number
 traces to a committed run directory with config, git SHA and seed).
 
 Design rules this module enforces:
@@ -25,7 +25,6 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
-import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -180,7 +179,7 @@ class CoreConfig(Config):
     # IC that does not exist.  Only narrowing the training support makes that region real,
     # which makes this a property of the run and therefore of its hash -- a restricted-support
     # run and its unrestricted twin are different experiments and must not collide in the
-    # ledger.  ``"full"`` reproduces the pre-2026-08-14 behaviour exactly.
+    # ledger.  ``"full"`` is the whole box and the registered default.
 
     ic_low: tuple[float, ...] = (-2.0, -2.0)
     ic_high: tuple[float, ...] = (2.0, 2.0)
@@ -299,10 +298,10 @@ class SDEConfig(Config):
     # "ozaki" is approach route A2: the same transition score with the drift linearised
     # inside the interval, which removes em_nll's O(dt_obs) truncation (data_.py).
     continuity_loss: str = "lna"  # §4 F2: a pointwise segment-end penalty biases g_phi -> 0
-    physics_anchor: str = "drift"  # §4 F11 (i)-(v); "drift_diffusion" is the §3 novelty
+    physics_anchor: str = "drift"  # §4 F11 (i)-(v); the paper's cells use "drift"
     weighting: str = "fixed"  # fixed | gradnorm | ntk | uncertainty (§4 F7)
     lambda_phys: float = 1.0  # NOT the ODE's 10.0; units differ (§4 F7)
-    #: Residual v2 (post-review): ``physics_norm="floored"`` divides each state's squared
+    #: Floored residual: ``physics_norm="floored"`` divides each state's squared
     #: drift residual by ``(||f_phys|| + physics_floor)^2`` so the wells and the saddle are not
     #: out-weighted ~10^4:1 by the box corners; ``physics_mask`` > 0 drops collocation states
     #: with ``||f_phys|| > physics_mask * wrapper_limit``, the region the clamped head cannot
@@ -325,14 +324,11 @@ class SDEConfig(Config):
     # Loss terms held at their fixed `lambda_*` even under an adaptive weighting
     # (`core.weighting.PinnedTerms`). Default `("reg",)`: an L1 penalty is not an objective
     # whose scale must be discovered, and balancing it against the data likelihood collapsed
-    # every arm's weights by ~17x (FINDINGS E14).
+    # every arm's weights by ~17x.
     #
-    # `"phys"` is supported and is deliberately NOT the default, because the choice is not
-    # free. The two auxiliary terms have measured, OPPOSITE requirements (E26): a large lambda
-    # inverts the physics arm's likelihood on 3/3 seeds, while a small one stops the MIC
-    # escape on 3/3. Pinning `phys` while leaving `cont` adaptive is the only composition that
-    # is correct for both -- and it changes the registered objective, so it belongs in a dated
-    # preregistration amendment rather than in a default.
+    # The paper's runs pin ("reg", "phys") and balance only cont (configs/extrapolation.py,
+    # --weighting pinned_phys; paper App. C). The dataclass default stays ("reg",) so the
+    # hash of the lambda-independent shipped runs is unchanged.
     lambda_diff_coupling: float = 0.0  # FDT / CLE drift-diffusion residual (§3)
 
     # -- sigma -> 0 gate (§2 Gate 2)
@@ -351,7 +347,7 @@ class SDEConfig(Config):
     # Named entropy stream (see core.seeding), validated against BROWNIAN_STREAMS.  Equality
     # with EvalConfig.brownian_stream is what the §9 "CRN leakage" attack needs, and it is
     # rejected by RunConfig.__post_init__ -- not by this default value.  See protocols
-    # Convention 4 for the exact scope of that guarantee.
+    # Convention 3 for the exact scope of that guarantee.
 
     def __post_init__(self) -> None:
         _check_in("sde_type", self.sde_type, SDE_TYPES)
@@ -405,8 +401,10 @@ class EvalConfig(Config):
     ci_level: float = 0.95
     seeds: tuple[int, ...] = (0, 1, 2, 3, 4)
     brownian_stream: BrownianStreamName = "eval"
-    # Disjointness from SDEConfig.brownian_stream is enforced in RunConfig.__post_init__,
-    # not by this default -- a default is a suggestion, and §9 needs a check.
+    # Drives the in-training validation rollout used for model selection (sde/train.py).
+    # The held-out score uses the stream "eval:extrap" (scripts/run_extrapolation.py) and
+    # "val" is reserved, unused by any Brownian path.  Disjointness from
+    # SDEConfig.brownian_stream is enforced in RunConfig.__post_init__, not by this default.
 
     def __post_init__(self) -> None:
         for name in ("n_paths", "n_ics", "n_bootstrap"):
@@ -418,16 +416,6 @@ class EvalConfig(Config):
             raise ValueError(f"ci_level must be in (0,1), got {self.ci_level}")
         if not self.seeds:
             raise ValueError("seeds must be non-empty (§8.4 requires >= 5 for reported runs)")
-
-    @property
-    def mc_stderr_floor(self) -> float:
-        """Order of magnitude below which a metric difference is Monte-Carlo noise.
-
-        ``1/sqrt(n_paths)`` -- the scaling of the standard error of any sample-mean
-        estimator.  A convenience for sanity-checking a reported gap, not a substitute for
-        the per-metric ``mc_stderr`` that §8.5 actually requires.
-        """
-        return 1.0 / math.sqrt(self.n_paths)
 
 
 @dataclass(frozen=True)
@@ -463,7 +451,7 @@ class RunConfig(Config):
         makes the disjointness hold for the ones that were edited.
 
         Not checked here, because it is out of reach of a config: whether the code that runs
-        actually *reads* these fields.  See ``core.protocols`` Convention 4.
+        actually *reads* these fields.  See ``core.protocols`` Convention 3.
         """
         if self.eval.brownian_stream == self.sde.brownian_stream:
             raise ValueError(

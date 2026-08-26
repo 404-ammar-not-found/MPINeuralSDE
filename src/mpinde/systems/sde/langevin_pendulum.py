@@ -1,10 +1,8 @@
-r"""Tier-1b Langevin pendulum: the **only** conservative-with-noise testbed that has a
-stationary measure, hence the only system that supplies an *exact, zero-Monte-Carlo-error*
-target for the Ito-corrected energy axis.  It does **not** by itself make that axis scorable
-on a reported run: :func:`~mpinde.experiments.evaluation.six_axis_report` has no energy axis
-at all today and never calls ``invariant_drift`` -- see gap G.
+r"""Tier-1b Langevin pendulum: the only conservative-with-noise testbed with a stationary
+measure, hence the only exact, zero-Monte-Carlo-error target for the Ito-corrected energy
+axis (an axis ``six_axis_report`` does not yet have; gap G below).
 
-Paper section: §5 Tier 1b, §6 axes 2 (invariant measure) and 5 (noise recovery / FDT), §3
+Spec section: §5 Tier 1b, §6 axes 2 (invariant measure) and 5 (noise recovery / FDT), §3
 (the drift-diffusion coupling claim, which needs an exact fluctuation-dissipation target).
 
 The process
@@ -128,96 +126,34 @@ verbatim, which is what lets the two share a Brownian layout and lets
 :func:`mpinde.metrics.deterministic.ito_hamiltonian_rate` consume both unchanged (verified to
 :math:`8.9\text{e-}16` against the closed form over 20,000 stationary states).
 
-GAPS A-G: WHAT THIS CLASS CANNOT FIX, AND ``missing_capabilities`` CANNOT SEE
-=============================================================================
+GAPS A-G: WHAT THIS CLASS CANNOT FIX
+====================================
 
-:func:`mpinde.experiments.evaluation.missing_capabilities` is ``hasattr``-based, so it
-returns ``()`` for this system the moment the seven required attributes exist.  It is blind to
-all of the following, each of which is a *semantic* mismatch with a harness written against
-:class:`~mpinde.systems.sde.double_well_2d.DoubleWell2D`'s geometry.  A six-axis row for this
-system is therefore **not producible today**; these are registered work, not accidents.
+:func:`~mpinde.experiments.evaluation.missing_capabilities` is ``hasattr``-based and returns
+``()`` here, but several axes of :func:`~mpinde.experiments.evaluation.six_axis_report` are
+written against :class:`~mpinde.systems.sde.double_well_2d.DoubleWell2D`'s geometry, so no
+six-axis row for this system is producible today.  The harness refuses this system up front
+with an ``AdmissibilityError`` on the ``noise_dim`` mismatch (F); A-E are reachable only by
+calling the metric directly with the true drift/diffusion, which is how the numbers below
+were measured.  ``evaluation.py`` ("WHAT THIS PROTOCOL DOES NOT BUY") carries the detail;
+the letters are what the tests cite.
 
-**Read the ordering first.**  These do not fail independently -- they fail in sequence, and
-only the first one is ever observed.  :func:`~mpinde.experiments.evaluation.six_axis_report`
-now refuses this system up front with an ``AdmissibilityError`` naming gap F, so gaps A-E are
-*unreachable in a real run*: the wrong numbers quoted for them below were each produced by
-calling the metric directly with the true drift/diffusion, never through the harness.  Fixing
-F alone exposes B, which aborts the report; fixing B exposes A, C, D, E.
-
-A. **Axis 2 does not wrap, and BOTH its metrics are wrong, not just the KL.**
-   ``kl_to_log_density`` is handed the raw long rollout, whose ``q`` is unwrapped, so its k-NN
-   entropy is the spreading cloud's; and ``w2_rho_inf`` compares that same unwrapped cloud
-   against :meth:`sample_stationary`, which returns ``q`` **wrapped** -- the two samples do not
-   live on the same space.  Unlike the KL, ``w2`` does not saturate: it is a monotone function
-   of ``t_long``.  Measured with the *true* system as a perfect model, at the class defaults,
-   through the harness's own axis-2 recipe (512 ICs uniform on ``[-2,2]^2``, ``t_long=30``,
-   ``dt_obs=0.1``, euler ``dt=5e-3``, burn-in 0.5; only ~**1%** of samples are wound):
-
-   =============  ====================  ==================
-   metric         raw rollout           wrapped rollout
-   =============  ====================  ==================
-   ``kl_rho_inf`` ``-0.048 +- 0.010``   ``+0.012 +- 0.006``
-   ``w2_rho_inf`` ``0.433 +- 0.127``    ``0.113 +- 0.010``
-   =============  ====================  ==================
-
-   The wrapped ``w2`` sits on the Monte-Carlo floor (``0.114 +- 0.011`` between two independent
-   exact samples); the raw one is 3.8x above it *here*, and 12x at ``T=1``.  The fix is to wrap
-   once at the top of axis 2, **before both metric calls** -- not inside ``kl_to_log_density``.
-B. **Axis 3a does not report a wrong number: it raises, and destroys the whole report.**
-   The hardcoded reaction coordinate is ``u = x1 + x2`` with ``level=0``, ``above=False``.
-   Here :meth:`wells`\ ``[0] = (0, 0)`` gives ``u = 0`` *exactly on the level*, and
-   ``level_target`` shifts the detection boundary to ``+Delta``, so **100% of paths start
-   inside the target** and ``rare_events.first_passage_times`` raises a bare ``ValueError``.
-   ``evaluate_run`` catches only ``AdmissibilityError``, so that propagates uncaught: no
-   ``six_axis.json``, no ``incomplete: True`` artefact, no per-axis timings, and axes 3b/4/5/6
-   never execute.  (``DoubleWell2D`` is immune only because its ``wells[0] = (0.25, 0.25)``
-   sits at ``u = +0.5``.)  Beyond the crash the target is also wrong on its own terms: ``q + p``
-   is not a reaction coordinate, ``0`` is not a separatrix, and ``q`` carries no noise, so
-   ``level_target``'s BGK correction (which assumes an :math:`O(\sqrt{dt})` monitoring bias) is
-   the wrong *order* -- ``dq = p dt`` makes ``q`` :math:`C^1` and the bias :math:`O(dt)`.  The
-   correct target is :math:`\{|q| \ge \pi\}` (equivalently :math:`\{H \ge 1\}`), which axis 3a
-   cannot express.
-C. **Axis 3b is not parity-aware, and the true D is singular.**  :math:`D = \tfrac12 gg^\top
-   = \mathrm{diag}(0, \sigma^2/2)` is not invertible (hypoelliptic; noise on momentum only) --
-   both ``thermo`` estimators raise ``_LinAlgError`` on it.  Axis 3b sidesteps that
-   accidentally by using the isotropic scalar :math:`\tfrac12 E[g^2]`, and then, being
-   parity-blind, scores a **perfect** model at ~2.93 nats/time against a target of 0.
-D. **Axis 5's FDT call uses the double well's convention**: ``fdt_residual(g_hat, gamma=1.0,
-   temperature=0.5*sigma**2)``.  Both are wrong here (:math:`\gamma \ne 1`, and
-   :math:`T = \sigma^2/2\gamma`), and a perfect model scores exactly ``0.7071``.  The only
-   exact call is on the **momentum slice**: ``fdt_residual(g[:, 1:2], gamma=1/gamma_friction,
-   temperature=self.temperature)``, which is ``0.0`` at truth and ``|a^2 - 1|`` under
-   :math:`\sigma \to a\sigma` (measured exactly: 0.1025 at ``a=1.05``, 0.4400 at ``a=1.20``,
-   1.0 at ``g=0``).  The full 2-D form **cannot** be made exact: it would need
-   :math:`\gamma_{\mathrm{arg}}^{-1} = \mathrm{diag}(0, \gamma)`, which is singular.
-E. **Axis 5's ``g_err`` cannot be finite on this system, for two independent reasons.**  It
-   computes ``(g_hat - g_ref).norm(dim=-1) / g_ref.norm(dim=-1)``.  (i) With the config-default
-   ``diffusion_head="diagonal"`` the model's ``g_hat`` is ``(B, D)`` against this system's
-   ``(B, D, 1)`` and the subtraction **raises** ``RuntimeError`` -- it does not broadcast to
-   ``(B, D, D)``.  (ii) With any ``(B, D, M)`` head the shapes do align and the result is
-   ``inf``, because ``g_ref.norm(dim=-1)`` is ``[0, sigma]`` per row: the ``q`` row of ``g`` is
-   *structurally* zero (hypoellipticity), so it is a division by zero.  ``check_admissible``
-   rejects non-finite values, so (ii) is a refusal rather than a silent wrong number -- but
-   ``g_err`` is unproducible for **any** system with a structurally-zero noise row until the
-   metric guards the divisor (relative error only over rows with ``g_ref.norm > 0``, or a
-   Frobenius ratio over the whole matrix).
-F. **Axis 1 cannot build a common Brownian path at all.**  It sizes its ``BrownianSpec`` as
-   ``(B, system.noise_dim) = (B, 1)`` and drives **both** the model (``noise_dim = 2``) and the
-   truth with it, which torchsde rejects.  This is not a sizing bug with a one-line fix: CRN
-   requires *one* Brownian path shared by both rollouts, and a 1-dimensional and a
-   2-dimensional driving noise have no such path.  ``six_axis_report`` therefore refuses the
-   pair explicitly (``AdmissibilityError``) rather than dying inside torchsde with a message
-   that names neither the system nor the reason.  Closing it means either a model whose
-   ``noise_dim`` matches the system's, or an axis-1 comparison that is not CRN.
-G. **There is no energy axis, so the headline capability is still not delivered.**
-   ``six_axis_report`` calls exactly one function from ``metrics.deterministic`` (``oos_mse``);
-   neither ``invariant_drift`` nor ``ito_invariant_target`` appears anywhere in
-   ``experiments/``, and :meth:`stationary_mean_energy` consequently has **zero consumers** in
-   ``src/``.  Adding this system supplies the exact zero-Monte-Carlo-error target that axis
-   needs; it does not create the axis.  Secondary: even once one exists, the constant target is
-   valid only for ICs from :meth:`sample_stationary`, and the harness draws from
-   ``_uniform_ics`` on ``[-2,2]^2`` -- off equilibrium the route is
-   ``deterministic.ito_invariant_target``, which carries Monte-Carlo error.
+A. Axis 2 feeds the unwrapped ``q`` to both ``kl_to_log_density`` and ``w2_rho_inf``; the
+   perfect model scores ``w2 = 0.433`` raw against ``0.113`` wrapped (the MC floor).
+B. Axis 3a's ``u = x1 + x2``, ``level = 0`` puts :meth:`wells`\ ``[0] = (0, 0)`` on the level,
+   so ``first_passage_times`` raises and the whole report is lost; ``{|q| >= pi}`` is the
+   correct target and axis 3a cannot express it.
+C. Axis 3b is not parity-aware and the true ``D = diag(0, sigma^2/2)`` is singular; a perfect
+   model scores ~2.93 nats/time against a target of 0.
+D. Axis 5's FDT call uses ``gamma = 1``, ``T = sigma^2/2``; a perfect model scores ``0.7071``.
+   Exact only on the momentum slice, ``fdt_residual(g[:, 1:2], gamma=1/gamma_friction,
+   temperature=self.temperature)``.
+E. Axis 5's ``g_err`` divides by ``g_ref.norm(dim=-1)``, which is zero on the noiseless ``q``
+   row (and a diagonal ``(B, D)`` head does not broadcast against this ``(B, D, 1)`` ``g``).
+F. Axis 1 drives the model (``noise_dim = 2``) and the truth (``noise_dim = 1``) with one
+   Brownian path; no such path exists, so CRN is not defined for the pair.
+G. There is no energy axis: neither ``invariant_drift`` nor ``ito_invariant_target`` appears
+   in ``experiments/``, so :meth:`stationary_mean_energy` has no consumer.
 
 A TRAP: ``detailed_balance_residual`` is NOT zero at truth here
 ---------------------------------------------------------------
@@ -573,12 +509,8 @@ class LangevinPendulum(BaseSystem):
     def stationary_mean_energy(self) -> float:
         r"""Exact :math:`E_\infty[H] = T/2 - I_1(1/T)/I_0(1/T)`.  The §4 F4 target.
 
-        **No consumer today.**  This is the quantity the system was added to *supply*, but
-        :func:`~mpinde.experiments.evaluation.six_axis_report` has no energy axis: it calls one
-        function from ``metrics.deterministic`` (``oos_mse``) and never ``invariant_drift`` or
-        ``ito_invariant_target``, so nothing in ``src/`` reads this method.  Closing the §4 F4
-        gap needs that axis added to ``evaluation.py`` -- this method is its prerequisite, not
-        its closure (gap G in the module docstring).
+        No consumer today: ``six_axis_report`` has no energy axis (gap G in the module
+        docstring), so this is that axis's prerequisite, not its closure.
 
         ``metrics.deterministic.
         invariant_drift`` takes ``target`` as a ``(T,)`` curve of ``E[H(t)]`` under the **true**

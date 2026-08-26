@@ -1,6 +1,6 @@
 r"""Every metric at truth, and the **null floor** each one must clear to mean anything.
 
-Paper section: §6 (the six evaluation axes) and §8.5 (Monte-Carlo error is a real
+Spec section: §6 (the six evaluation axes) and §8.5 (Monte-Carlo error is a real
 error bar; a difference below it is a null result).
 
 Two questions are asked of every metric here, and they are different questions:
@@ -251,7 +251,7 @@ def clears_floor(gap: float, floor: tuple[float, float], *, n_sigma: float = N_S
     the floor is tabulated rather than assumed.
 
     NOTE: lives in the test file because no ``src/`` module consumes it yet.  It belongs
-    beside the results table in v1's reporting code, so the check is applied automatically
+    beside the results table in the reporting code, so the check is applied automatically
     rather than by someone remembering to read this docstring.
     """
     mean, sd = floor
@@ -900,7 +900,7 @@ def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
 
     NON-VACUITY: the refusal must be about the *declaration*, so the same inputs are required
     to go through under ``method="exact"`` and return exactly what the default returns.  The
-    match string pins the wave, so a future re-add cannot quietly reuse the message.
+    match string pins the removal notice, so a future re-add cannot quietly reuse the message.
     """
     gen = torch.Generator().manual_seed(22)
     a = torch.randn(64, 2, generator=gen, dtype=torch.float64)
@@ -925,19 +925,19 @@ def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
 #
 # NOTE: the two halves of ``SDESolver._check_bm_span`` live in different files -- this one
 # here, ``test_integrating_past_the_brownian_span_is_rejected`` in ``tests/test_selfchecks.py``
-# -- because of the file-ownership split in v0.7.  The split has since lifted and the move
-# was CONSIDERED AND DECLINED at the close of the wave: relocating two passing, non-vacuous
-# tests plus the ``_rig`` helper is a large diff with no behavioural change, and both halves
-# are reachable from either end by their shared message, ``grep -rn "Brownian path is defined
-# on" tests/``.  Each docstring names the other, which is what the pairing actually needs.
+# -- for historical reasons.  Moving them was considered and declined: relocating two
+# passing, non-vacuous tests plus the ``_rig`` helper is a diff with no behavioural change,
+# and both halves are reachable from either end by their shared message, ``grep -rn
+# "Brownian path is defined on" tests/``.  Each docstring names the other, which is what the
+# pairing actually needs.
 # Move them only if that file is being restructured for some other reason.
 
 
 def test_a_grid_starting_before_the_brownian_span_is_rejected() -> None:
     """``SDESolver._check_bm_span`` is two-sided: a ``ts`` starting *before* ``bm`` also raises.
 
-    ``test_integrating_past_the_brownian_span_is_rejected`` (in ``tests/test_selfchecks.py``,
-    not ``test_solver_order.py`` as this line said until the close of v0.7) covers
+    ``test_integrating_past_the_brownian_span_is_rejected`` (in ``tests/test_selfchecks.py``)
+    covers
     ``t1 > bm._end``.  The ``t0 < bm._start`` half had no test at all, so deleting it from the
     guard left the suite green -- and the failure it admits is the same one, only at the other
     end: torchsde does not raise on an out-of-span query, it **warns once and clamps**, so a

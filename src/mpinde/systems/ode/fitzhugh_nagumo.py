@@ -1,6 +1,6 @@
 """FitzHugh-Nagumo: deterministic relaxation oscillator / excitable-medium ODE baseline.
 
-Paper section: §5 (testbed ladder -- deterministic systems; the deterministic skeleton of
+Spec section: §5 (testbed ladder -- deterministic systems; the deterministic skeleton of
 the Tier-4 stochastic limit cycle) / §7 (``systems/ode/``).
 
 The system (FitzHugh, *Biophys. J.* 1(6):445-466, 1961; Nagumo, Arimoto & Yoshizawa,
@@ -44,7 +44,7 @@ from __future__ import annotations
 import torch
 from torch import Tensor
 
-from mpinde.systems.base import BaseSystem
+from mpinde.core.protocols import BaseSystem
 
 __all__ = ["FitzHughNagumo"]
 

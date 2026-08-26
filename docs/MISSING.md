@@ -14,9 +14,9 @@ that did not run is reported as not run, never filled.
    shipped checkpoints (`results/derived/six_axis/`, 32 ICs × 128 paths, t_long = 30) and are in the
    paper as a confirmatory table; they were not part of the preregistration, the learned
    barrier behind the MFPT finding was not measured directly, and the signature-kernel score
-   (`metrics.distributional.signature_kernel_score`) is unimplemented (no PyPI dependency).
+   is not implemented (design decision D2: sigkernel has no PyPI release).
 3. **External baselines** registered in `docs/overview.md` (SPINODE, latent SDE, SDE-GAN,
-   signature-kernel SDE, structured oracle) — unimplemented. The 2×2 ablation cells are the only
+   signature-kernel SDE, structured oracle) are unimplemented. The 2×2 ablation cells are the only
    comparison.
 4. **Other testbeds at paper grade.** Only the Tier-1 double well is reported; the chemical
    Langevin (Brusselator) pilot has no baselines and no shipped checkpoints.
@@ -28,8 +28,8 @@ that did not run is reported as not run, never filled.
    `scripts/build_jobs.py` regenerates the full 280-line file exactly, from the `argv`
    recorded in every shipped run's `meta.json` (`bash retrain.sh` runs it end to end), and
    REPRODUCE.md lists the equivalent job lines for every arm.
-7. **Internal working notes** (findings log, decisions log, results ledger, handoff notes,
-   pre-registration appendix) — these were the authors' lab notebook and are not anonymisable
+7. **Internal working notes** (findings log, decisions log, results ledger,
+   pre-registration appendix), which were the authors' lab notebook and are not anonymisable
    without rewriting; the published statements of the design are `docs/preregistration.md` and
    `docs/design-decisions.md`.
 

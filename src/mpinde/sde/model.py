@@ -1,6 +1,6 @@
 """The learnable object: ``dz = f_theta(z,t) dt + g_phi(z,t) dW_t``.
 
-Paper section: §3 (the target object and where the novelty lives), §4 F2 (variance
+Spec section: §3 (the target object), §4 F2 (variance
 collapse), §4 F3 (quadratic-variation initialisation), §4 F8 (diffusion parameterisation
 and the well-posedness guards), §2 Gate 2 (the sigma -> 0 deterministic limit).
 
@@ -33,9 +33,9 @@ bite in this repository:
   is only the *attribute name* in ``torchsde.settings.METHODS`` and is rejected by
   ``sdeint`` for both ``sde_type`` values and all four Lévy settings -- see the
   "method-name trap" section of ``sde/solvers.py``.
-* The conversion itself is **not implemented here**: nothing in v0 needs to convert a
+* The conversion itself is **not implemented here**: nothing in this release converts a
   trained model between conventions, and an unused autograd Jacobian is an untested
-  Jacobian.  The formula above is what to implement if v1 needs it.
+  Jacobian.  The formula above is the one to implement if that changes.
 
 ===============================================================================
 CONVENTION -- WHICH WELL-POSEDNESS GUARD IS ACTIVE (§4 F8), AND WHAT IT COSTS.
@@ -77,9 +77,8 @@ REPRODUCIBILITY HAZARD -- measured, and it bites every caller of this class.
 
 ``torchsde.sdeint(model, z0, ts, ...)`` **without an explicit** ``bm=`` constructs its
 ``BrownianInterval`` with ``entropy=None``, i.e. from system randomness.  It does **not**
-read ``torch.manual_seed``.  Verified here: two calls in one process, each preceded by
-``torch.manual_seed(0)`` and a freshly seeded model, produced different terminal states
-(``[0.0752, -0.1498, ...]`` vs ``[-0.1425, 0.1004, ...]``).  So a run seeded through
+read ``torch.manual_seed`` (``tests/test_core.py::test_brownian_crn_and_stream_separation``
+pins the seeded path).  So a run seeded through
 ``core.seeding.seed_everything`` is *still* irreproducible unless every integration passes a
 ``bm`` built by :meth:`~mpinde.core.seeding.SeedContext.brownian`.  That is also the only
 form under which CRN (§4 F6, §9) means anything.  Route integration through the solver
@@ -143,6 +142,8 @@ class DriftOnlySystem(BaseSystem):
 
 class MPINeuralSDE(BaseSystem):
     """Neural SDE ``dz = f_theta(z,t) dt + g_phi(z,t) dW_t`` (§3).
+
+    The paper calls this model MPINSDE; the code and the results/ tags use MPINeuralSDE.
 
     Composes the two blocks of ``core.nets`` and nothing else: the drift is
     :class:`~mpinde.core.nets.MLPField` -- literally the class the ODE stack uses, so the
@@ -390,7 +391,8 @@ class MPINeuralSDE(BaseSystem):
         The collapse floor is ``sqrt(D) * g_min`` for a diagonal head, **not** zero: the
         head cannot go below its floor, so "it stopped at 4.5e-3" with ``D=2,
         g_min=1e-3`` is a fully collapsed model, not a small residual noise level.
-        Compare against ``sqrt(D) * g_min``, never against 0.
+        Compare against :attr:`~mpinde.core.nets.DiffusionHead.collapse_floor`, never
+        against 0.
 
         ``z`` should be the states the run actually visits (the empirical occupation
         measure), not a fixed grid -- for a state-dependent ``g_phi`` this is an average

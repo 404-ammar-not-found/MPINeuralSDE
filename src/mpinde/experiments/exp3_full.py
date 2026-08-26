@@ -1,6 +1,6 @@
 r"""Experiment 3 -- run the full pre-registered §6 grid, resumably, under a spend ceiling.
 
-Paper section: §6 (the grid *is* the paper), §8.1 (every number traces to a run directory),
+Spec section: §6 (the grid *is* the paper), §8.1 (every number traces to a run directory),
 §8.7 (losing runs stay in the ledger), §9 (baseline sandbagging, oracle confusion).
 
 The enumeration lives in :mod:`mpinde.experiments.grid`; this module decides **what order it
@@ -9,7 +9,7 @@ runs in**, **how many run at once**, and **when to stop**.
 Execution order: the decisive cells first, deliberately
 =======================================================
 
-1,320 distinct runs will not all finish.  Something -- a crash, a spend ceiling, a decision
+1,340 distinct runs will not all finish.  Something -- a crash, a spend ceiling, a decision
 to change the objective -- stops the sweep partway, and the ordering decides what exists at
 that moment.  A naïve nested-loop order (testbed, physics, MIC, data loss, seed) finishes
 60% of every axis and supports **no claim at all**: the closure comparison needs the
@@ -202,8 +202,7 @@ _TERMINAL = ("ok", "raised:")
 
 #: Attribute names :func:`load_cost_model` will accept from ``experiments.costing`` for the
 #: per-run wall-clock estimate.  A callable is passed the :class:`RunConfig`; a scalar is
-#: used as-is.  Several names are accepted because that module is written by a different
-#: agent in the same wave; the *contract* is the value, not the spelling.
+#: used as-is.  Several names are accepted; the *contract* is the value, not the spelling.
 _SECONDS_ATTRS = (
     "seconds_per_run",
     "estimate_seconds",
@@ -421,7 +420,7 @@ def run_config(cell: Cell, *, device: str = "cpu", smoke_epochs: int | None = No
     The single place ``device`` and ``smoke_epochs`` are applied.  Both are ``CoreConfig``
     fields and therefore inside the hash, so if the resume filter and the worker built the
     config differently the filter would compute a hash no run directory ever carries and
-    **nothing would ever be skipped** -- a resumed 1,320-run sweep would silently start from
+    **nothing would ever be skipped** -- a resumed 1,340-run sweep would silently start from
     zero, at full cost, and look normal while doing it.  :func:`plan` and :func:`train_cell`
     both call this, which is what stops that from being possible.
     """
@@ -440,7 +439,7 @@ def stage_for(smoke_epochs: int | None) -> str:
     """The ledger stage a sweep's rows carry: ``"smoke"`` iff ``--smoke-epochs`` was given.
 
     A function rather than an expression at the ``open_run`` call site because the sense of
-    this condition is the whole claim: inverted, the graded 1,380-run grid is stamped
+    this condition is the whole claim: inverted, the graded 1,340-run grid is stamped
     ``smoke`` (and a 2-epoch smoke sweep is stamped ``final``) while every other artefact of
     both looks right, and a source-level "some stage= is passed" check cannot see it.  Here
     it is two assertions in ``tests/test_stage1_pipeline.py``.
@@ -505,25 +504,6 @@ class Plan:
     coverage: dict[str, Any] = field(default_factory=dict)
     device: str = "cpu"
     smoke_epochs: int | None = None
-
-    @property
-    def cells(self) -> list[Cell]:
-        """Every enumerated cell this plan considered -- the paper's table rows.
-
-        De-duplicated because ``include_unimplemented=True`` puts a blocked cell in *both*
-        :attr:`pending` and :attr:`blocked`, so a bare concatenation would double-count
-        exactly the cells the sweep cannot run.  ``len(plan().cells)`` is therefore the
-        enumeration size (1,400) under either setting, which is what
-        ``experiments.costing`` prices against; :attr:`pending` is the number that costs
-        money and is a different, smaller quantity.
-        """
-        out: list[Cell] = []
-        seen: set[Cell] = set()
-        for cell in (*self.pending, *self.done, *self.duplicates, *(c for c, _ in self.blocked)):
-            if cell not in seen:
-                seen.add(cell)
-                out.append(cell)
-        return out
 
 
 def terminal_hashes(runs_root: Path = RUNS_ROOT, *, retry_failed: bool = False) -> dict[str, str]:
@@ -653,7 +633,7 @@ def train_cell(
 ) -> dict[str, Any]:
     """Train exactly one cell, inside its own ledger run directory.
 
-    Runs in a worker process, so every import is local: the parent enumerates 1,400 configs
+    Runs in a worker process, so every import is local: the parent enumerates 1,420 configs
     without importing torch.
 
     ``f_phys`` is the ground-truth system itself, i.e. the exact generating drift.  That is
@@ -1384,7 +1364,7 @@ def _selfcheck() -> None:
         assert f"£{expect_h * 2.5:.2f}" in priced, priced
 
     print(
-        f"exp3: {len(cells)} enumerated, 1320 distinct, band-0 head = {len(head)} closure runs; "
+        f"exp3: {len(cells)} enumerated, 1340 distinct, band-0 head = {len(head)} closure runs; "
         f"resume/dedup/cost-honesty checks pass"
     )
 
@@ -1392,12 +1372,9 @@ def _selfcheck() -> None:
 def _check_evaluation() -> None:
     """Assert the evaluation seam, the resume rule and the §9 baseline gate.
 
-    A separate function from :func:`_selfcheck`, deliberately: ``tests/test_selfchecks.py``
-    pins the *exact* ``assert`` count of every block it discovers by the names ``_selfcheck``
-    and ``_selftest``, and that file belongs to another agent this wave -- so new assertions
-    inside ``_selfcheck`` would fail the gate the moment they landed.  This block is invoked
-    from the same ``__main__`` the gate already runs, so its exit status still counts.  Merge
-    it into ``_selfcheck`` and re-measure the floor when ``tests/`` is next open.
+    Runnable check, invoked from this module's ``__main__`` so ``tests/test_selfchecks.py``
+    executes it.  Not named ``_selfcheck``: that file pins per-block assert counts
+    (``_RUNNABLE``).
     """
     import ast
     import inspect
@@ -1416,7 +1393,7 @@ def _check_evaluation() -> None:
     }
     assert "evaluate_run" in called, (
         f"train_cell no longer calls evaluate_run (calls: {sorted(called)}). The grid would "
-        "train 1,320 configurations and produce no six-axis row for any of them."
+        "train 1,340 configurations and produce no six-axis row for any of them."
     )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -1478,7 +1455,7 @@ def _check_evaluation() -> None:
         # 3,000-epoch, 80-cell sweep from a *self-check* -- measured as `python -m
         # mpinde.experiments.exp3_full` hung at 0% CPU in the parent with a live process
         # pool, i.e. a registered gate silently spending the compute budget.  A property of
-        # the argument, not of the wave, is what makes that unreachable.
+        # the argument is what makes that unreachable.
         gate_only = replace(work, pending=[])
         summary = run(
             gate_only, cost=CostModel(workers=1), budget_hours=1.0, allow_missing_baselines=True

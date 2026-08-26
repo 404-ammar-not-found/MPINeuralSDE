@@ -1,6 +1,6 @@
 r"""Loss-term weighting: how the composite objective's ``lambda`` are set and reported.
 
-Paper section: §7 (``core/weighting.py``), §4 F7 (the published weights do not transfer).
+Spec section: §7 (``core/weighting.py``), §4 F7 (the published weights do not transfer).
 
 ===============================================================================
 WHY ``lambda_phys = 10`` IS MEANINGLESS IN THE STOCHASTIC STACK
@@ -114,7 +114,8 @@ class Weighting(nn.Module, ABC):
     result for :meth:`effective`.
     """
 
-    #: Short identifier recorded in the run's config / ledger row.
+    #: Display name for repr/logging only; the run config records the strategy separately
+    #: (``cfg.sde.weighting``).
     name: str = "weighting"
 
     def __init__(self, names: Sequence[str]) -> None:
@@ -221,8 +222,8 @@ class FixedWeights(Weighting):
 #: **This was previously masked.** With ``reg`` in the balancer the L1 collapse kept the
 #: weights small enough that the physics residual never became small enough to uncork
 #: ``lambda_phys``; the first fix removed that accidental damping and exposed this.  The same
-#: degeneracy is already on record for the coupling term at ``lambda_coupling = 1.6e7``
-#: (``HANDOFF.md`` §9.3), so it is a property of the scheme, not of one term.
+#: degeneracy is already on record for the coupling term at ``lambda_coupling = 1.6e7``,
+#: so it is a property of the scheme, not of one term.
 #:
 #: ``1e3`` is the bound, not an optimum: a term weighted a thousand times the reference is
 #: already saturated, and beyond that the balancer is amplifying the noise of a satisfied

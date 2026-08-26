@@ -1,6 +1,6 @@
 r"""Experiment 2 -- the go/no-go pilot.  Its job is to say *don't spend the money*.
 
-Paper sections: §4 F2 (variance collapse), §6 (the ablation grid is the paper), §8.3
+Spec sections: §4 F2 (variance collapse), §6 (the ablation grid is the paper), §8.3
 (test-set hygiene), §8.4 (>= 5 seeds), §8.5 (Monte-Carlo error), §8.7 (losing runs stay in
 the ledger).  The statistics live in :mod:`mpinde.experiments.power`; this module runs the
 training and assembles the verdict.
@@ -24,11 +24,11 @@ spread, the Monte-Carlo error (separately -- §8.5), the exact permutation p-val
 seed count the full run would need.  If that count is far above five, the §6 design cannot
 succeed as written and the honest move is to change the design, not to run it.
 
-**(c) Does the drift-diffusion coupling head do anything?** (§3 -- the actual novelty.)
-Needs Tier 3, where the CLE gives the coupling a hard analytic target.  See
-:func:`coupling_probe`: as of this writing the probe **cannot run**, for two independent
-structural reasons it reports rather than works around, and the pilot downgrades any
-``GO`` to ``CONDITIONAL`` because the headline claim is untested.
+**(c) Does the drift-diffusion coupling head do anything?** (§3.)  Needs Tier 3, where
+the CLE gives the coupling a hard analytic target; :func:`coupling_probe` trains both arms
+and P3 is decided on axis 1 (axis 5 is won by construction, see
+:func:`_cle_residual_score`).  If the probe cannot run, P3 is ``unavailable`` and any
+``GO`` is downgraded to ``CONDITIONAL``.
 
 The decision rule is docs/preregistration.md P1-P6, and nothing else
 ==================================================================
@@ -256,22 +256,6 @@ ALLOWED_DIVERGENCES: frozenset[str] = frozenset(
 #: value misprices the run it is gating.
 _GRID_LOCKED: tuple[str, ...] = ("mic_batch", "t1", "dt", "dt_obs", "lr")
 
-#: Seed and IC stream of the pilot's validation set (§8.3), now owned by
-#: :mod:`mpinde.core.seeding`: the pilot draws the *project's* validation split rather than a
-#: private one, and the reported test split is a different master seed that nothing can reach
-#: without a claim (``core.ledger.claim_test_eval``).  Kept under the old names because the
-#: ledger prose refers to them.  The stream names changed with the move, so pilot scores
-#: measured before 2026-07-27 are not comparable with ones measured after it.
-VAL_IC_SEED = SPLIT_SEEDS["val"]
-VAL_IC_STREAM = split_stream("val", "ic")
-
-#: Tier-1 initial-condition box half-width, **read from the grid** rather than restated.  The
-#: measurement behind it -- the cubic drift diverges the *reference* simulation from a large
-#: ``|x_1 + x_2|``, §4 F12 -- lives in :class:`mpinde.experiments.grid.Testbed`; a second copy
-#: here would be a second thing to get wrong, and a pilot whose ICs are not the grid's ICs is
-#: scoring a different problem.
-IC_BOX = float(TIER1.ic_high[0])
-
 #: The cell rule P1 is about.  P1 names ``collapse_verdict(...).collapsed`` **on the
 #: MPINeuralSDE cell**, not on any cell: a plain ``NeuralSDE`` losing its diffusion is a
 #: fact about the baseline, and Experiment 1 has already recorded exactly that (F2 fired on
@@ -312,8 +296,8 @@ class PilotSpec:
         mic_batch: ICs resampled per training epoch.
         n_ics: validation ICs the score is averaged over.
         n_paths: Monte-Carlo paths per validation IC, per ensemble.
-        t1, dt, dt_obs: time grid.  ``dt`` is the Euler-Maruyama step; see :data:`IC_BOX`
-            for why it is not free.
+        t1, dt, dt_obs: time grid.  ``dt`` is the Euler-Maruyama step; see
+            :class:`~mpinde.experiments.grid.Testbed` for why the Tier-1 box is not free.
         lr: Adam learning rate.  §4 F7: the published ODE ``3e-3`` does not transfer.
         device: torch device string.  Note ``float64`` is unavailable on MPS, so a run
             there is float32 only.
@@ -695,7 +679,7 @@ def pilot_cell(cell: str, seed: int, *, tier: int = 1, anchor: str | None = None
     The pilot does not define a treatment; it *borrows* one.  Everything about what is
     optimised -- data loss, continuity form, physics anchor, lambda strategy, IC curriculum,
     batch size, architecture -- comes from :meth:`mpinde.experiments.grid.Cell.config`, so
-    when another agent implements ``em_nll`` or changes ``weighting``, the pilot follows with
+    when ``em_nll`` lands or ``weighting`` changes, the pilot follows with
     no edit here and cannot fall out of step.
 
     Args:
@@ -1009,7 +993,7 @@ def _axes_3ab(
     """Axis 3a (MFPT relative error) and axis 3b (entropy-production error) for one run.
 
     Rule P4 needs metrics **no training loss sees** (§9 metric gaming), and 3a/3b are the two
-    the prereg names.  Both are taken from :func:`mpinde.experiments.exp1_sanity.
+    the prereg names.  Both are taken from :func:`mpinde.experiments.evaluation.
     six_axis_report` rather than reimplemented: it already carries the ``level_target``
     continuity correction that is worth up to 24% on the MFPT estimator, the exact
     ``system.entropy_production_rate()`` target, and the delta-method error propagation for
@@ -2033,7 +2017,7 @@ def _rule_selftest() -> None:
 
     The decision rule is a pure function of measurements, so it is tested as one.  A pilot
     whose rule is only ever exercised by whatever the training happened to produce is a
-    rule with untested branches, which is how P4 and P5 came to be absent for a whole wave.
+    rule with untested branches, which is how P4 and P5 came to be absent for weeks.
     """
     spec = PilotSpec(epochs=12, seeds=(0, 1, 2))
     clean = {"value": 0.0, "mc_stderr": 1e-9}

@@ -1,6 +1,8 @@
-"""Runners for the pre-registered tables and figures (§6, §7).
+"""Registered programme, not the paper's configuration (that is configs/extrapolation.py
++ scripts/run_extrapolation.py).
 
-Numbers enter the paper only through generated tables (§7), never by hand (§8.1).
+The §n references follow the internal specification, not the paper; see the legend in
+mpinde/__init__.py.
 """
 
 __all__: list[str] = []

@@ -433,5 +433,6 @@ def test_t5_t6_weighting_rule_and_architecture_constants_from_shipped_configs() 
     assert (core["t1"], core["dt"], core["dt_obs"], core["epochs"], core["mic_batch"],
             core["mic_num_segments"]) == (10.0, 0.01, 0.1, 3000, 64, 4)
     assert sde["data_loss"] == "em_nll" and sde["continuity_loss"] == "lna"
-    phys_cfg = json.loads(next(RESULTS.glob("extrap/extrap.NeuralSDE+phys-*/config.json")).read_text())
+    phys_run = next(RESULTS.glob("extrap/extrap.NeuralSDE+phys-*/config.json"))
+    phys_cfg = json.loads(phys_run.read_text())
     assert phys_cfg["sde"]["physics_anchor"] == "drift"

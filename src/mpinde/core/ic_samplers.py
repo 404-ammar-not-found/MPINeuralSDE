@@ -1,6 +1,6 @@
 """Initial-condition distributions for MIC multiple shooting, shared by the ODE and SDE stacks.
 
-Paper section: §7 (``core/ic_samplers.py``), §2 (the published ODE MIC sampler), §4 F10
+Spec section: §7 (``core/ic_samplers.py``), §2 (the published ODE MIC sampler), §4 F10
 (what changes about IC sampling once the dynamics are stochastic).
 
 ===============================================================================
@@ -22,20 +22,20 @@ Two correct statements that pull in opposite directions:
    the states every reported metric integrates over, and for a bistable system the mass
    ratio between "inside a well" and "far outside both wells" is exponential in ``1/sigma^2``.
 
-These cannot both be maximised.  The honest resolution is empirical, so this module
-**exposes both ends and the interpolation between them and resolves nothing**:
+These cannot both be maximised, so this module exposes both ends and the interpolation
+between them:
 
 * :class:`UniformSampler` / :class:`MICSampler` -- broad, invariant-measure-blind (end 1).
 * :class:`OccupationMeasureSampler` -- draws ICs from the empirical occupation measure of
   simulated paths, i.e. exactly where the process goes (end 2).
-* :class:`AnnealedSampler` -- broad early, invariant-measure-weighted late; the schedule is
-  the knob and its shape is a Wave-1 measurement, not a claim made here.
+* :class:`AnnealedSampler` -- broad early, invariant-measure-weighted late.
 
-v1 measures which wins on the §6 axes.  Note the outcome is *not* obviously "end 2":
-§5 Tier 1 explicitly asks whether MIC recovers the second well when training data is
+Every reported run uses :class:`UniformSampler` (``sde/train.py`` builds it for
+``ic_sampler="uniform"``); the occupation and annealed samplers are implemented and tested
+but not exercised by the paper.  Note the outcome of that comparison is *not* obviously
+"end 2": §5 Tier 1 asks whether MIC recovers the second well when training data is
 confined to the first, and an occupation-measure sampler built from single-well data
-cannot propose ICs in the other well at all.  That failure mode is the point of the
-comparison.
+cannot propose ICs in the other well at all.
 
 ===============================================================================
 CONVENTIONS
@@ -132,7 +132,8 @@ class ICSampler(ABC):
     failure three frames into a training loop.
     """
 
-    #: Short identifier recorded in the run's config / ledger row.
+    #: Display name for repr/logging only; the run config records the strategy separately
+    #: (``cfg.core.ic_sampler``).
     name: str = "ic_sampler"
 
     @abstractmethod
@@ -379,7 +380,7 @@ class AnnealedSampler(ICSampler):
     model -- a self-confirming loop with no mechanism for discovering a missed mode.  Broad
     coverage first breaks the loop; concentration later buys accuracy where it is scored.
     That is an argument, not a result: the schedule shape, and whether annealing beats
-    either endpoint, is a Wave-1 measurement.
+    either endpoint, is not measured here.
 
     Args:
         broad: sampler used at ``progress = 0`` (typically :class:`MICSampler`).

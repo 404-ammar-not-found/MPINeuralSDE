@@ -1,6 +1,6 @@
 """Training loop for the five ODE methods (§2) -- a baseline, not a research target.
 
-Paper section: §2 (the published method and its five variants), §6 (required baselines),
+Spec section: §2 (the published method and its five variants), §6 (required baselines),
 §2 Gate 2 (the ``sigma -> 0`` reference).
 
 **Do not tune this and do not try to reproduce the published table.**  §0 is explicit that

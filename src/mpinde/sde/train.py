@@ -1,6 +1,6 @@
 r"""Training loop for the four neural SDE methods, and the §4 F2 collapse instrument.
 
-Paper section: §3 (the contribution), §4 F2 (variance collapse -- *"the most likely single
+Spec section: §3 (the contribution), §4 F2 (variance collapse -- *"the most likely single
 point of failure"*), §4 F3 (quadratic-variation initialisation), §4 F6 (gradient SNR),
 §4 F7 (the ODE-tuned lambdas do not transfer), §4 F10 (IC sampling), §8.1 (every number
 traces to a run directory).
@@ -24,8 +24,8 @@ THE F2 DIAGNOSTIC IS STRUCTURAL HERE, NOT A CALLER'S RESPONSIBILITY.
 ===============================================================================
 
 §4 F2: *"Mandatory diagnostic in every run: log ``E||g_phi||`` per epoch.  Monotone decay
-toward zero is F2."*  ``RESULTS_LEDGER.md`` calls ``g_norm_trajectory`` mandatory in every
-run.  Three things here make that impossible to forget rather than merely documented:
+toward zero is F2."*  Three things here make that impossible to forget rather than merely
+documented:
 
 1. :attr:`SDETrainResult.g_norm_trajectory` is a **required** field with no default, so no
    result object exists without one.
@@ -73,12 +73,9 @@ Implemented: ``data_loss in {"pathwise_mse", "em_nll", "ozaki"}``, ``continuity_
 {"pointwise", "lna", "lna_boundary"}``, ``physics_anchor in {"drift", "drift_diffusion"}``.
 Every other level named in ``SDEConfig`` raises :class:`NotImplementedError` naming the module
 it will live in rather than substituting a loss the config did not ask for.  A silent
-substitution here would make every ledger row a lie about which objective produced it -- and
-*being in the implemented tuple is not the same as being wired*: until 2026-07-29
-``"drift_diffusion"`` and ``"lna_boundary"`` were both listed as implemented
-while :func:`train` built the ``"drift"`` and ``"lna"`` objectives for them, so the two arms
-differed in nothing but their run directory.  A level enters ``_IMPLEMENTED`` only with a test
-that reads what was *built*.
+substitution here would make every ledger row a lie about which objective produced it, and
+being in the implemented tuple is not the same as being wired: a level enters
+``_IMPLEMENTED`` only with a test that reads what was *built* (``tests/test_sde_losses.py``).
 
 Three hazards that come with the new levels and are **not** solved by wiring them up:
 
@@ -153,7 +150,8 @@ __all__ = [
     "train",
 ]
 
-#: The four neural methods (``RESULTS_LEDGER.md`` Table-1 ``method`` vocabulary).
+#: The four cells of the paper's 2x2 (``configs/extrapolation.py::CELLS``; results/ shard tags
+#: use the same strings; the paper's name MPINSDE is the code/results tag MPINeuralSDE).
 #: ``Structured`` is deliberately absent: it is the §2 ODE oracle, and there is no
 #: known-functional-form diffusion to give it an SDE counterpart.
 METHODS: tuple[str, ...] = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
@@ -264,26 +262,13 @@ def coupling_refusal(system: BaseSystem) -> str:
     second source of truth, and its failure mode is §9 baseline sandbagging -- **a cell
     reported as runnable that raises on the first epoch**.
 
-    That was the state before this existed.  Measured 2026-07-29 across the four §5 testbeds
-    at ``physics_anchor="drift_diffusion"``, every one of which ``Cell.impl()`` called
-    IMPLEMENTED:
-
-    ===================================  ===================================================
-    testbed                              ``train()``
-    ===================================  ===================================================
-    Tier 1 ``double_well_2d``            runs
-    Tier 2 ``double_well_multiplicative``  ``NotImplementedError`` -- **correct and deliberate**
-    Tier 3 ``brusselator_cle``           runs (``D = 2, R = 4``; was ``schlogl_cle`` until
-                                         docs/design-decisions.md D16, and blocked before that on
-                                         the channel count)
-    Tier 4 ``stochastic_van_der_pol``    ``ValueError`` -- FDT target ``diag(0, 0.09)``
-    ===================================  ===================================================
-
-    Tier 4 is the one worth stating: ``StochasticVanDerPol`` defaults ``sigma_q = 0.0``, so
-    its *constant* ``g g^T`` is rank 1, ``log det`` of it is ``-inf`` and the log-determinant
-    divergence is undefined.  ``_build_coupling``'s constant-``g`` probe passes and the
-    refusal comes one layer down out of ``FluctuationDissipation``.  Both refusals are right;
-    what was wrong was that neither was visible until an epoch had been paid for.
+    Of the four §5 testbeds, Tiers 1 and 3 admit a coupling.  Tier 2 is refused by
+    :func:`_build_coupling` (state-dependent noise, no stoichiometry) and Tier 4 one layer
+    down by :class:`~mpinde.sde.losses.physics.FluctuationDissipation` (``sigma_q = 0``
+    makes its constant ``g g^T`` rank 1, so the log-determinant divergence is undefined).
+    Both refusals are correct; this function surfaces them before an epoch is paid for.
+    Pinned by ``tests/test_physics_anchors.py::
+    test_coupling_refusal_agrees_with_train_on_every_registered_testbed``.
 
     The probe is seed-independent -- it asks whether ``g`` varies with ``z``, not what it is
     -- so this constructs its own :class:`~mpinde.core.seeding.SeedContext` rather than
@@ -313,7 +298,8 @@ class CollapseVerdict:
         fall_stderr: standard error of ``fall`` (see :func:`collapse_verdict`).
         rho: Spearman rank correlation of the curve against epoch index.
         rho_stderr: ``1/sqrt(n-1)``, the null standard deviation of ``rho``.
-        floor: ``sqrt(D) * g_min``, the value a fully collapsed head reports.
+        floor: ``sqrt(min(D, M)) * g_min`` (``DiffusionHead.collapse_floor``), the value a
+            fully collapsed head reports.
         tail_over_floor: ``tail / floor``.  **1.0 means the head is sitting on its floor.**
         half_lives: :math:`\log_2\frac{H - \varphi}{T - \varphi}` -- how many halvings of
             the excess over the floor the run got through.  ``>= 1`` is the magnitude test.
@@ -378,7 +364,7 @@ def collapse_verdict(
 
     **The criterion.**  Let :math:`a_0,\dots,a_{n-1}` be the per-epoch curve, :math:`w` the
     window, :math:`H` the mean of the first :math:`w` entries, :math:`T` the mean of the last
-    :math:`w`, and :math:`\varphi = \sqrt{D}\,g_{\min}` the floor.  The verdict is
+    :math:`w`, and :math:`\varphi = \sqrt{\min(D, M)}\,g_{\min}` the floor  The verdict is
     ``collapsed`` iff *all three* of
 
     .. math::
@@ -419,7 +405,8 @@ def collapse_verdict(
     Args:
         trace: the per-epoch curve, ``>= 6`` entries (``w >= 3`` at each end, so each
             window admits a sample variance).
-        floor: ``sqrt(D) * g_min`` for the model that produced ``trace``.
+        floor: ``DiffusionHead.collapse_floor`` (``sqrt(min(D, M)) * g_min``) of the model
+            that produced ``trace``.
         window: ``w``; default ``max(3, n // 10)``, i.e. a tenth of the run at each end.
         z: significance level for tests (i) and (ii), as a normal quantile.
 
@@ -427,7 +414,7 @@ def collapse_verdict(
         :class:`CollapseVerdict`.
     """
     if floor <= 0.0:
-        raise ValueError(f"floor must be > 0 (it is sqrt(D)*g_min), got {floor}")
+        raise ValueError(f"floor must be > 0 (it is sqrt(min(D, M)) * g_min), got {floor}")
     x = torch.as_tensor(list(trace), dtype=torch.float64)
     if x.ndim != 1:
         raise ValueError(f"trace must be 1-D, got shape {tuple(x.shape)}")
@@ -495,7 +482,8 @@ class SDETrainResult:
         n_nonfinite_skipped: epochs rolled back for a non-finite loss or gradient.
         qv_baseline: the ``g_phi`` baseline installed from realised quadratic variation
             (§4 F3), per component; empty when ``qv_init=False``.
-        grad_snr: ``(epoch, snr, signal_norm, noise_norm)`` per measurement (§4 F6).
+        grad_snr: one dict per §4 F6 measurement with keys ``epoch``, ``snr``,
+            ``signal_norm``, ``noise_norm``, ``n_samples`` (also written to ``grad_snr.json``).
     """
 
     model: MPINeuralSDE
@@ -524,9 +512,9 @@ class SDETrainResult:
 # Objective assembly
 # ---------------------------------------------------------------------------
 
-#: ``cfg.sde.*`` strings this module implements, and the Wave-1 module each missing one
-#: belongs in.  Raising with this map beats defaulting: a substituted loss would make the
-#: ledger row describe an objective that was never run.
+#: ``cfg.sde.*`` levels this module does not implement, each with the module it would belong
+#: in, followed by the ones it does.  Raising with this map beats defaulting: a substituted
+#: loss would make the ledger row describe an objective that was never run.
 _NOT_IMPLEMENTED = {
     "data_loss": {
         "sig_kernel": "the signature-kernel scoring rule (§4 F1) -- sde/losses/data_.py",
@@ -560,21 +548,17 @@ def _check_implemented(field_name: str, value: str) -> None:
         else f"{value!r} is not a known {field_name}."
     )
     raise NotImplementedError(
-        f"cfg.sde.{field_name}={value!r}: {detail} v0 implements only "
+        f"cfg.sde.{field_name}={value!r}: {detail} Implemented: "
         f"{_IMPLEMENTED[field_name]}. Set the config field explicitly rather than expecting "
         "a substitute -- a silently swapped objective makes the ledger row wrong (§8.1)."
     )
 
 
-#: Loss terms held at a FIXED lambda even under an adaptive weighting, mapped to the
-#: `SDEConfig` field that supplies it.  A *regulariser* -- a term whose job is to be small
-#: relative to the objective -- must not be gradient-balanced against the objective, because
-#: balancing means "make this matter as much as the data" and that is the opposite of what a
-#: 1e-5 coefficient is for.  See `core.weighting.PinnedTerms` for the 17x measurement.
-#:
-#: `phys`, `cont` and `coupling` are deliberately NOT here: those are genuine objectives whose
-#: scale relative to a likelihood is unknown, which is the whole of §4 F7 and the reason the
-#: adaptive strategies exist at all.
+#: Terms that may be held at a fixed lambda under an adaptive weighting, mapped to the
+#: ``SDEConfig`` field supplying it.  ``reg`` is pinned by default
+#: (``core.weighting.PinnedTerms`` has the 17x measurement); ``phys`` is pinned by the paper's
+#: ``--weighting pinned_phys`` (``configs/extrapolation.py``); ``cont`` and ``coupling`` are
+#: pinnable but no shipped arm pins them.
 _PINNED_TERMS: dict[str, str] = {
     "reg": "lambda_reg",
     "phys": "lambda_phys",
@@ -608,8 +592,7 @@ def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
                 "lambda_diff_coupling=0.0 (the SDEConfig default): the coupling residual "
                 "would be built, evaluated and multiplied by zero, so the arm would differ "
                 "from physics_anchor='drift' in nothing but its run directory. Set "
-                "lambda_diff_coupling > 0, or use an adaptive weighting -- §3's whole claim "
-                "is that this term does something, and an inert knob cannot show it."
+                "lambda_diff_coupling > 0, or use an adaptive weighting."
             )
         return FixedWeights({k: weights[k] for k in names})
     # The L1 penalty is PINNED at `lambda_reg`, never adaptively balanced -- see
@@ -632,21 +615,18 @@ def _build_weighting(cfg: RunConfig, names: tuple[str, ...]) -> Weighting:
         # the honest description of what is happening, rather than a balancer over one term.
         return FixedWeights(pinned)
 
-    inner: Weighting
     if name == "gradnorm":
-        inner = GradNormBalancer(adaptive, ref="data")
+        inner: Weighting = GradNormBalancer(adaptive, ref="data")
     elif name == "ntk":
         inner = NTKBalancer(adaptive)
     elif name == "uncertainty":
         inner = UncertaintyWeights(adaptive)
     else:
-        inner = None  # type: ignore[assignment]
-    if inner is not None:
-        return PinnedTerms(inner, pinned) if pinned else inner
-    raise ValueError(
-        f"cfg.sde.weighting={name!r} must be one of ('fixed', 'gradnorm', 'ntk', "
-        "'uncertainty') -- see core/weighting.py"
-    )
+        raise ValueError(
+            f"cfg.sde.weighting={name!r} must be one of ('fixed', 'gradnorm', 'ntk', "
+            "'uncertainty') -- see core/weighting.py"
+        )
+    return PinnedTerms(inner, pinned) if pinned else inner
 
 
 # ---------------------------------------------------------------------------
@@ -743,7 +723,7 @@ def _terms(
     data_loss: PathwiseMSE | EulerMaruyamaNLL | LocalLinearizationNLL,
     cont_loss: PointwiseContinuity | LNAContinuity | None,
     phys_loss: DriftResidual | None,
-    coupling_loss: FluctuationDissipation | CLEConsistency | None = None,
+    coupling_loss: CouplingLoss | None = None,
     phys_colloc: tuple[float, torch.Generator] | None = None,
 ) -> dict[str, Tensor]:
     """One forward pass: ground truth, model rollout *if anything needs it*, and every term.
@@ -783,12 +763,9 @@ def _terms(
     *inside itself* (:class:`~mpinde.sde.losses.continuity.LNABoundaryContinuity`, which is
     handed ``n_segments`` at construction).  That is deliberate: it makes the two levels
     interchangeable at this call site, so neither can be wired up with different coverage by
-    accident.  The coverage is the term's entire data content and nothing else here pins it --
-    ``cont_loss(..., gt[:2], lag)`` scores one observation interval out of ``n_obs - 1``, is a
-    completely different objective -- measured 2026-07-29 at the first call of the smoke config
-    of ``tests/test_sde_losses.py``, ``-0.961454`` nats over the whole grid against ``-0.524542``
-    over the first interval -- and survived the whole 394-test suite until
-    ``tests/test_sde_losses.py::test_lna_continuity_covers_every_observation_interval``.
+    accident.  The coverage is the term's entire data content (``cont_loss(..., gt[:2], lag)``
+    would score one observation interval out of ``n_obs - 1``, a different objective); pinned
+    by ``tests/test_sde_losses.py::test_lna_continuity_covers_every_observation_interval``.
 
     Under ``lna`` the continuity term is **interval-wise** (Zimmer & Sahle): ``m`` and ``P``
     are re-anchored at every observation and the log densities are summed over the ``dt_obs``
@@ -922,9 +899,9 @@ def train(
             which the drift/diffusion identifiability trade-off can fail, at the cost of one
             simulated batch.  The installed baseline is logged, since it differs from the raw
             estimate exactly when a component showed no noise.
-        snr_every: measure the §4 F6 gradient SNR every ``k`` epochs; default
-            ``max(1, epochs // 10)`` (11 measurements a run, each ``snr_samples`` extra
-            rollouts).  ``0`` disables it and records that choice in the history.
+        snr_every: measure the §4 F6 gradient SNR every ``k`` epochs (default
+            ``max(1, epochs // 10)``, i.e. about 10 per run, each costing ``snr_samples``
+            extra rollouts); ``0`` disables it.
         snr_samples: independent gradient draws per SNR measurement (>= 2).
         g_norm_points: size of the fixed state set the F2 curve is measured on.
 
@@ -1046,8 +1023,7 @@ def train(
         data_loss = EulerMaruyamaNLL(dt=dt_grid)
     # Three continuity levels, three branches.  An `else LNAContinuity(...)` fallback would
     # make continuity_loss="lna_boundary" *train the interval-wise term* while the config
-    # hash, the run directory and the ledger row all said otherwise (§8.1) -- which is what
-    # this branch replaced on 2026-07-29.
+    # hash, the run directory and the ledger row all said otherwise (§8.1).
     cont_loss: PointwiseContinuity | LNAContinuity | None = None
     if use_mic:
         if sde.continuity_loss == "pointwise":
@@ -1077,7 +1053,7 @@ def train(
             f"coupling= was given but method={method!r} / physics_anchor="
             f"{sde.physics_anchor!r} carries no coupling term, so it would be built and "
             "never evaluated. Accepting it silently is how a run that believes it tested "
-            "the §3 novelty lands in the ledger having tested nothing (§8.1)."
+            "the coupling lands in the ledger having tested nothing (§8.1)."
         )
     coupling_loss = (
         (coupling if coupling is not None else _build_coupling(system, ctx))

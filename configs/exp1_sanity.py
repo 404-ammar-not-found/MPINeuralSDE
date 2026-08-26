@@ -1,6 +1,6 @@
 r"""Experiment 1 -- the sanity configuration.  Pre-registered here, nothing hardcoded in code.
 
-Paper section: §5 Tier 1 (2D coupled double well, the primary testbed), §6 (the six axes),
+Spec section: §5 Tier 1 (2D coupled double well, the primary testbed), §6 (the six axes),
 §8.1 (every number traces to a committed run directory), §8.2 (pre-register before comparing).
 
 WHAT THIS CONFIGURATION IS FOR, AND WHAT IT IS NOT
@@ -46,17 +46,19 @@ Every deviation from the :mod:`mpinde.core.config` defaults is a constraint, not
     ODE net uses ``clamp``; the SDE stack should not inherit it.
 
 ``core.lr = 3e-3``, ``core.epochs = 60``
-    ``lr`` is the published ODE value, which transfers because the Wave-0 data loss is
+    ``lr`` is the published ODE value, which transfers because the exp-1 data loss is
     pathwise MSE (the §4 F7 warning is about likelihood-scale objectives).  60 epochs is a
     **cost probe**, chosen so that ``collapse_verdict`` has its minimum 6 epochs many times
     over and so a run finishes in seconds.  It is not a converged budget and no claim here
     depends on convergence.
 
 ``sde.data_loss = "pathwise_mse"``, ``continuity_loss = "pointwise"``, ``physics_anchor = "drift"``
-    The only implemented Wave-0 objectives.  ``sde/train.py`` raises ``NotImplementedError``
-    rather than substituting for the config defaults (``em_nll`` / ``lna``), so naming them
-    here is mandatory, not stylistic.  Pathwise MSE is admissible only under declared common
-    random numbers (§4 F1), which ``sde.crn = True`` supplies and ``PathwiseMSE`` enforces.
+    The cheapest implemented objectives, chosen for a cost probe; the paper trains under
+    ``em_nll`` / ``lna`` (``configs/extrapolation.py``).  ``sde/train.py`` raises
+    ``NotImplementedError`` rather than substituting for an unimplemented level, so the
+    objective named here is the one optimised.  Pathwise MSE is admissible only under
+    declared common random numbers (§4 F1), which ``sde.crn = True`` supplies and
+    ``PathwiseMSE`` enforces.
 
 ``sde.n_paths = 1``
     One Brownian path per IC per step.  The IC batch (``mic_batch = 64``) is where the Monte
@@ -77,7 +79,8 @@ Every deviation from the :mod:`mpinde.core.config` defaults is a constraint, not
 ``system: sigma = 0.5, circulation = 0.0``
     The **gradient** case.  Detailed balance holds, so the axis-3b entropy production rate
     has the exact known target ``0`` -- a two-sided check that costs nothing.  The
-    circulating perturbation (a known non-zero target) is a Wave-1 axis, not a sanity check.
+    circulating perturbation (a known non-zero target) is a registered-programme axis,
+    not a sanity check.
 """
 
 from __future__ import annotations
@@ -112,8 +115,7 @@ def build(method: str, seed: int, *, device: str = "cpu", epochs: int = 60) -> R
     Args:
         method: one of :data:`METHODS_EXP1`.
         seed: model-training seed; also names the run directory (``ledger.run_dir_for``).
-        device: ``"cpu"`` or ``"mps"``.  Note that ``"mps"`` currently raises inside
-            ``sde/train.py``.
+        device: ``"cpu"`` or ``"mps"``; mps is untested here.
         epochs: training budget.  Exposed because it is the one knob exp 1 sweeps to turn a
             wall-clock measurement into a per-epoch rate (Job B).
 

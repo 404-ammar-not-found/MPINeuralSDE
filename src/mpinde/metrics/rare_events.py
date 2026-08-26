@@ -1,6 +1,6 @@
 r"""Axis 3a -- rare events: mean first passage time, Kramers escape rate, committor.
 
-Paper section: §6 axis 3a, §5 Tier 1 (the 2D coupled double well), §9 ("metric gaming").
+Spec section: §6 axis 3a, §5 Tier 1 (the 2D coupled double well), §9 ("metric gaming").
 
 **Why these are the sharpest numbers in the paper.**  Every other axis is at least
 adjacent to something a loss function sees: CRPS is close to the data term, the invariant
@@ -82,7 +82,7 @@ NUMERICAL-CONVENTION NOTES.  All three bite; none is optional reading.
    "discretisation artefact" attack is exactly a re-run at finer ``dt``, and for this
    family of metrics it is not a formality.
 
-   Re-measured this session with the *monitoring* interval decoupled from the solver step
+   Re-measured with the *monitoring* interval decoupled from the solver step
    (Euler-Maruyama at ``dt_solver = 2e-3``, first passage read off a coarser grid
    ``dt_obs``), so the detection term is isolated from the integration term.  Same well,
    ``sigma = 0.35``, start ``x = +1``, 4096 paths, target at the **saddle** ``x <= 0``,
@@ -239,7 +239,7 @@ def level_target(
         \end{cases},
         \qquad \Delta = \beta\,\sigma\sqrt{\Delta t_{\mathrm{obs}}} .
 
-    Measured, this session, on ``V = (x^2-1)^2/4``, ``sigma = 0.35``, start ``x = +1``,
+    Measured on ``V = (x^2-1)^2/4``, ``sigma = 0.35``, start ``x = +1``,
     target ``x <= 0`` (the saddle -- the worst case, and the §5 Tier-1 geometry), 4096
     paths, Euler-Maruyama at ``dt_solver = 2e-3``, exact quadrature ``147.089``:
 
@@ -687,8 +687,8 @@ def _selfcheck() -> None:
     ``dt_obs = 0.1`` is 50x the solver step: the detection bias is thereby isolated from the
     ``O(dt_solver)`` integration bias rather than confounded with it.
 
-    Uses a hand-rolled integrator on purpose -- this file must be checkable without
-    depending on ``sde/solvers.py`` or ``systems/``, which other agents own.
+    Uses a hand-rolled Euler-Maruyama integrator on purpose so this check does not depend on
+    ``systems/`` or ``sde/solvers.py``.
     """
     import numpy as np
     from scipy.integrate import quad

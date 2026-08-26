@@ -1,6 +1,6 @@
 r"""Tier-0 multivariate Ornstein-Uhlenbeck: the correctness rig, not a result (§5 Tier 0).
 
-Paper section: §5 Tier 0; this module is the analytic ground truth behind §2 **Gate 1**
+Spec section: §5 Tier 0; this module is the analytic ground truth behind §2 **Gate 1**
 ("every quantity has a closed form ... every metric in ``metrics/`` must return its known
 exact value").  Nothing reported in the paper comes from this system; it exists so that a
 metric, an estimator or a solver can be checked against an *exact* number rather than

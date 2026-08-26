@@ -2,7 +2,7 @@ r"""Machine-checkable proofs for the §5 testbed derivations (§8.8).
 
 Every formula this repository *relies on* from ``mpinde.systems.sde`` is proved here, either
 symbolically with SymPy (exact -- no tolerance to argue about) or numerically against an
-independent computation (stated tolerance).  The root agent checked several of these by hand;
+independent computation (stated tolerance).  Several of these were first checked by hand;
 a hand check is not a test.
 
 Runtime target: the whole module runs on one CPU core in seconds (rule 3), so the Monte

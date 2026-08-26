@@ -1,6 +1,6 @@
 """``torchdiffeq`` wrappers -- the deterministic half of the :class:`Solver` contract.
 
-Paper section: §2 (the published ODE integrator: ``dopri5``, adaptive, tol ``1e-8``,
+Spec section: §2 (the published ODE integrator: ``dopri5``, adaptive, tol ``1e-8``,
 differentiable through the solver) and §2 "Gate 2 -- deterministic limit", where this
 solver is the reference the ``sigma -> 0`` SDE stack is compared against.
 

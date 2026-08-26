@@ -23,8 +23,6 @@ import numpy as np
 from mpinde.experiments.power import exact_permutation_p, paired_gap
 
 ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
-TEX = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mic",
-       "MPINeuralSDE": r"\mpinsde"}
 TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
        "MPINeuralSDE": "Mpinsde"}
 METRICS = {"mse_oos": ("out-of-support MSE", 100.0, "{:.2f}"),

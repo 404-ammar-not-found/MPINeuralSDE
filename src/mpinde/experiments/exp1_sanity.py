@@ -1,6 +1,6 @@
 r"""Experiment 1 -- end-to-end sanity run, and the cost measurement everything else is sized from.
 
-Paper section: §5 Tier 1 (2D coupled double well), §6 (the six evaluation axes), §8.1 (every
+Spec section: §5 Tier 1 (2D coupled double well), §6 (the six evaluation axes), §8.1 (every
 number traces to a committed run directory), §8.4 (>= 5 seeds), §8.5 (Monte-Carlo error is a
 real error bar), §8.7 (losing runs stay in the ledger).
 
@@ -12,10 +12,8 @@ The six-axis §6 evaluation used to live *in this file*, which made it reachable
 and from nowhere else -- the Experiment 3 grid trained 1,320 configurations and evaluated
 none of them.  It now lives in :mod:`mpinde.experiments.evaluation` and **both** experiments
 enter through :func:`~mpinde.experiments.evaluation.evaluate_run`, so exp 1's proof that the
-pipeline emits an admissible row is a proof about the code the graded runs use.  The names
-re-exported below (``six_axis_report``, ``check_admissible``, ``SixAxisReport``,
-``AdmissibilityError``, ``W2_MAX_SAMPLES``, ``CLOSED_FORM_METRICS``) are that module's; they
-are kept importable from here because exp 1's documentation and self-check refer to them.
+pipeline emits an admissible row is a proof about the code the graded runs use.  Every
+evaluation name used below is :mod:`mpinde.experiments.evaluation`'s.
 
 TWO JOBS
 ========
@@ -73,6 +71,7 @@ import json
 import platform
 from collections.abc import Callable
 from pathlib import Path
+from statistics import median as med
 from typing import Any, cast
 
 import torch
@@ -82,7 +81,6 @@ from mpinde.core.ledger import Run, open_run
 from mpinde.core.protocols import MetricResult
 from mpinde.experiments.evaluation import (
     AXIS1_CHUNK_PATHS,
-    CLOSED_FORM_METRICS,
     N_BOOTSTRAP_MC,
     N_LONG_PATHS,
     W2_MAX_SAMPLES,
@@ -96,23 +94,13 @@ from mpinde.experiments.evaluation import (
     check_admissible,
     evaluate_run,
     peak_memory_bytes,
-    six_axis_report,
     timed,
 )
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.train import SDETrainResult, train
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-__all__ = [
-    "CLOSED_FORM_METRICS",
-    "W2_MAX_SAMPLES",
-    "AdmissibilityError",
-    "SixAxisReport",
-    "check_admissible",
-    "main",
-    "run_one",
-    "six_axis_report",
-]
+__all__ = ["main", "run_one"]
 
 # ---------------------------------------------------------------------------
 # One run
@@ -462,11 +450,6 @@ def _cost_model(ok: list[dict[str, Any]]) -> dict[str, Any]:
     epochs, evaluation with the Monte-Carlo budget and ``t_long`` -- so a single
     "seconds per run" would mis-extrapolate whichever one a later experiment changes.
     """
-    def med(values: list[float]) -> float:
-        s = sorted(values)
-        n = len(s)
-        return s[n // 2] if n % 2 else 0.5 * (s[n // 2 - 1] + s[n // 2])
-
     times = [r["cost"]["timings_s"] for r in ok]
     axes = [k for k in times[0] if k.startswith("axis")]
     train_s = med([t["train_s"] for t in times])

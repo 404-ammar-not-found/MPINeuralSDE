@@ -1,6 +1,6 @@
 """Lorenz-63: deterministic chaotic ODE baseline.
 
-Paper section: §5 (testbed ladder -- deterministic systems) / §7 (``systems/ode/``).
+Spec section: §5 (testbed ladder -- deterministic systems) / §7 (``systems/ode/``).
 Carried over from the published ODE codebase as a *baseline* system, not as an SDE
 testbed and not as a correctness fixture: Gate 2 uses the pendulum (§2), because a
 positive Lyapunov exponent makes any ODE/SDE discrepancy grow exponentially and the
@@ -27,8 +27,7 @@ NUMERICAL CONVENTION NOTES
 * The third state variable is named ``w`` rather than the literature's ``z`` because
   ``z`` denotes the full state vector throughout this repo (Convention 1).
 * No :meth:`hamiltonian`: the flow is dissipative, so there is no first integral and the
-  conservation axis is simply not defined here.  What *is* exact is the phase-volume
-  contraction rate, :attr:`divergence` -- see there.
+  conservation axis is simply not defined here.
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ from __future__ import annotations
 import torch
 from torch import Tensor
 
-from mpinde.systems.base import BaseSystem
+from mpinde.core.protocols import BaseSystem
 
 __all__ = ["Lorenz63"]
 
@@ -83,16 +82,3 @@ class Lorenz63(BaseSystem):
             ),
             dim=-1,
         )
-
-    @property
-    def divergence(self) -> Tensor:
-        """``div f = -(sigma + 1 + beta)``, constant -- the one exact fact about this flow.
-
-        ``d(x_dot)/dx = -sigma``, ``d(y_dot)/dy = -1``, ``d(w_dot)/dw = -beta``, and the
-        off-diagonal terms do not enter the trace.  By Liouville's theorem a phase-space
-        volume therefore contracts as ``V(t) = V(0) exp(-(sigma + 1 + beta) t)``, at the
-        default parameters ``exp(-13.667 t)``.  Being state-independent and exact, this
-        is the closed-form target a determinant-of-Jacobian or volume-contraction test
-        asserts against; the system offers no conserved quantity to test instead.
-        """
-        return -(self.sigma + 1.0 + self.beta)

@@ -1,100 +1,36 @@
 """Runs the package's module-level ``_selfcheck`` / ``_selftest`` blocks under pytest.
 
-Paper section: §8 recording rule 9 -- *a green-suite claim requires a stated
-seed/order-independence check*.  This file adds a second thing that must be stated: **which
-selection**.
+Spec section: §8 recording rule 9 -- a green-suite claim requires a stated seed/order
+check; this file adds a second thing that must be stated: which selection.
 
-WHY THIS FILE EXISTS.  Eleven modules carry a runnable self-check
-(``def _selfcheck()`` / ``def _selftest()``, most behind ``if __name__ == "__main__"``).
-``[tool.pytest.ini_options] testpaths = ["tests"]`` means pytest never imports those modules
-as ``__main__``, so **none of that code ran in the gate**.  Three waves of agents cited
-those blocks as closure evidence for mutations the pytest suite does not catch; they were
-real guarantees in production code and invisible to CI.  Measured, the gap is not
-hypothetical -- injecting a sign flip into ``metrics.rare_events`` or a detector-threshold
-change into ``sde.train`` leaves ``pytest tests`` fully green while
-``python -m mpinde.<module>`` exits 1.  Each check is therefore executed here as a
-subprocess, exactly as a human would run it, and its exit status is the assertion.
+WHY THIS FILE EXISTS.  Twelve modules carry a runnable self-check (``def _selfcheck()`` /
+``def _selftest()``, most behind ``if __name__ == "__main__"``).  ``testpaths = ["tests"]``
+means pytest never imports those modules as ``__main__``, so none of that code ran in the
+gate: injecting a sign flip into ``metrics.rare_events`` or a detector-threshold change into
+``sde.train`` leaves ``pytest tests`` green while ``python -m mpinde.<module>`` exits 1.
+Each check is therefore executed here as a subprocess and its exit status is the assertion.
 
-===========================================================================
-THERE IS NOW ONE SELECTION, AND `pytest tests` IS IT
-===========================================================================
+ONE SELECTION.  ``pyproject.toml`` once set ``addopts = "... -m 'not slow'"``, so the default
+invocation was a proper subset of the gate (measured: lowering ``_w2_exact``'s ``numItermax``
+to POT's default left the default selection green and failed the full one).  The filter is
+gone; the ``slow`` marker is kept as an explicit opt-out::
 
-Until v0.7 ``pyproject.toml`` set ``addopts = "... -m 'not slow'"``, so the default
-invocation was a proper **subset** of the gate and every "the suite is green" this repo ever
-recorded was a claim about 257 of its 258 tests.  It was not a missing test -- the test
-existed, passed, and was never selected.  Proof it mattered, measured 2026-07-27 by lowering
-``_w2_exact``'s ``numItermax`` from ``1_000_000`` to POT's default ``100_000`` (the anchor's
-own comment says the simplex "silently returns a suboptimal plan with a warning at
-n >= ~2000", and the null-floor table goes to n=2048)::
+    pytest tests                        # THE GATE; the only run that may be called green
+    pytest tests -m 'not slow'          # dev shortcut, NOT the gate
 
-    default selection : 257 passed, 1 deselected   -- GREEN, defect invisible
-    full selection    : 1 failed  test_selfcheck_exits_zero[mpinde.metrics.distributional]
+:func:`test_the_default_selection_is_the_whole_suite` collects both selections in
+subprocesses and requires them to be the same set, so a differential filter (``addopts``, a
+stray ``-k``) fails the gate rather than shrinking it.  A deselection that hits both
+selections equally is invisible to that diff and is caught by :data:`_SUITE_FLOOR` instead.
+A hook that removes tests and adds at least as many is out of scope for both.
 
-**The ``-m`` filter is gone from ``addopts``.**  Measured cost of closing it, 2026-07-27,
-this machine: 66.93 s (257 passed, 1 deselected) -> 101.87 s (258 passed).  34.9 s buys a
-gate with no hidden half, and one selection nobody has to remember to name is worth more than
-34.9 s -- a second selection is exactly the ``-p no:randomly`` / ``MPINDE_TEST_SEED`` failure
-mode (a mechanism nobody verified) with a stopwatch as its excuse.  The ``slow`` marker is
-kept and still applied, because "this check costs 34 s" is true and useful, but it is now an
-opt-*out* a developer types deliberately::
-
-    pytest tests                        # THE GATE. everything. the only run that may be
-                                        #   called green.
-    pytest tests -m 'not slow'          # explicit dev shortcut, 34.9 s cheaper, NOT the gate
-
-Per-module self-check cost, measured 2026-07-26: ``metrics.distributional`` 32.9 s,
-``metrics.deterministic`` 5.2 s, ``metrics.rare_events`` 3.5 s, ``sde.train`` 1.7 s,
-``metrics`` (registry) 1.0 s, ``sde.brownian`` 0.6 s; and 2026-07-27,
-``experiments.exp2_pilot`` 13.1 s, ``experiments.exp3_full`` 1.45 s,
-``experiments.exp1_sanity`` 1.23 s, ``experiments.grid`` 0.76 s, ``experiments.power``
-0.56 s.  All five ``experiments`` blocks landed *during* v0.7
-and were unregistered when they did -- which is exactly what
-:func:`test_every_selfcheck_module_is_registered` is for, and it caught all five, one at a
-time, as they appeared.
-
-:func:`test_the_default_selection_is_the_whole_suite` is what stops this recurring: it
-collects both selections in subprocesses and requires them to be the same set, so a
-*differential* filter -- one that shrinks the default but not ``-m 'slow or not slow'``,
-which is what ``addopts`` and a stray ``-k`` both are -- fails the gate rather than shrinking
-it.  Verified by injection, not by assertion: restoring ``-m 'not slow'`` to ``addopts``
-fails it in 4.4 s naming the exact missing node id.
-
-A deselection that hits *both* selections equally is invisible to the **diff** half of this
-test, because two equally-shrunken collections are still equal.  That was reported OPEN
-earlier in v0.7: a ``conftest.pytest_collection_modifyitems`` hook dropping all of
-``tests/test_solver_order.py`` left the two collections identical and the test **passed**
-(measured 2026-07-27: 1 passed in 4.38 s), because 287 still cleared a floor of 258.
-
-It is now **closed by the other half**: :data:`_SUITE_FLOOR` was ratcheted to the measured
-suite size at the close of the wave, so the same injection now fails on the floor.  Re-measured
-2026-07-27 against a shipped floor of 344, dropping the same 18-test module: ``full selection
-collected only 326``, ``assert 326 >= 344``.
-
-Uniform shrinkage is therefore in scope after all -- the earlier "out of scope, see §8
-rule 2" note was true of the *stale floor*, not of the mechanism.  What genuinely remains out
-of scope is a hook that removes tests and adds at least as many, which no count-plus-diff
-check can see.
-
-===========================================================================
-NON-VACUITY
-===========================================================================
-
-``returncode == 0`` is a *vacuous* assertion on its own: ``python -m pkg.mod`` on a module
-with no ``__main__`` block imports it and exits 0, and a self-check gutted to ``pass`` also
-exits 0.  Each run is therefore paired with two checks that the exit status means something:
-
-1. :func:`test_every_selfcheck_module_is_registered` discovers the self-check functions from
-   the *source tree* by AST and requires the discovered set to equal the registered one, so
-   a deleted block fails here rather than passing silently as an empty subprocess.
-2. The same discovery counts ``assert`` statements inside each self-check body and requires
-   the count not to fall below the per-module floor recorded in :data:`_RUNNABLE`, and each
-   subprocess must write something to stdout.  Together: the block exists, it still carries
-   every assertion it was credited with, it ran to completion, and it reported.
-
-   The floor is per-module and not a bare ``>= 1`` because ``>= 1`` was **measured to be
-   vacuous**: deleting one of ``sde.brownian._selftest``'s five assertions left this file
-   fully green.  An aggregate check that survives the deletion of the thing it is checking
-   is the same class of defect as the ``-p no:randomly`` no-op above.
+NON-VACUITY.  ``returncode == 0`` on its own is vacuous: a module with no ``__main__`` block
+imports and exits 0, and a self-check gutted to ``pass`` also exits 0.  So each run is paired
+with: (1) :func:`test_every_selfcheck_module_is_registered`, which discovers the self-check
+functions from the source tree by AST and requires the discovered set to equal the registered
+one; (2) an ``assert`` count per block that must EQUAL the number in :data:`_RUNNABLE` (a bare
+``>= 1`` was measured vacuous: deleting one of ``sde.brownian._selftest``'s five assertions
+left this file green); and (3) non-empty stdout from each subprocess.
 """
 
 from __future__ import annotations
@@ -119,156 +55,35 @@ _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src" / "mpinde"
 
 #: Names pytest's own collection would never reach; the spellings used in the package.
-#:
-#: ``_rule_selftest`` added 2026-08-14.  It was **outside** this tuple, and therefore outside
-#: the assert-count floor below, while being the block that tests the entire P1-P6 decision
-#: rule -- the one piece of ``exp2_pilot`` a reader would most expect to be pinned.  Measured:
-#: deleting its whole body left this file green, which is the same vacuity the floor exists to
-#: prevent and which this file's own docstring cites as the reason the floor is per-module
-#: rather than ``>= 1``.  It is reached from ``_selftest``, so the entrypoint check at
-#: :func:`test_selfcheck_entrypoint_calls_the_check` is unaffected.
+#: ``_rule_selftest`` is reached from ``exp2_pilot._selftest`` and is listed so that its
+#: assertions count toward the number below.
 _CHECK_NAMES = ("_selfcheck", "_selftest", "_rule_selftest")
 
-#: ``module -> (assert-count floor, interpreter arguments that run its self-check)``.
+#: ``module -> (assert count, interpreter arguments that run its self-check)``.
 #:
-#: ``mpinde.metrics`` is the odd one out: the registry check lives in the package
-#: ``__init__``, and ``python -m`` on a package needs a ``__main__.py`` that this package
-#: has no other reason to own, so it is invoked with ``-c`` exactly as its docstring says.
+#: ``mpinde.metrics`` and ``experiments.exp1_sanity`` are invoked with ``-c``: the first is a
+#: package (``python -m`` on one needs a ``__main__.py`` it has no other reason to own), the
+#: second has no ``__main__`` guard.
 #:
-#: The number is the ``assert`` count each block carries **today**, measured by
-#: :func:`_discover`.  Two tests read it, in opposite directions, and BOTH must be satisfied
-#: -- so in practice this table must be kept EXACT:
-#:
-#: * :func:`test_every_selfcheck_module_is_registered` fails if a block drops **below** its
-#:   number.  That is the decay this table was built for: a self-check rots by having its
-#:   assertions quietly removed, and a bare ``>= 1`` guard tolerates gutting all but the last
-#:   one.  (Measured: dropping a single assertion from ``sde.brownian``'s ``_selftest`` left
-#:   the whole suite green before this existed.)
-#: * :func:`test_no_assert_count_floor_has_drifted_below_its_block` fails if a block rises
-#:   **above** it.  Added at the close of v0.7, because a pure floor is silently
-#:   permissive upward: ``experiments.costing`` was thickened 13 -> 18 and the number was not
-#:   re-recorded, so for ~20 minutes the gate guarded 13 assertions out of 18 and was green.
-#:   ``experiments.exp3_full`` had already done the same thing (21 -> 24 -> 27) a wave earlier.
-#:
-#: So: adding a check DOES now break the gate until you bump the number here, deliberately.
-#: If a block legitimately loses an assertion, lower the number in the same commit, so the
-#: loss is reviewed rather than absorbed.  Re-measure the whole table whenever
-#: ``src/mpinde/experiments/`` is touched.
+#: The number is the ``assert`` count each block carries today, measured by :func:`_discover`,
+#: and two tests read it in opposite directions, so it must be kept EXACT:
+#: :func:`test_every_selfcheck_module_is_registered` fails if a block drops below it (a
+#: self-check rots by having assertions quietly removed) and
+#: :func:`test_no_assert_count_floor_has_drifted_below_its_block` fails if a block rises above
+#: it (a floor below the true count leaves the difference deletable without failing anything).
+#: Change the number in the same commit that changes the block, so the change is reviewed.
 _RUNNABLE: dict[str, tuple[int, list[str]]] = {
-    # Measured 2026-07-27 as a subprocess: 0.04 s, so not ``slow``.  Landed 33 min after
-    # this registry's last snapshot, which is the case the equality below exists to catch.
-    # 13 -> 18, re-measured 2026-07-27 at 13:11 after the module was thickened at 12:52.
-    # Caught by re-running `_discover()` against these floors at the close of the wave, not
-    # by the gate: a floor BELOW the true count is silently permissive, so this had gone from
-    # "13 assertions, all guarded" to "5 of them deletable without failing anything". The
-    # previous wave flagged exactly this for `exp3_full` (21 -> 24 -> 27 while it was being
-    # measured). Re-measure every floor in this table whenever `experiments/` is touched.
     "mpinde.experiments.costing": (18, ["-m", "mpinde.experiments.costing"]),
-    # exp1_sanity has no ``__main__`` guard, so it takes the ``-c`` route like the registry
-    # check does.  Its floor was 1 -- the value this file's own comment calls vacuous, and
-    # flagged to its author rather than papered over.  Its author has since restructured the
-    # block into plain ``assert`` statements; the floor is the measured count, now 9.
-    # 9 -> 12 on 2026-08-14: §8.3's "one evaluation IC set, shared by every method and every
-    # seed" became an assertion. It had been prose only, and `six_axis_report` violated it --
-    # the ICs were forked from `cfg.core.seed`, so seed replicates of one cell were scored on
-    # different inputs. Pinned here because a per-seed evaluation set makes the row
-    # inadmissible, which is what this block exists to catch.
-    # 12 -> 23 on 2026-08-14: axis 1's extrapolation strata. Every IC must land in the band it
-    # is labelled with; the exterior band must exist and actually reach outside the training
-    # support (non-vacuity -- with no measured ceiling the feature degrades silently back to
-    # "unseen ICs inside the box"); one diverged path must cost one path, not the whole
-    # six-axis row; and `cross_basin` must be ABSENT at the registered `ic_region="full"` and
-    # the exact complement of the training region otherwise. That last pair is the one to
-    # keep: with a symmetric box the basin clause is vacuous (measured P(u>0) = 0.4972
-    # unrestricted against 1.0000 restricted), so an empty-but-present cross-basin column
-    # would report a measurement of a region that does not exist.
     "mpinde.experiments.exp1_sanity": (
         23,
         ["-c", "from mpinde.experiments.exp1_sanity import _selfcheck; _selfcheck()"],
     ),
-    # 20 -> 24, re-measured 2026-07-29: four asserts added pinning P3's registered
-    # conjunction, which a mutation reverting it to the axis-1-only form SURVIVED the whole
-    # suite before they existed -- and survived a FIRST attempt at pinning it too, because
-    # asserting the conjunction on a live run is vacuous when one input is constant.  The
-    # assert that actually catches it is the truth table over `p3_distinguishable`.
-    # 24 -> 65 on 2026-08-14. Two causes, and they are different in kind. **41 of the 41 new
-    # assertions were already running**: 26 of them are the pre-existing `_rule_selftest`
-    # body, now counted for the first time because `_rule_selftest` joined `_CHECK_NAMES`
-    # above -- the floor had never protected the decision rule at all. The other 15 are new,
-    # pinning P6: that P2 and P6 DISAGREE on exactly-additive data (P2 sees a clean resolvable
-    # gap, P6 refuses to call it closure), that all four P6 verdicts are reachable, that an
-    # absent `baseline` leaves P6 `unavailable` rather than passing, that P6 sits last in
-    # `_RULE_PRIORITY` so a fired P4 still reports first, and that the verdict never reads a
-    # p-value that cannot clear alpha at these seed counts.
     "mpinde.experiments.exp2_pilot": (65, ["-m", "mpinde.experiments.exp2_pilot"]),
-    # 27 -> 28, re-measured 2026-07-28 by `_discover()` after the block's "the whole grid is
-    # blocked" literals were replaced by a derivation over `Cell.impl()` (the counts moved
-    # when `em_nll`/`lna` landed, which is exactly the change a literal cannot survive).
-    # 28 -> 30, re-measured 2026-07-29 by `_discover()`: that derivation was an identity in
-    # `Cell.impl()` and could not see the registry move wrongly, so section 4 of the block
-    # gained an independent side reproduced from `sde.train._IMPLEMENTED`.
-    # 30 -> 31 on 2026-07-29: the independent grid-queue count became per-testbed, and the
-    # non-vacuity assert that both branches of `drift_diffusion` admissibility occur is new.
-    # 31 -> 38 on 2026-08-14: band 1 is the extrapolation arm and the later bands shifted down
-    # by one. Pinned: the arm is exactly 20 cells on Tier 1 at the registered region, it comes
-    # second in execution order, band 0 stays UNRESTRICTED (the arm must not preempt the
-    # headline closure result), and every arm cell has a full-support twin in band 0 -- an
-    # extrapolation number with nothing to compare against supports nothing.
     "mpinde.experiments.exp3_full": (38, ["-m", "mpinde.experiments.exp3_full"]),
-    # 11 -> 18, re-measured 2026-07-29 by `_discover()`. `_selfcheck` asserted
-    # `all(not c.impl().implemented for c in grid)` -- a statement about the *world*, true
-    # only while nothing was implemented, and falsified by two CORRECT changes (`em_nll` +
-    # `lna` on 07-28, `drift_diffusion` on 07-29). It was the sole red test in the suite.
-    # Replaced by four pins that each survive the deletion of the literal they replace; see
-    # the block's own comment for which mutation each was measured against.
-    # 18 -> 24, re-measured 2026-07-29 by `_discover()`. Those four pins all read the
-    # trainer's registry AS IT STANDS, so two mutations survived them (measured in a
-    # PYTHONPATH-shadowed copy of src/): `impl()` dropping the continuity check entirely
-    # (invisible while `lna` is implemented) and the baseline branch short-circuited to
-    # `Impl(True, ())` (which marks the six unwritten baselines runnable -- coverage 200 ->
-    # 320 -- while every B1-B4 twin still agrees). Pins (c2) and (e) close both: (c2) answers
-    # from `find_spec`, (e) empties the registry one field at a time and requires the flag to
-    # move. Both branches of the flag are therefore observable today rather than "when a twin
-    # is blocked".
-    # 24 -> 30 on 2026-07-29: pin (b) became per-testbed (drift_diffusion is admissible or
-    # not according to each tier's ground truth, not globally), `n_implemented` is asserted
-    # against `Cell.impl()`, and the testbed-geometry block now pins `state_dim`/`noise_dim`
-    # and the model `from_config` builds against the instantiated system.
-    # 30 -> 35 on 2026-08-14 with the extrapolation arm: it is counted separately from the
-    # swept grid (it is `kind="grid"` but is Tier 1 / headline-loss / EXTRAP_ANCHORS only, so
-    # folding it into the 1200 pin would turn that pin into a total that absorbs anything),
-    # its size and testbed are pinned, and -- the one that matters -- a restricted cell must
-    # NOT share a config hash with its unrestricted twin, or the arm and the thing it is
-    # compared against would be one training run.
     "mpinde.experiments.grid": (35, ["-m", "mpinde.experiments.grid"]),
-    # 12 -> 25, re-measured 2026-07-27 13:41. The block was thickened at 13:37 by the agent
-    # that owns experiments/; caught within minutes by
-    # test_no_assert_count_floor_has_drifted_below_its_block, which is the third instance
-    # of this drift (after exp3_full 21->27 and costing 13->18) and the first the gate
-    # found on its own rather than a human re-running the count.
-    # 25 -> 49 on 2026-08-14 with the interaction contrast (blocks 15-24). The superseded
-    # closure rule fires on exactly-additive data -- `gap` equals the weaker main effect, so
-    # no threshold on it could have separated closure from additivity -- and block 15 is the
-    # assertion a mutation reverting to that rule must fail. The other new blocks pin what
-    # the maths says and the code must not drift from: the S == -mean(I) identity that lets
-    # this reuse `paired_gap` unchanged, the lower-is-better sign convention, the two-scale
-    # conjunction against both one-scale false verdicts, SD(S)/SD(gap) = sqrt(2), the
-    # 2^(1-n) = 0.0625 > alpha floor at n=5 that keeps `p_signflip` out of every gate, and
-    # the `seed_band(None) == "infeasible"` trap that would otherwise print "under-powered"
-    # for a cleanly resolved additive result.
-    # 48 -> 55 on 2026-08-14 (second amendment): the FLOOR GUARD, block 25. Pinned on the
-    # Experiment-2 pilot's own four cells, which is the data that exposed the hole: the rule
-    # returned ANTAGONISTIC with a tight interval on a contrast whose additive prediction was
-    # 33x BELOW the score's null floor, i.e. unattainable. The block asserts the SAME numbers
-    # now return FLOOR_LIMITED, that the reason names the 33x ratio, and -- both directions --
-    # that a resolved quartet still returns SYNERGY and that null_floor=0 restores the old
-    # behaviour exactly, so the guard is neither dead nor a blanket refusal.
     "mpinde.experiments.power": (55, ["-m", "mpinde.experiments.power"]),
     "mpinde.metrics": (4, ["-c", "from mpinde.metrics import _selfcheck; _selfcheck()"]),
     "mpinde.metrics.deterministic": (10, ["-m", "mpinde.metrics.deterministic"]),
-    # 8 -> 9 in v0.7: the entropic-estimator section of the block was replaced by an
-    # assertion that the removal now refuses by name. Re-measured rather than left at 8,
-    # which would have let that new assertion be deleted again without the gate noticing.
     "mpinde.metrics.distributional": (9, ["-m", "mpinde.metrics.distributional"]),
     "mpinde.metrics.rare_events": (11, ["-m", "mpinde.metrics.rare_events"]),
     "mpinde.sde.brownian": (5, ["-m", "mpinde.sde.brownian"]),
@@ -277,31 +92,14 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
 
 #: Non-vacuity floor for :func:`_discover`: an AST walk that has gone blind returns ``{}``,
 #: and ``{} == {}`` would satisfy the registry equality below.  A floor rather than an
-#: equality so that a module gaining a self-check is registered (which the equality forces)
-#: without the count itself being a second thing to edit.  Six when this file was written;
-#: v0.7 added ``experiments.{grid,power,exp1_sanity,exp2_pilot,exp3_full,costing}`` and
-#: took it to **twelve** (measured 2026-07-27 by :func:`_discover`, not counted by hand).
-#: Ratcheted to the measured value rather than left at six: this is the only guard that a
-#: whole self-check module can be *deleted* rather than merely thinned, and a floor half the
-#: true population cannot see six of them go.
+#: equality so that a new self-check module is registered (which the equality forces)
+#: without this count being a second thing to edit.  Twelve modules carry one today.
 _MIN_SELFCHECK_MODULES = 12
 
-#: Measured > 5 s as a subprocess and therefore marked ``slow`` -- which since v0.7
-#: deselects nothing by default and only takes effect under an explicit ``-m 'not slow'``
-#: (module docstring).  Measured 2026-07-27: ``metrics.distributional`` 39.5 s,
-#: ``experiments.exp2_pilot`` 12.9 s, ``metrics.deterministic`` 7.0 s; everything else in
-#: :data:`_RUNNABLE` is under 5 s.  The threshold is the rule, the membership is measured
-#: from it -- do not add a module here to make a run faster.
-#:
-#: RE-MEASURED 2026-07-29: ``experiments.exp2_pilot`` **12.9 s -> 140 s**.  The membership is
-#: unchanged but the number is worth carrying, because of what moved it.  That 12.9 s was the
-#: cost of the *blocked* branch: the pilot cannot run until the grid's registered objective
-#: exists, so its self-check trained nothing.  The objective landed, the branch flipped, and
-#: the self-check became a real 8-run pilot -- which is what the module intends, and which no
-#: test asked for or bounded.  It surfaced here as this file **timing out at 600 s**, because
-#: the same spec left ``coupling_epochs`` at its default 200 while reducing ``epochs`` to 12
-#: (fixed in ``exp2_pilot._selftest``).  A self-check whose cost is set by a branch on what is
-#: implemented will do this again the next time a level lands.
+#: Self-checks measured above 5 s as a subprocess, marked ``slow`` (which deselects nothing
+#: by default; see the module docstring).  The threshold is the rule and the membership is
+#: measured from it; do not add a module here to make a run faster.  ``exp2_pilot`` is the
+#: expensive one (~140 s): its self-check trains a real 8-run pilot.
 _SLOW = frozenset(
     {
         "mpinde.experiments.exp2_pilot",
@@ -367,26 +165,13 @@ def test_every_selfcheck_module_is_registered() -> None:
 def test_no_assert_count_floor_has_drifted_below_its_block() -> None:
     """Each floor must EQUAL its block's current assert count, not merely bound it.
 
-    WHY THIS EXISTS -- it is the class behind two instances, both real, both found by hand.
-    ``>=`` is the right predicate for the *gate* (it is what makes a deleted assertion fail),
-    but it is silently permissive in the other direction: when a block is thickened and the
-    number here is not re-recorded, the margin between them becomes deletable-without-failing.
-    A floor of 13 on an 18-assertion block does not guard 18 assertions, it guards 13 and
-    quietly licenses the removal of five.
-
-    Measured, twice, and neither time by the gate:
-
-    * ``experiments.exp3_full`` 21 -> 24 -> 27 while a previous wave was mid-measurement; it
-      was recorded only because that agent happened to re-run the count.
-    * ``experiments.costing`` 13 -> 18 (module thickened 2026-07-27 12:52, floor re-measured
-      13:11).  Between those two times the gate was fully green with five unguarded
-      assertions, which is precisely the state this test now makes impossible.
-
-    The cost is that thickening a self-check fails this test until the number is bumped --
-    deliberately.  That is a one-integer edit, and it is the *only* moment at which anyone
-    is forced to notice the ledger moved.  ``_RUNNABLE`` is documentation of what each block
-    guarantees; documentation that is allowed to drift is the ``-p no:randomly`` failure in
-    another costume.
+    ``>=`` is the right predicate for the gate (a deleted assertion fails), but it is silently
+    permissive upward: when a block is thickened and the number here is not re-recorded, the
+    margin between them becomes deletable without failing anything.  A floor of 13 on an
+    18-assertion block guards 13 assertions and licenses the removal of five.  The cost is
+    that thickening a self-check fails this test until the number is bumped, deliberately:
+    ``_RUNNABLE`` documents what each block guarantees, and documentation allowed to drift
+    guarantees nothing.
     """
     found = _discover()
     # Non-vacuity: an empty walk makes the comparison below trivially true.
@@ -438,18 +223,12 @@ def _entrypoint(module: str) -> list[ast.stmt]:
 def test_every_selfcheck_entrypoint_still_calls_its_check() -> None:
     """The ``__main__`` block must still *call* the self-check, not merely exist.
 
-    WHY.  :func:`test_selfcheck_exits_zero` gates the exit status, and
-    :func:`test_every_selfcheck_module_is_registered` gates the block's *contents* (the
-    assert-count floor).  Nothing gated that the block is still **reached**.  ``exit 0`` plus
-    non-empty stdout is satisfiable by a bare ``print``, so both of these left the whole
-    suite green while disconnecting every assertion in the module (measured 2026-07-27, in a
-    PYTHONPATH-shadowed copy of ``src/``)::
-
-        sde/brownian.py  __main__: _selftest() -> print("brownian selftest OK")  ->  258 passed
-        sde/train.py     __main__: _selftest() -> print("train selftest OK")     ->  258 passed
-                                                  (16 assertions disconnected, gate green)
-
-    Same AST technique the rest of this file already uses, so it costs nothing to run.
+    :func:`test_selfcheck_exits_zero` gates the exit status and
+    :func:`test_every_selfcheck_module_is_registered` gates the block's contents (the assert
+    count).  Nothing gated that the block is still reached: ``exit 0`` plus non-empty stdout
+    is satisfiable by a bare ``print``, so replacing ``_selftest()`` in the ``__main__`` guard
+    with ``print("selftest OK")`` disconnects every assertion in the module and leaves the
+    suite green.  Same AST technique as the rest of this file.
     """
     entrypoints = {m: _calls_in(_entrypoint(m)) for m in _RUNNABLE}
     assert len(entrypoints) >= _MIN_SELFCHECK_MODULES, sorted(entrypoints)
@@ -460,7 +239,7 @@ def test_every_selfcheck_entrypoint_still_calls_its_check() -> None:
         )
 
     # Non-vacuity, both branches.  A detector that returned a constant non-empty set would
-    # pass every assertion above, so it is shown refusing the actual H3/H4 mutation...
+    # pass every assertion above, so it is shown refusing the print-only mutation...
     mutated = _calls_in(ast.parse('if __name__ == "__main__":\n    print("selftest OK")\n').body)
     assert mutated == {"print"}, mutated
     assert not mutated & set(_CHECK_NAMES), mutated
@@ -550,24 +329,12 @@ def _selfcheck_rng_scan() -> tuple[dict[str, list[str]], dict[str, int]]:
 def test_no_selfcheck_draws_from_the_global_rng() -> None:
     """Every self-check call that *can* take a ``generator`` must be given one.
 
-    WHY.  (History -- **that call no longer exists**: the entropic estimator was deleted
-    outright in v0.7, so this paragraph describes the defect this gate was built for, not
-    a call site you will find in the tree today.  The gate is kept because it is static, free
-    and generic over every estimator call, and the *next* one to omit ``generator=`` will be
-    a different call in a different module.)
-
-    ``metrics.distributional._selfcheck``'s Sinkhorn call was the one of its nine
-    estimator calls that omitted ``generator=g``, so ``_bootstrap_stderr`` resampled from the
-    global RNG -- which a ``python -m`` subprocess never seeds.  The Sinkhorn self-term on a
-    resampled cloud has a heavy-tailed iteration count (measured 2026-07-26 at reg 0.2457:
-    4_300 / 5_510 / 25_820 for three draws), and a draw past POT's 200_000 cap raises.  That
-    module exited non-zero in **3 of 8** runs, and was twice written off as a rare flake.
-
-    This is the deterministic gate for it.  :func:`test_selfcheck_exits_zero` does catch the
-    same mutation, but only on the 3-in-8 of runs where the draw is unlucky -- a detector
-    that reports green most of the time is how this survived two waves.  A static check is
-    the right shape here because the defect is static: a keyword missing at a literal call
-    site.  It is also free, where a runtime tripwire costs a second self-check run (7.3 s).
+    A ``python -m`` subprocess never seeds the global RNG, so a self-check call that omits
+    ``generator=`` is irreproducible run to run.  The case this was built for (an entropic W2
+    estimator whose bootstrap resampled from the global RNG and whose iteration count was
+    heavy-tailed, so the module exited non-zero in 3 of 8 runs) has since been deleted; the
+    gate is kept because it is static, free and generic over every estimator call.
+    :func:`test_selfcheck_exits_zero` catches the same mutation only on the unlucky draws.
     """
     offenders, _ = _selfcheck_rng_scan()
     assert not offenders, (
@@ -578,7 +345,7 @@ def test_no_selfcheck_draws_from_the_global_rng() -> None:
     )
 
 
-#: Generator-passing self-check calls in the tree, measured 2026-07-26: all 8 are in
+#: Generator-passing self-check calls in the tree: all 8 are in
 #: ``metrics.distributional`` (``w2`` x3, ``mmd2`` x2, ``energy_distance`` x2, ``null_floor``
 #: x1) -- the only module that takes the local-generator route rather than seeding globally.
 #: A floor, not an equality, so adding an estimator call never breaks the gate.
@@ -652,49 +419,15 @@ def test_selfcheck_exits_zero(module: str) -> None:
 
 
 # ===========================================================================
-# The selection itself (H10): `pytest tests` must not be a proper subset
+# The selection itself: `pytest tests` must not be a proper subset
 # ===========================================================================
 
-#: The suite was 258 tests when v0.7 opened and may only grow (§8 rule 2). This is
-#: the non-vacuity floor for the comparison below -- two empty collections are also equal,
-#: and a narrowed ``testpaths`` shrinks *both* selections and so is invisible to equality.
-#:
-#: RATCHETED 258 -> 345 AT THE CLOSE OF v0.7, which is what turns this from a formality
-#: into a live guard.  It was left at 258 while three agents were concurrently adding tests,
-#: because a floor equal to a moving count fails spuriously.  They have landed; 345 is the
-#: measured full collection on 2026-07-27.  The gap mattered: the recorded Wave-0.7
-#: mutation "``conftest`` drops every ``test_solver_order.py`` item" was reported **OPEN**
-#: precisely because a uniform deselection hits *both* selections equally, leaving the
-#: equality below blind, and 287 still cleared a floor of 258.  At 345 that same mutation
-#: fails here.  Still a floor and not an equality, so adding tests never breaks the gate --
-#: only removing them does.  Raise it, in the same commit, whenever the suite grows.
-#:
-#: RATCHETED 345 -> 359 on 2026-07-28, in the same change that added
-#: ``tests/test_stage1_pipeline.py`` (12) and the ``git_provenance`` dirty/clean pair in
-#: ``tests/test_core.py`` (2).  Measured: ``pytest --collect-only -q`` summed per file = 359.
-#:
-#: RATCHETED 359 -> 392 at the close of round 1 (2026-07-28), after the round's two writers
-#: had landed: the ``em_nll``/``lna`` objectives with their loss tests, and the sigma /
-#: stage / table pins in ``tests/test_stage1_pipeline.py``.  Measured with the same command
-#: on the same tree the floor ships in: ``pytest --collect-only`` = 392 tests collected, and
-#: ``pytest --collect-only -m 'slow or not slow'`` = 392, which is the equality below.
-#:
-#: RATCHETED 392 -> 430 at the close of round 3 (2026-07-29).  **Rounds 2 and 3 each grew the
-#: suite and neither ratcheted this**, so it shipped 32 below the tree it guards -- which is
-#: the same defect it exists to catch, in the guard itself: a floor 32 low cannot see a
-#: uniform deselection of up to 32 items, and the docstring above calls this constant "the
-#: *only* thing standing behind" the equality below.  Measured on the tree it ships in:
-#: ``pytest --collect-only`` = 430 and ``-m 'slow or not slow'`` = 430.  Ratchet it in the
-#: same change that grows the suite; that is the step both prior rounds skipped.
-#:
-#: RATCHETED 430 -> 432 (2026-07-29, the Tier-3 Brusselator swap), in the same change that
-#: added the two tests: ``test_the_cle_cone_has_no_shape_channel_at_d1`` (the training-free
-#: instrument that replaces the retired coupling share) and
-#: ``test_the_pilot_scores_each_tier_on_its_own_ic_box`` (the regression for the pilot's
-#: silent IC-box misdispatch), then 432 -> 433 for
-#: ``test_the_pilot_axis5_residual_is_zero_at_truth_and_positive_off_it``, the
-#: calibration for P3's newly-implemented axis-5 arm.  Measured on the tree it ships
-#: in: ``pytest tests`` = 433.
+#: Non-vacuity floor for the comparison below (§8 rule 2: the suite may only grow).  Two
+#: empty collections are also equal, and a narrowed ``testpaths`` or a hook that drops items
+#: from every selection shrinks *both* sides and so is invisible to the equality; this floor
+#: is the only thing standing behind it.  A floor and not an equality, so adding tests never
+#: breaks the gate; raise it, in the same commit, whenever the suite grows, and keep it equal
+#: to ``tests/test_conftest_ordering.py::_MIN_COLLECTED``.
 _SUITE_FLOOR = 433
 
 
@@ -719,20 +452,12 @@ def _collect(extra: list[str]) -> set[str]:
 def test_the_default_selection_is_the_whole_suite() -> None:
     """``pytest tests`` must select everything ``-m 'slow or not slow'`` selects.
 
-    WHY (H10, v0.7).  ``addopts`` carried ``-m 'not slow'``, so the default invocation
-    ran 257 of 258 tests and the deselected one was the only gate coverage
-    ``metrics.distributional`` had.  Demonstrated rather than argued: lowering
-    ``_w2_exact``'s ``numItermax`` to POT's default left the default selection fully green
-    and failed the full one.  Three waves of "the suite is green" were claims about a subset,
-    and nobody noticed -- the same shape as ``-p no:randomly`` (plugin absent) and the
-    pre-0.6 ``MPINDE_TEST_SEED`` (reseeded, never reordered): a mechanism nobody verified.
-
-    The filter is gone from ``addopts``; this is the guard that it stays gone. It compares
-    *collections*, not the ``addopts`` string, so a stray ``-k`` or a second marker filter is
-    caught the same way. A deselection hitting both selections equally is invisible to the
-    diff but is caught by :data:`_SUITE_FLOOR` since that was ratcheted to the measured suite
-    size -- see this module's docstring for the injection both ways. Cost: two collections,
-    ~1.6 s each.
+    ``addopts`` once carried ``-m 'not slow'``, so the default invocation ran 257 of 258
+    tests and the deselected one was the only gate coverage ``metrics.distributional`` had.
+    The filter is gone; this is the guard that it stays gone.  It compares *collections*, not
+    the ``addopts`` string, so a stray ``-k`` or a second marker filter is caught the same
+    way.  A deselection hitting both selections equally is invisible to the diff and is
+    caught by :data:`_SUITE_FLOOR`.  Cost: two collections, ~1.6 s each.
     """
     default = _collect([])
     full = _collect(["-m", "slow or not slow"])

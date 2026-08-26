@@ -1,6 +1,6 @@
 """Empirical strong and weak convergence orders, and the CRN/antithetic guarantees.
 
-Paper section: §4 F5 (*"Establish the empirical strong/weak convergence order of your
+Spec section: §4 F5 (*"Establish the empirical strong/weak convergence order of your
 solver on an analytically solvable SDE before trusting anything downstream"*) and §4 F6 /
 §9 (common random numbers, without which no pathwise number in this paper is admissible).
 

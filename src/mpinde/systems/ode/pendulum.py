@@ -1,7 +1,7 @@
 """Undamped nonlinear pendulum: the Gate-2 differential-test fixture (§2), and its
 additive-noise variant, which supplies the exact ``E[H(t)]`` target of §4 F4.
 
-Paper section: §2 ("Correctness gates", Gate 2 -- deterministic limit) and §4 F4 (the
+Spec section: §2 ("Correctness gates", Gate 2 -- deterministic limit) and §4 F4 (the
 conservation axis must be rebuilt, not renamed).
 
 The system
@@ -91,7 +91,7 @@ from __future__ import annotations
 import torch
 from torch import Tensor
 
-from mpinde.systems.base import BaseSystem
+from mpinde.core.protocols import BaseSystem
 
 __all__ = ["Pendulum", "StochasticPendulum"]
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""Measure what one MPINDE training run costs, and how many runs share one device.
 
-Paper section: §8.1 (every number traces to a command), §6 (the grid this sizes).
+Spec section: §8.1 (every number traces to a command), §6 (the grid this sizes).
 
 WHY THIS EXISTS.  The §6 ablation grid is 5 physics anchors x 2 MIC x 6 data losses x 5
 seeds = 300 runs, plus 9 baselines x 5 seeds = 45, on four testbeds -- **1,400 runs** as
@@ -67,7 +67,7 @@ Run::
     python scripts/probe_throughput.py --mode all --out probe.json     # everything
 
 MPS.  `torch.backends.mps` reports available, but `sde.train.train` **raises** on it at
-``train.py:768`` -- ``torch.randperm(n, generator=g)`` with an MPS generator allocates on
+its ``torch.randperm`` call -- ``torch.randperm(n, generator=g)`` with an MPS generator allocates on
 the CPU and rejects the generator.  `--patch-mps` installs a two-line shim so the run can be
 timed at all; it is a measurement aid, not a fix, and it prints that it was used.
 """
@@ -89,9 +89,6 @@ from typing import Any, cast
 
 import torch
 from torch import Tensor, nn
-
-# scripts/ is not on the path when run directly from a checkout without an editable install.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from mpinde.core.config import EvalConfig, RunConfig
 from mpinde.core.ledger import open_run
@@ -168,7 +165,7 @@ def grid_config(epochs: int, device: str = "cpu") -> RunConfig:
 def patch_mps() -> None:
     """Route ``torch.randperm``'s allocation to its generator's device.  Measurement aid.
 
-    ``sde/train.py:768`` calls ``torch.randperm(n, generator=ctx.fork(...))`` with no
+    ``sde.train.train`` calls ``torch.randperm(n, generator=ctx.fork(...))`` with no
     ``device=``; under ``core.device="mps"`` the generator is an MPS generator and the
     allocation is a CPU one, which torch rejects outright.  Every MPS run of `train` dies
     there.  This shim exists so the device can be *timed*; the defect is reported, not
@@ -621,7 +618,7 @@ def measure_eval(device: str, scale: int = 64) -> dict[str, Any]:
     1. **Rollout only.**  No metric is computed on the trajectory.  ``EvalConfig.n_bootstrap``
        is 1,000 resamples for the seed-level CI and the distributional axis contains a
        Wasserstein-2 estimate, which is superlinear in the sample count; neither is in this
-       number.  ``metrics/`` is owned by another agent and is the place to measure them.
+       number.  ``metrics/`` is the place to measure them.
     2. **One evaluation.**  A run needs at least one, and §9's "re-run at a finer step size
        and a different solver" discretisation check needs a second.
     3. **A drift-only stack, not ``MPINeuralSDE``.**  :class:`StackedSDE` has no output
@@ -754,7 +751,7 @@ def main() -> None:
         torch.set_num_threads(args.threads)
     if args.patch_mps:
         patch_mps()
-        print("NOTE: torch.randperm shimmed for MPS (train.py:768 bug).", flush=True)
+        print("NOTE: torch.randperm shimmed for MPS (sde.train.train randperm bug).", flush=True)
 
     if args.child_train:
         # One `procs` child: a fixed, known unit of real training and nothing else.

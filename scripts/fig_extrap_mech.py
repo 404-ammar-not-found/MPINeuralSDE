@@ -8,7 +8,7 @@ paths as the arm's evaluation), all four cells: the gap opens in the first obser
 intervals, before the true paths reach the training box, and +MIC tracks MPINSDE
 throughout (the gain is the MIC treatment's).
 
-Usage (from mpinde/):
+Usage:
     python scripts/fig_extrap_mech.py \
         --base results/extrap/extrap.NeuralSDE.box0.5.L200-96b944cd08ee-0 \
         --phys results/extrap/extrap.NeuralSDE+phys.box0.5.L200-0c041418b0ad-0 \

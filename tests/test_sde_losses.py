@@ -1,6 +1,6 @@
-r"""The two Wave-1 objectives: ``data_loss="em_nll"`` and ``continuity_loss="lna"``.
+r"""The two shipped objectives: ``data_loss="em_nll"`` and ``continuity_loss="lna"``.
 
-Paper section: §4 F1 (pathwise MSE is inadmissible), §4 F2 (pointwise continuity collapses
+Spec section: §4 F1 (pathwise MSE is inadmissible), §4 F2 (pointwise continuity collapses
 ``g_phi``), approach family A route A1 / family C route C1, §5 Tier 0 (the OU rig).
 
 Rig, for everything below: **float64** (autouse fixture, as ``tests/test_gate1_ou.py``),
@@ -986,7 +986,7 @@ def _train_cfg(name: str, data_loss: str, cont_loss: str, *, epochs: int, lam: f
         name=name,
         method="MPINeuralSDE",
         system="double_well_2d",
-        notes="Wave-1 objective wiring; not a result.",
+        notes="objective wiring; not a result.",
         core=replace(
             CoreConfig(),
             seed=0,

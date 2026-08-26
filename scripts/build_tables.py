@@ -22,7 +22,7 @@ Three columns are *derived*, and each derivation is from the same constant the t
 
 * ``physics`` / ``mic`` come from ``sde.train._USE_PHYS`` / ``_USE_MIC``, which is what
   ``train`` itself branches on -- **not** from ``cfg.core.mic``, which is a second copy that
-  ``exp2_pilot._check_consistent`` exists to catch drifting.
+  ``exp2_pilot._assert_matches_grid`` exists to catch drifting.
 * ``outcome`` is the §4 F2 collapse flag and the axis-2 divergence count, both recorded by
   ``check_admissible``'s own inputs.  A run that raised gets its ledger ``status`` verbatim,
   which is deliberately *not* one of Table 1's registered outcome words: an unmapped failure

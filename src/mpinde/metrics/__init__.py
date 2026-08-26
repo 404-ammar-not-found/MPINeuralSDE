@@ -11,9 +11,9 @@ factored into a shared helper.
 signatures differ by family (pathwise, distributional, rare-event, thermodynamic,
 calibration) and forcing them into one call signature would mean passing an ensemble to a
 metric that wants a first-passage time.  A metric's *name* is the key it is registered
-under here, which is also the key the ledger and the evaluation runner report it by; the
-protocol deliberately does not carry a ``name`` attribute, because two copies of a name can
-disagree and one cannot (see the :class:`~mpinde.core.protocols.Metric` docstring).
+under here; the protocol deliberately does not carry a ``name`` attribute, because two
+copies of a name can disagree and one cannot (see the :class:`~mpinde.core.protocols.Metric`
+docstring).
 
 :data:`METRICS` is written out by hand rather than discovered by introspection: §8.1 makes
 the set of reported metrics a committed decision, not an emergent property of which
@@ -28,10 +28,8 @@ Not registered, and why:
   and friends reduce, not scored numbers.
 * ``coverage_null`` / ``reliability_index_null`` / ``null_floor`` /
   ``median_bandwidth`` / ``log_partition_grid`` / ``kramers_rate_1d`` /
-  ``ito_hamiltonian_rate`` / ``ito_invariant_target`` / ``hamiltonian_curve`` /
+  ``ito_hamiltonian_rate`` / ``ito_invariant_target`` /
   ``first_passage_times`` are *inputs to* or *reference values for* metrics, not metrics.
-* ``signature_kernel_score`` raises: ``sigkernel`` has no PyPI release and is therefore not a
-  dependency of this repository (see its docstring, and design decision D2).
 """
 
 from __future__ import annotations
@@ -41,9 +39,8 @@ from mpinde.metrics import calibration, deterministic, distributional, rare_even
 
 __all__ = ["METRICS", "Metric", "MetricResult"]
 
-#: Name -> metric, the single typed entry point for the evaluation runner and the ledger.
-#: Names are the reported names: they land verbatim in ``runs/<id>/metrics.json`` and in the
-#: paper's tables, so renaming a key is a change to the ledger, not a refactor.
+#: Name -> metric.  The committed set of reported metrics (§8.1); the key is the metric's
+#: only name.
 METRICS: dict[str, Metric] = {
     # -- deterministic / pathwise (§6 axis 1).  Admissible only under declared CRN (§9).
     "trajectory_mse": deterministic.trajectory_mse,

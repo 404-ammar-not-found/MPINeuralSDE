@@ -1,6 +1,6 @@
 r"""The pre-registered ablation grid of §6, enumerated honestly.
 
-Paper section: §6 (*"the ablation grid **is** the paper"*), §8.2 (pre-register before
+Spec section: §6 (*"the ablation grid **is** the paper"*), §8.2 (pre-register before
 comparing), §9 (*"baseline sandbagging -- the most common fake result in this literature"*).
 
 What this module is
@@ -19,6 +19,9 @@ One function, :func:`enumerate_cells`, turns the registered grid
                                                                                   --------
     enumerated per testbed                                                            350
     x 4 testbeds (Tiers 1, 3, 2, 4)                                                 1,400
+    + Tier-1 extrapolation arm (closure quartet x 5 seeds, restricted IC support)      20
+                                                                                  --------
+    enumerated                                                                      1,420
 
 into a list of :class:`Cell` objects, each carrying the :class:`~mpinde.core.config.RunConfig`
 that would produce it and an :class:`Impl` verdict saying whether the code to run it exists
@@ -27,14 +30,14 @@ that would produce it and an :class:`Impl` verdict saying whether the code to ru
 Enumerated cells are not training runs -- reconcile before budgeting
 ====================================================================
 
-The 1,400 above is the number of *rows in the paper's tables*.  The number of *trainings*
-that cost money is **1,320**, and the difference is not rounding:
+The 1,420 above is the number of *rows in the paper's tables*.  The number of *trainings*
+that cost money is **1,340**, and the difference is not rounding:
 
 .. code-block:: text
 
-    1,400 enumerated
+    1,420 enumerated
     -   80 B1-B4 duplicates (4 baselines x 5 seeds x 4 testbeds)
-    = 1,320 distinct configs == distinct training runs
+    = 1,340 distinct configs == distinct training runs
 
 Baselines B1-B4 (plain Neural SDE / +physics / +MIC / MPINeuralSDE) **are** four grid cells:
 ``physics in (none, drift) x MIC in (off, on)`` at :data:`HEADLINE_DATA_LOSS`.  Their
@@ -44,17 +47,17 @@ hash, the runner trains them once, and both rows are populated from that one run
 For the same reason the "1,380 runs" figure in the experiment plan does not reproduce here.
 That figure is ``(300 grid + 45 baselines) x 4`` with 45 = 9 baselines x 5 seeds; it counts
 B1-B4 as separate from the grid (they are not: -80) and omits the B10 structured oracle
-(+20).  ``1,380 - 80 + 20 = 1,320``.  The corrected number is the one :func:`coverage`
-returns and the one the cost model must be applied to.
+(+20).  ``1,380 - 80 + 20 = 1,320``, plus the 20-cell extrapolation arm
+(:data:`EXTRAP_REGION`) gives 1,340.  The corrected number is the one :func:`coverage`
+returns and the one the cost model must be applied to; :func:`_selfcheck` pins both.
 
 
 Why the ``IMPLEMENTED`` / ``NOT YET IMPLEMENTED`` flag exists
 ============================================================
 
-Most of this grid cannot be run today.  ``sde/train.py`` implements one data loss
-(``pathwise_mse``, which §4 F1 says is *inadmissible* without declared common random
-numbers), one physics anchor (``drift``) and one continuity form (``pointwise``, which §4 F2
-says is the variance-collapse failure mode).  ``mpinde.baselines`` does not exist yet.
+Not every registered level is implemented; the classification below is derived from
+``sde.train._IMPLEMENTED``, never transcribed (run ``python -m mpinde.experiments.grid``
+for today's count).  ``mpinde.baselines`` does not exist.
 
 The dangerous alternative is a runner that silently substitutes what it has for what was
 asked: the ledger row then names an objective that was never optimised (§8.1) and the missing
@@ -63,7 +66,7 @@ So every cell is classified, and the classification is **derived from the traine
 registry**, never from a second hand-written list here:
 
 * data loss / physics anchor / continuity form -> :func:`_trainer_accepts` calls
-  ``sde.train``'s own ``_check_implemented``.  When another agent lands a level, the cells
+  ``sde.train``'s own ``_check_implemented``.  When a level lands in the trainer, the cells
   carrying it flip to ``IMPLEMENTED`` with no edit to this file, and this file can never
   disagree with the trainer about what exists.  How many cells that is, is a product of
   three axes with a mic factor conditional on the continuity form, so it is **derived** in
@@ -91,8 +94,8 @@ Two consequences a reader must not have to discover for themselves:
    declared CRN.  It was for a while the only implemented data loss, and the implemented
    fraction of the grid was then exactly zero; ``em_nll`` landed on 2026-07-28 and it is no
    longer.  **No count of implemented cells is written down anywhere in this module**, in this
-   docstring or in :func:`_selfcheck`: it moves whenever another agent lands a loss or an
-   anchor, and a transcribed number goes stale the same day.  Run
+   docstring or in :func:`_selfcheck`: it moves whenever a loss or an anchor lands in the
+   trainer, and a transcribed number goes stale the same day.  Run
    ``python -m mpinde.experiments.grid`` to print the measured one from :func:`coverage`.
 2. ``elbo`` and ``gan`` name *architectures* (latent SDE, SDE-GAN) as much as objectives, and
    they also appear as baselines B6 and B7.  A grid cell trains the MPINeuralSDE architecture
@@ -222,7 +225,7 @@ class Testbed:
             :func:`build_system`.  A string, not the class, so a :class:`Cell` stays a
             plain frozen dataclass that pickles into a worker process without importing
             torch in the parent.
-        state_dim: ``D``.  Schlögl is 1-D; the other three are 2-D.
+        state_dim: ``D``; all four registered tiers are 2-D.
         noise_type / diffusion_head: the *model's* diffusion parameterisation, matched to
             the truth's noise structure.  ``general`` truth (Tier 2's non-diagonal
             ``sigma(x)``, Tier 3's ``g gᵀ = S diag(h) Sᵀ``) needs a matrix head; a diagonal
@@ -230,7 +233,7 @@ class Testbed:
         noise_dim: ``M``, the driving Brownian channel count, for the ``"rectangular"`` head
             only; ``None`` on the three square heads, which are ``M = D``.  **Tier 3 is the
             reason this field exists.**  The CLE is driven by one Brownian motion per
-            *reaction*, and Schlögl is ``D = 1, R = 4``, so a square head cannot even be
+            *reaction*, and the Brusselator is ``D = 2, R = 4``, so a square head cannot be
             paired with it: ``sde.train`` rejects ``net.noise_dim != system.noise_dim``
             outright, because model and reference share one Brownian path under CRN (§4 F6)
             and a mismatched channel count is a different process, not a reshape.  Measured
@@ -242,9 +245,9 @@ class Testbed:
             drift from the system it transcribes.
         ic_low / ic_high: the IC box.  Chosen from the system's own fixed points -- Tier 1
             wells at ``(±¼, ±¼)``, Tier 2 wells at ``x₁ = ±1``, Tier 4 limit-cycle amplitude
-            ≈ 2, Tier 3 macroscopic roots ``0.214 / 1.039 / 3.747`` (computed from
-            ``Schlogl.macroscopic_roots()``, not guessed) -- and then **measured for §4 F12
-            viability**, which is not the same thing and which cut the Tier-1 box by half.
+            ≈ 2, Tier 3 box measured for §4 F12 viability (see the Testbed entry) -- and
+            then **measured for §4 F12 viability**, which is not the same thing and which
+            cut the Tier-1 box by half.
 
             Measured 2026-07-27 on this machine, integrating each *true* system with the
             trainer's own settings (``euler``, ``dt = 0.01``, ``t ∈ [0, 10]``) from an 11x11
@@ -370,7 +373,7 @@ def build_system(tb: Testbed) -> BaseSystem:
     """Instantiate the ground-truth system at its **published default parameters**.
 
     No parameter is overridden here.  Every constant of every testbed (``DoubleWell2D``'s
-    ``sigma = 0.5``, Schlögl's ``Ω = 20`` and rate constants, Van der Pol's ``μ = 1``) lives in
+    ``sigma = 0.5``, the Brusselator's rate constants and ``Ω``, Van der Pol's ``μ = 1``) lives in
     the system class next to the derivation that verifies it; re-specifying one here would
     create a second place for it to be wrong.  A noise-amplitude sweep (PREREGISTRATION §6)
     varies ``sigma`` deliberately and is a separate experiment, not this grid.
@@ -955,7 +958,7 @@ def _selfcheck() -> None:
     # `noise_dim` and `noise_type` are copies of facts that live in the system class, and a
     # copy that nothing compares is a copy that is eventually wrong: a stale `noise_dim`
     # buys `sde.train`'s `net.noise_dim != system.noise_dim` refusal on the first epoch of
-    # every cell of that tier -- which is precisely how Tier 3 spent v0 dark while
+    # every cell of that tier -- which is precisely how Tier 3 was dark for weeks while
     # `Cell.impl()` reported it runnable.
     for tb in TESTBEDS:
         assert len(tb.ic_low) == len(tb.ic_high) == tb.state_dim, tb

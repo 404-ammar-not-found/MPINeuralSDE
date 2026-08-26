@@ -9,10 +9,10 @@ header comment.
 Usage (from mpinde/):
     python scripts/build_workshop_table.py \
         --arm 0.01=runs/lam0.01 --arm 0.1=runs/lam0.1 --arm 1.0=runs/conv3000 \
-        --arm 10=runs/lam10 --reuse runs/conv3000 --out paper/generated/generated
+        --arm 10=runs/lam10 --reuse runs/conv3000 --out paper/generated
 
 An --arm whose directory is missing or empty renders as a visible "not run" row rather
-than disappearing (E39 caveat 2: a chosen-but-unrun arm must be reported as not run).
+than disappearing (a chosen-but-unrun arm must be reported as not run).
 """
 
 from __future__ import annotations
@@ -243,7 +243,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
         f"% {provenance}",
     ]
 
-    # One caption note summarising every registered-but-unfinished arm (§8.7 / E39:
+    # One caption note summarising every registered-but-unfinished arm (§8.7:
     # a chosen arm is reported, never omitted), plus any arm whose cells carry unequal
     # seed counts mid-raise (paired tests then run on the seed intersection).
     missing = {}
@@ -340,7 +340,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
         macro("HolmMinAttainableAtTen", f"{min(1.0, len(family) * 2.0 ** -9):.3f}")
         macro("HolmMinObserved", f"{holm_floor:.3f}")
 
-    # The E37 mechanism: epoch-0 drift-residual scale under the two IC samplers, read
+    # The mechanism ratio: epoch-0 drift-residual scale under the two IC samplers, read
     # from the lambda_phys = 1.0 / 3000-epoch run histories (uniform vs MIC collocation).
     mech = {}
     for tag, pattern in (("PhysOnly", "extrap.NeuralSDE+phys-*"),
@@ -499,7 +499,7 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
             if lam == "0.01":
                 # Registered interaction contrast on the windowed exterior score --
                 # computed only when all four cells carry IDENTICAL seed sets. A
-                # partial-intersection S mid-raise is not the quantity E45 projected,
+                # partial-intersection S mid-raise is not the registered quantity,
                 # so its macros simply vanish until the tail lands (prose marks the
                 # verdict pending via a todo, not via a provisional number).
                 seed_sets = [frozenset(r["seed"] for r in by(c)) for c in ORDER]
@@ -588,7 +588,7 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
 
 
 def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
-    """Diffusion-recovery table from ``runs/gnorm_lam0.01.json`` (E52).
+    """Diffusion-recovery table from ``results/derived/gnorm_lam0.01.json``.
 
     E||g_phi||_F at the best-validation epoch (the evaluated checkpoint), over a state
     set drawn from the TRUE system's validation trajectories -- identical across cells

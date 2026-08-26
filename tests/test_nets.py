@@ -1,6 +1,6 @@
 """The diffusion heads and their two initialisers -- ``core/nets.py`` and ``sde/model.py``.
 
-Paper section: §4 F3 (quadratic-variation initialisation), §4 F8 (diffusion
+Spec section: §4 F3 (quadratic-variation initialisation), §4 F8 (diffusion
 parameterisation and the well-posedness guards), §4 F2 (the variance-collapse floor).
 
 Why this file exists.  A mutation audit of the 209-test suite found these paths untested:
@@ -12,7 +12,7 @@ mentioned ``quadratic_variation_init``, ``ScalarDiffusion``, ``CholeskyDiffusion
 ``DiagonalDiffusion``'s floor was covered -- by accident, through the ``sigma -> 0`` gate.
 
 What the floor is load-bearing for, and hence what a silent removal costs.
-``core/config.py:245`` states that ``g_min`` "guarantees uniform ellipticity, hence
+``sde/model.py`` states that ``g_min`` "guarantees uniform ellipticity, hence
 existence and uniqueness of a strong solution and a non-degenerate transition density";
 the §4 F1 Euler-Maruyama pseudo-likelihood divides by that density.  ``CholeskyDiffusion``
 is additionally the head §5 Tier 2's ``sigma(x) = [[0.7, x1], [0, 0.5]]`` requires
@@ -169,7 +169,7 @@ def test_rectangular_head_holds_its_g_min_floor_on_the_min_d_m_diagonal(d: int, 
     (``mpinde.__file__`` verified inside the copy first, because the editable install
     otherwise makes the mutation a silent no-op):
 
-        ``core/nets.py:560``  ``vals = torch.where(mask, self.g_min + F.softplus(raw), raw)``
+        ``CholeskyDiffusion``  ``vals = torch.where(mask, self.g_min + F.softplus(raw), raw)``
         -> ``vals = torch.where(mask, F.softplus(raw), raw)``  ->  ``359 passed in 98.81s``.
 
     The whole suite is green with the floor deleted.  That is the same removal the two
@@ -227,7 +227,7 @@ def test_rectangular_head_holds_its_g_min_floor_on_the_min_d_m_diagonal(d: int, 
     assert bool(off.any())  # non-vacuity: every shape here has off-diagonal slots
     assert float(flat[:, off].abs().max()) == 0.0, (
         "off-diagonal slots were floored; they carry the signs of the CLE stoichiometry "
-        "matrix and a positivity constraint there is wrong physics (core/nets.py:453)"
+        "matrix and a positivity constraint there is wrong physics (core/nets.py)"
     )
 
     # §4 F2: this head's collapse floor is sqrt(min(D, M)) * g_min -- NOT sqrt(D) * g_min,
@@ -361,7 +361,7 @@ def test_cholesky_head_is_lower_triangular_with_an_spd_covariance() -> None:
 
 # ---------------------------------------------------------------------------
 # §4 F3 -- quadratic_variation_init.  SDEConfig.g0 calls this the recommended path,
-# so the untested path is the one v1 will use.
+# so the untested path is the recommended one.
 # ---------------------------------------------------------------------------
 
 

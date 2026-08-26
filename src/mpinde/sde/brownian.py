@@ -1,6 +1,6 @@
 """Brownian paths with provenance: common random numbers and antithetic variates.
 
-Paper section: §4 F6 (variance reduction is mandatory, not optional) and §9 ("CRN
+Spec section: §4 F6 (variance reduction is mandatory, not optional) and §9 ("CRN
 leakage": *any pathwise metric without an explicit CRN justification is disqualified*).
 
 The whole point of this module is that the question **"which noise realisation was this?"**
@@ -196,7 +196,7 @@ class BrownianSpec:
             defaults ``SDEConfig.brownian_stream="train"`` / ``EvalConfig.brownian_stream=
             "eval"`` are a suggestion; the enforcement that the §9 attack actually needs is
             the equality check in ``RunConfig.__post_init__``, and the closed name set is
-            ``core.protocols.BROWNIAN_STREAMS`` (Convention 4).
+            ``core.protocols.BROWNIAN_STREAMS`` (Convention 3).
         dt: solver-step hint for the internal dyadic tree; ``None`` when
             ``halfway_tree=True`` (torchsde's rule).  A hint only -- never a step size.
         levy_area_approximation: ``"space-time"`` is required by ``srk``; ``"none"``

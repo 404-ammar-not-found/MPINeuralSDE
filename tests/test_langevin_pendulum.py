@@ -24,7 +24,7 @@ quantity                                       independent reference
 long Euler rollout                             ``E[p^2] = T``, ``E[cos q] = I_1/I_0``,
                                                ``E[H] =`` :meth:`stationary_mean_energy`, and
                                                ``KL -> 0`` against its own finite-``n`` null
-``gamma -> 0``                                 FINDINGS E3: ``dE[H]/dt = sigma^2/2``, via
+``gamma -> 0``                                 ``dE[H]/dt = sigma^2/2``, via
                                                ``StochasticPendulum.expected_hamiltonian``
 ``missing_capabilities``                       ``()``
 =============================================  ==============================================
@@ -180,7 +180,7 @@ DT_STAT = 1e-3  # 1/10th of CoreConfig.dt; the system's docstring measures +1.8%
 T_STAT = 12.0  # ~15 energy relaxation times (rate 2 gamma = 2.6) from the cold start (0, 0)
 KL_K = 8  # k-NN order; the least-biased setting for d = 2 measured in test_gate1_ou
 
-# --- gamma -> 0 (FINDINGS E3) rig -----------------------------------------------------------
+# --- gamma -> 0 (undamped energy-rate) rig ---------------------------------------------------
 SIGMA_E3 = 0.5
 GAMMA_E3 = 1e-3  # friction deficit = 0.10 se over the horizon; 10x it = 1.02 se (asserted)
 T_E3 = 2.0
@@ -582,14 +582,14 @@ def test_the_long_rollout_scores_its_own_kl_null_against_rho_inf(stat_rig: StatR
 
 
 # ===========================================================================================
-# 5.  gamma -> 0: the reconnection to FINDINGS E3
+# 5.  gamma -> 0: the reconnection to the undamped energy rate
 # ===========================================================================================
 
 
 def test_the_zero_friction_limit_reproduces_the_e3_energy_rate(_float64: object) -> None:
     r"""As ``\gamma \to 0`` this system becomes the E3 fixture: ``dE[H]/dt = \sigma^2/2``.
 
-    FINDINGS **E3** is the established result that the *undamped* pendulum under momentum
+    The established result is that the *undamped* pendulum under momentum
     noise has ``E[H(t)] = H(0) + \tfrac12\sigma^2 t`` -- a known straight *line*, which is the
     concrete instance of failure mode F4 (a flat target would rank a collapsed ``g_\phi = 0``
     model first).  This system's generator is ``L H = -\gamma p^2 + \sigma^2/2``, so E3 is

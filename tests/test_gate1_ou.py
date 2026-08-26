@@ -83,7 +83,7 @@ which are checked at ``1e-10`` or tighter.
 
 The stationary covariance ``P`` is the case where the two arms part company, and
 :func:`test_k_sigma_four_still_resolves_a_covariance_error_and_by_how_much` measures it rather
-than leaving it to be assumed.  Inflating ``P -> f P`` (this session, same rig, same seed)::
+than leaving it to be assumed.  Inflating ``P -> f P`` (same rig, same seed)::
 
     f          1.00   1.02   1.05   1.08   1.10   1.15   1.20
     max z      1.11   0.99   2.35   3.71   4.62   6.89   9.16
@@ -468,7 +468,7 @@ def test_k_sigma_four_still_resolves_a_covariance_error_and_by_how_much(rig: Rig
 
     the first term being the (small) sampling offset of this particular realisation.  Measured
     on this rig: ``f_min = 1.0863``, i.e. **the Monte-Carlo arm of Gate 1 resolves an 8.6%
-    error in P**, binding on the ``(0,0)`` entry.  The full z-table, this session:
+    error in P**, binding on the ``(0,0)`` entry.  The full z-table:
 
         f      1.00   1.02   1.05   1.08   1.10   1.15   1.20
         max z  1.11   0.99   2.35   3.71   4.62   6.89   9.16

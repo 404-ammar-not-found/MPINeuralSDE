@@ -1,6 +1,6 @@
-r"""Physics anchors: form (i) of five, and both instances of form (ii) -- the §3 novelty.
+r"""Physics anchors: the drift residual, form (i) of five, and both instances of form (ii).
 
-Paper section: §3 (the target object and where the actual novelty lives), §4 F11 (the
+Spec section: §3 (the target object), §4 F11 (the
 physics anchor has at least five distinct forms), §4 F2 (variance collapse), §2 (the
 published symmetric residual).
 
@@ -11,8 +11,13 @@ collapsed.  This module implements (i) -- :class:`DriftResidual`, which is the t
 ``sigma -> 0`` gate needs because it is the published ODE term verbatim -- and both named
 instances of (ii): :class:`FluctuationDissipation` and :class:`CLEConsistency`.
 
+**What the paper runs.**  All four cells of the paper's 2x2 use :class:`DriftResidual`
+only (``physics_anchor="drift"``, the ``L_phys`` of the paper's method section).
+:class:`FluctuationDissipation` and :class:`CLEConsistency` are registered-programme
+anchors exercised by no shipped arm; the argument below is why they exist.
+
 ===============================================================================
-WHY (ii) IS THE CONTRIBUTION AND (i) CANNOT BE (§3)
+WHAT (ii) CONSTRAINS THAT (i) CANNOT
 ===============================================================================
 
 In an ODE, "physics-informed" can only constrain the vector field.  :class:`DriftResidual`
@@ -43,7 +48,7 @@ drift.  A **hard structural constraint, not a soft prior**, and *state-dependent
 FDT it constrains the shape of ``g g^T`` at every point of state space.  §5 Tier 3.
 
 ===============================================================================
-THE STRUCTURAL ANSWER TO §4 F2 -- THE ARGUMENT THE PAPER TURNS ON
+THE STRUCTURAL ANSWER TO §4 F2 (THE COUPLING RESIDUAL, NOT RUN IN THE PAPER)
 ===============================================================================
 
 F2 is the method's most likely single point of failure: ``L_cont`` stitches segment ends to
@@ -90,7 +95,7 @@ noise **geometry**; it is **not** by itself a guard against the model quietly ru
 fifth of the true noise amplitude, and the paper must not claim it is.  The data loss
 supplies the magnitude.  FDT has no such gap, because its target is absolute.
 
-That is still the right shape of argument for the headline -- the anchor changes what the
+That is still the right shape of argument for the coupling -- the anchor changes what the
 feasible set *is* rather than what is expensive inside it -- but the honest version is
 per-instance, and §6 axis 5 (noise recovery) is where the difference shows up.
 
@@ -196,6 +201,15 @@ class DriftResidual:
             global RNG, which ``core.seeding.seed_everything`` has seeded; pass one
             explicitly when the residual must be reproducible independently of how much
             randomness the rest of the training step consumed.
+        norm_floor: ``c`` weights each state's squared residual by ``1 / (||f_phys|| + c)^2``
+            (configs: ``physics_norm="floored"``, ``physics_floor``).
+        mask_above: ``a`` drops states with ``||f_phys|| > a`` (``physics_mask *
+            wrapper_limit``).  Both ``None`` reproduce the formula above, which is what the
+            paper's main cells use.
+        support_bandwidth: ``h`` additionally weights each state by ``1 / (rho/max rho + 0.05)``
+            with ``rho`` a Gaussian kernel density (bandwidth ``h``) of the data states seen by
+            ``__call__`` (configs: ``physics_support``).  Implemented and unused: no shipped run
+            sets it.
     """
 
     name = "phys_drift_residual"
@@ -215,11 +229,6 @@ class DriftResidual:
         self.f_phys = f_phys
         self.n_sample = n_sample
         self.generator = generator
-        #: Residual v2 (post-review).  ``norm_floor = c`` weights each state's squared
-        #: residual by ``1 / (||f_phys|| + c)^2`` (a soft floor, so states where the true
-        #: drift vanishes -- the wells and the saddle -- are weighted by ``1/c^2`` rather than
-        #: by ``1/eps``); ``mask_above = a`` drops states with ``||f_phys|| > a``.  Both
-        #: ``None`` reproduce the original squared residual in state units.
         self.norm_floor = norm_floor
         self.mask_above = mask_above
         #: Support-aware weighting: ``1 / (rho(z)/max rho + 0.05)`` with ``rho`` a Gaussian
@@ -291,7 +300,7 @@ class DriftResidual:
 
 
 # ---------------------------------------------------------------------------
-# F11 (ii) -- the drift-diffusion structural coupling.  The §3 novelty.
+# F11 (ii) -- the drift-diffusion structural coupling (registered programme; no shipped arm).
 # ---------------------------------------------------------------------------
 
 
@@ -509,14 +518,9 @@ class FluctuationDissipation:
         ``cov`` must be symmetric positive definite; :meth:`_set_target`'s Cholesky says so if
         it is not.
 
-        **This was dead on arrival until 2026-07-29 and nothing noticed**: it passed a
-        ``_mobility_is_friction=True`` keyword the constructor has never accepted, so every
-        call raised ``TypeError``, and underneath that it handed ``cov`` in as ``friction``,
-        which the constructor would have *inverted* -- target ``cov^{-1}`` rather than ``cov``.
-        Two independent defects on the only path ``sde/train.py::_build_coupling`` takes for
-        §5 Tiers 0-1, with no test on it at all.  Hence
-        ``tests/test_physics_anchors.py::test_from_covariance_installs_the_covariance_itself``,
-        which asserts the *value* of the installed target and not merely that the call returns.
+        Installs ``cov`` itself, un-inverted; pinned by ``tests/test_physics_anchors.py::
+        test_from_covariance_installs_the_covariance_itself_and_not_its_inverse``, which
+        asserts the *value* of the installed target.
         """
         d = cov.shape[-1]
         # A placeholder (T, gamma) whose only job is to get through __init__'s validation;

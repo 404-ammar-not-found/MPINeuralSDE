@@ -1,6 +1,6 @@
 r"""The lambda_phys sweep as one table, with family-wise error control.
 
-Paper section: §6 axis 1, §8.4 (>= 5 seeds), §8.5 (MC error beside every number), §8.7.
+Spec section: §6 axis 1, §8.4 (>= 5 seeds), §8.5 (MC error beside every number), §8.7.
 
     python scripts/sweep_report.py --arm 1.0=runs/conv3000 --arm 0.01=runs/merged_lam0.01
     python scripts/sweep_report.py --arm ... --reuse runs/conv3000   # fill non-physics cells
@@ -28,10 +28,10 @@ non-p-value quantity would be a category error.
 Beside it, the sign-flip permutation p is corrected by **Holm-Bonferroni** over the whole
 family.  Holm rather than Bonferroni because it is uniformly more powerful and needs no
 independence assumption, which matters here: the arms share their baseline cell outright, so
-the tests are strongly positively dependent.  At n=5 the smallest attainable sign-flip p is
-2^(1-n) = 0.0625, so **no corrected p can reach 0.05 and the corrected column is expected to
-be empty of significances**.  That is a statement about the design, not about the effect, and
-it is printed rather than hidden -- it is precisely why the seed count is being raised.
+the tests are strongly positively dependent.  The smallest attainable sign-flip p is 2^(1-n):
+0.0625 at n=5 and 0.00195 at n=10.  Holm over the 27-hypothesis family therefore floors at 1
+(n=5) and ~0.053 (n=10), so no corrected p reaches 0.05 at either seed count (paper Lemma
+pmin, appendix).  Holm is reported as resolution, not as a gate.
 """
 
 from __future__ import annotations

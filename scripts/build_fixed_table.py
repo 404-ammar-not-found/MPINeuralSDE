@@ -26,8 +26,6 @@ sys.modules["sweep_report"] = sweep_report
 _spec.loader.exec_module(sweep_report)
 ORDER, STRATA, series, cell_seeds = (sweep_report.ORDER, sweep_report.STRATA,
                                      sweep_report.series, sweep_report.cell_seeds)
-TEX = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mic",
-       "MPINeuralSDE": r"\mpinsde"}
 TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
        "MPINeuralSDE": "Mpinsde"}
 STAG = {"interior": "Int", "boundary": "Bnd", "exterior": "Ext"}

@@ -1,6 +1,6 @@
 r"""The §6 six-axis evaluation.  **One implementation, used by every experiment.**
 
-Paper section: §6 (the six evaluation axes), §8.1 (every number traces to a committed run
+Spec section: §6 (the six evaluation axes), §8.1 (every number traces to a committed run
 directory), §8.5 (Monte-Carlo error is a real error bar), §8.7 (losing runs stay in the
 ledger), §9 (CRN leakage, metric gaming, discretisation artefact).
 
@@ -54,7 +54,7 @@ construction.  The estimator is therefore fed ``D = 1/2 E[g_phi^2]`` over statio
 which is exact for the Tier-1 truth (``g = sigma I`` really is constant) and is a
 **stated approximation for the model**.  It biases the model's entropy production toward
 whatever a constant-diffusion model would produce; the fix is the score-based estimator on a
-learned score, which is v1.  It is flagged in the returned scalars as
+learned score, which is not implemented.  It is flagged in the returned scalars as
 ``axis3b_model_D_is_constant_approximation = 1``.
 
 COST -- READ THIS BEFORE SIZING A SWEEP
@@ -207,7 +207,7 @@ N_LONG_PATHS = 512
 #: graded output is ``101 x 16,384 x 2`` float32 = **13 MB** per rollout and the rollout is
 #: not a memory problem at any chunk size.  The measured 11.4 GB peak was
 #: :data:`MMD_MAX_SAMPLES`'s problem, not this one.  The cap is kept because it is the only
-#: lever if a later wave raises ``n_ics x n_paths`` by an order of magnitude, and at 4096 it
+#: lever if a later experiment raises ``n_ics x n_paths`` by an order of magnitude, and at 4096 it
 #: costs nothing: it is one chunk at the exp-1 budget and four at the graded one.
 #:
 #: Each chunk gets its **own** Brownian stream (``eval:axis1:<i>``) and the same object
@@ -260,67 +260,16 @@ REQUIRED_CAPABILITIES: dict[str, str] = {
 
 
 class SixAxisSystem(DynamicalSystem, Protocol):
-    """A ground-truth system :func:`six_axis_report` can grade: integrable **and** exactly
-    solvable in the seven senses of :data:`REQUIRED_CAPABILITIES`.
+    """A ground-truth system :func:`six_axis_report` can grade.
 
-    This is :class:`~mpinde.core.protocols.DynamicalSystem` (which is what the rollouts need:
-    ``drift`` / ``diffusion`` / ``noise_type`` / ``noise_dim``) plus one member per
-    :data:`REQUIRED_CAPABILITIES` key, and **nothing else** -- deliberately narrower than
-    :class:`~mpinde.core.protocols.BaseSystem`, which every system in ``systems/`` satisfies
-    including the four tiers that cannot be graded at all.
-
-    It exists because the annotation here used to name
-    :class:`~mpinde.systems.sde.double_well_2d.DoubleWell2D` concretely, which said "Tier 1 or
-    nothing" in the type system while :func:`missing_capabilities` said "any system with these
-    seven attributes" at runtime.  The two disagreed, and the runtime check is the one §5 and
-    §9 are written against, so the annotation is now that check spelled as a type.  Keeping
-    them in sync is the point: a new capability added to :data:`REQUIRED_CAPABILITIES` must be
-    added here too, or a system that ``missing_capabilities`` refuses will still type-check.
-
-    ``to`` is declared because :func:`six_axis_report` moves the ground truth onto the run's
-    device/dtype.  It is the one member here that is *not* a §6 capability; it is the
-    ``nn.Module`` surface the function actually uses, and declaring it is what keeps the
-    signature honest rather than requiring a cast at the one call site.
-
-    **``isinstance`` against this protocol is always False.  Never use it as a guard.**
-    Measured on 3.12.13: ``isinstance(DoubleWell2D(), SixAxisSystem)`` is ``False``, and so is
-    every other conforming system.  Two facts combine.  (1) ``sigma`` is a registered buffer,
-    and ``nn.Module`` serves buffers through ``__getattr__``, which CPython's protocol
-    ``__instancecheck__`` does not consult (it uses ``inspect.getattr_static``), so the check
-    fails on the one attribute every system here does have.  (2) This class is **not**
-    decorated ``@runtime_checkable``, but that does not make ``isinstance`` raise: it inherits
-    ``_is_runtime_protocol = True`` from its base :class:`~mpinde.core.protocols.
-    DynamicalSystem`, which *is* decorated, so the check runs and quietly returns ``False``
-    rather than erroring.  A guard written against it would reject everything, and neither
-    mypy nor ruff flags that.  :func:`missing_capabilities` uses ``hasattr``, which *does*
-    consult ``__getattr__``, and is the **only** runtime gate.
-
-    WHAT THIS PROTOCOL DOES **NOT** BUY, stated because the annotation now looks general:
-    several blocks of :func:`six_axis_report` are still written against ``DoubleWell2D``'s
-    *geometry and conventions*, none of which is expressible as an attribute and none of which
-    a capability check can see --
-
-    * axis 1 sizes its ``BrownianSpec`` from ``system.noise_dim`` and drives the model with the
-      same path, which is only meaningful when the two ``noise_dim`` agree.  That one *is*
-      mechanically checkable and :func:`six_axis_report` now refuses it up front;
-    * axis 2 feeds both ``kl_to_log_density`` and ``w2_rho_inf`` the raw rollout, which is wrong
-      for any system with a periodic coordinate (the k-NN entropy is then the unwrapped
-      cloud's, and ``w2`` compares an unwrapped cloud against a wrapped reference);
-    * axis 3a hardcodes the reaction coordinate ``u = x1 + x2``, ``level = 0`` and the
-      coordinate noise ``sqrt(2) * sigma`` -- and if ``wells[0]`` happens to sit *on* that
-      level, ``first_passage_times`` raises a bare ``ValueError`` that :func:`evaluate_run`
-      does not catch, discarding the whole report;
-    * axis 3b's ``d_model`` is an isotropic scalar and neither ``thermo`` estimator is
-      parity-aware, so an equilibrium system with a non-gradient drift is graded as maximally
-      irreversible;
-    * axis 5 hardcodes the overdamped FDT convention ``gamma = 1``, ``T = sigma^2 / 2``,
-      subtracts a ``(B, D)`` diagonal ``g_hat`` from whatever shape the system's ``g`` has, and
-      divides by ``g_ref.norm(dim=-1)``, which is zero on any structurally-noiseless row.
-
-    Satisfying this protocol is therefore necessary and **not sufficient** for an admissible
-    six-axis row.  :class:`~mpinde.systems.sde.langevin_pendulum.LangevinPendulum` is the
-    first system to satisfy it and hit all of them; its module docstring enumerates them as
-    gaps A-G with the measured wrong number each one produces.
+    :class:`~mpinde.core.protocols.DynamicalSystem` (``drift`` / ``diffusion`` /
+    ``noise_type`` / ``noise_dim``) plus one member per :data:`REQUIRED_CAPABILITIES` key
+    and ``to`` (the ground truth is moved onto the run's device and dtype).  Structural
+    only: :func:`missing_capabilities` is the runtime gate.  Not ``@runtime_checkable``,
+    and ``isinstance`` against it is unreliable (``nn.Module`` serves buffers through
+    ``__getattr__``, which the protocol check does not consult), so never use it as a guard.
+    Tier-1 geometry assumptions the protocol cannot express: see langevin_pendulum.py
+    GAPS A-G.
     """
 
     sigma: Tensor
@@ -1297,6 +1246,10 @@ def check_admissible(run: Run, report: SixAxisReport, train_result: SDETrainResu
     5. **Axis coverage.** All six §6 axes produced at least one metric.  An evaluation that
        silently skipped an axis would still write a plausible-looking ledger row.
 
+    The paper's runs never pass through this gate: ``scripts/run_extrapolation.py`` does not
+    call it, and most of the paper's ``results/extrap`` runs (240 of 280) record
+    ``git.sha = "unavailable"`` by design (docs/REPRODUCE.md, Determinism).
+
     Args:
         run: the open run (for git provenance).
         report: the six-axis report.
@@ -1372,8 +1325,11 @@ def evaluate_run(
 ) -> SixAxisReport:
     """Evaluate, record, and verify one trained model inside an open run directory.
 
-    **This is the only supported entry point**, and both Experiment 1 and the Experiment 3
-    grid use it, so the sanity run and the graded run cannot be evaluated by different code.
+    **This is the registered programme's entry point**: Experiment 1 and the Experiment 3
+    grid both use it, so the sanity run and the graded run cannot be evaluated by different
+    code.  The paper's runner (``scripts/run_extrapolation.py``) does not: it imports the
+    stratification helpers (``_stratified_ics``, ``_stratum_bounds``, ``_finite_paths``,
+    ``_relative_mse``) directly and scores axis 1 alone.
     It writes before it checks: ``six_axis.json`` and ``noise_provenance.json`` land on disk
     even when :func:`check_admissible` then rejects the run, because §8.7 keeps losing runs
     and a rejected run whose artefacts were never written is a run nobody can diagnose.
@@ -1500,13 +1456,9 @@ def evaluate_run(
 def _check() -> None:
     """Runnable check for the parts of this module whose failure mode is silence.
 
-    Deliberately **not** named ``_selfcheck`` / ``_selftest``: ``tests/test_selfchecks.py``
-    discovers those two names by AST walk and requires each to be registered in its
-    ``_RUNNABLE`` table with an *exact* assert count, and that file belongs to another agent
-    this wave.  A new block under a discovered name would fail the gate on arrival, so this
-    one is instead invoked from ``experiments.exp3_full``'s already-registered ``__main__``
-    -- the gate runs it, the exit status still means something, and no floor moves.
-    Re-measure ``_RUNNABLE`` and rename this to ``_selfcheck`` when ``tests/`` is next open.
+    Invoked from ``experiments.exp3_full``'s ``__main__`` so ``tests/test_selfchecks.py``
+    executes it.  Not named ``_selfcheck``: that file pins per-block assert counts
+    (``_RUNNABLE``).
 
     Costs ~0.2 s: pure logic and 2-D tensors, no training and no rollout.
     """

@@ -1,6 +1,6 @@
 """Thermodynamic consistency: entropy production, detailed balance, FDT (§6 axis 3b).
 
-Paper section: §6 axis **3b** ("physical consistency -- time reversal"), supported by §3
+Spec section: §6 axis **3b** ("physical consistency -- time reversal"), supported by §3
 (the fluctuation--dissipation channel of the two-headed physics anchor) and §9 ("metric
 gaming": *no* training objective in this repository sees any number computed here, which is
 the whole point of the axis).
@@ -436,9 +436,10 @@ def fdt_residual(
 
     Dimensionless, ``0`` iff the learned diffusion satisfies FDT, ``1`` if it collapses to
     zero -- which pins the scale usefully: a variance-collapsed model (§4 F2) scores exactly
-    ``1``, not "large".  This is the residual the §3 headline claim is about: in an ODE the
-    physics can only constrain the vector field, whereas here the *temperature alone* fixes
-    the entire noise channel, a constraint with no deterministic analogue.
+    ``1``, not "large".  This is the residual the drift-diffusion coupling anchor targets
+    (registered programme): in an ODE the physics can only constrain the vector field,
+    whereas here the *temperature alone* fixes the entire noise channel, a constraint with
+    no deterministic analogue.
 
     Note this is a **per-state** check.  The FDT target is state-independent, so a
     state-dependent ``g_phi`` cannot satisfy it anywhere except by being constant; averaging

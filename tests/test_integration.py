@@ -1,6 +1,6 @@
 """Cross-module seams.  Everything here spans files that had different authors.
 
-Paper section: §7 (repository architecture) and §2 "Core gates" -- this file guards the
+Spec section: §7 (repository architecture) and §2 "Core gates" -- this file guards the
 *contract*, not any single module's mathematics.  The per-module maths lives in
 ``test_systems_symbolic.py`` / ``test_derivations.py`` / ``test_cle.py``, the solver orders
 in ``test_solver_order.py``, and the two headline gates in ``test_gate1_ou.py`` /
@@ -304,9 +304,9 @@ class _LaunchRecorder:
 def test_the_two_stacks_launch_mic_segments_from_different_states_by_design() -> None:
     """The ODE and SDE MIC arms are **not the same estimator**, and nothing said so.
 
-    ``ode/train.py:112`` launches segment ``k`` from ``seg[-1].detach()`` -- the model's own
-    previous endpoint, i.e. genuine multiple shooting.  ``sde/train.py:500`` launches it from
-    ``gt[lo].detach()`` -- the *true* boundary state, i.e. teacher forcing.  Both choices are
+    ``ode.train._mic_rollout`` launches segment ``k`` from ``seg[-1].detach()`` -- the model's
+    own previous endpoint, i.e. genuine multiple shooting.  ``sde.train._mic_rollout`` launches
+    it from ``gt[lo].detach()`` -- the *true* boundary state, i.e. teacher forcing.  Both are
     argued in their own docstrings (under noise the model's endpoint is one draw from a
     distribution, so launching from it compounds sampling error), so this test does not
     dispute either.  It pins the divergence, because nothing did:
@@ -351,7 +351,7 @@ def test_the_two_stacks_launch_mic_segments_from_different_states_by_design() ->
     for k in range(1, n_segments):
         assert torch.equal(rec.launches[k], seg_ends[k - 1].detach()), (
             f"ODE segment {k} no longer launches from the model's own previous endpoint; "
-            "ode/train.py:112 is what makes this multiple shooting rather than teacher "
+            "ode.train._mic_rollout is what makes this multiple shooting rather than teacher "
             "forcing, and L_cont is the only thing tying the segments together"
         )
         assert not torch.equal(rec.launches[k], gt[k * seg_len]), (
@@ -385,7 +385,7 @@ def test_the_two_stacks_launch_mic_segments_from_different_states_by_design() ->
     for k in range(1, n_segments):
         assert torch.equal(sde_rec.launches[k], sde_gt[k * sde_seg_len]), (
             f"SDE segment {k} no longer launches from the true boundary state "
-            "(sde/train.py:500). If this is now `seg[-1].detach()`, the two stacks have "
+            "(sde.train._mic_rollout). If this is now `seg[-1].detach()`, the two stacks have "
             "converged on the ODE rule and the SDE arm's stated reason for differing -- the "
             "model's endpoint is one draw, so launching from it compounds sampling error -- "
             "has been discarded without a decision"
@@ -437,7 +437,7 @@ def test_physics_and_continuity_terms_switch_on_exactly_with_the_method() -> Non
     A method whose physics term is silently zero is the §9 "ablation that ablates nothing"
     failure: the run completes, the table has a number, and the row means nothing.
 
-    STRENGTHENED IN v0.7 (recorded because §8 rule 2 forbids the opposite move).  This
+    STRENGTHENED (recorded because §8 rule 2 forbids the opposite move).  This
     read ``terms[m]["phys"] == 0.0`` for the off methods, which is satisfied *both* by "NN
     never formed a physics term" and by "PINN formed one and it died" -- the exact ambiguity
     the §6 grid cannot tolerate, since the grid is read back out of this history.  ``"phys"
@@ -470,7 +470,7 @@ def test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted
     Was ``test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1``;
     same fixture, same 40-epoch budget, opposite assertion.
 
-    THE DEFECT, AND THE NUMBERS IT WAS FIXED AGAINST.  This is the blind cell the Wave-0.7
+    THE DEFECT, AND THE NUMBERS IT WAS FIXED AGAINST.  This is the blind cell the
     loss-term class guard cannot see, and it is worth a test of its own precisely *because*
     the guard is blind there.  ``structured_oracle`` initialises its free scalars **at the
     system's own buffer values**, so at epoch 0 the oracle *is* the true system: ``pred ==
@@ -609,7 +609,7 @@ def test_pendulum_cannot_build_a_structured_oracle() -> None:
 #
 # WHY THIS IS PARAMETRISED RATHER THAN N HAND-WRITTEN TESTS.  One defect has now shipped
 # three times -- M4a in ``ode/train.py``, N2 in ``sde/_mic_rollout``, H1 in ``sde/_terms`` --
-# and each wave closed the *instance* it was handed while the next site stayed open.  The
+# and each fix closed the *instance* it was handed while the next site stayed open.  The
 # shape of it is always the same: a loss term is formed against a target that is detached,
 # degenerate or off-by-one, the term collapses to a number with **no gradient**, the method
 # silently degrades and every loss curve still looks plausible.  A per-site test cannot close
@@ -619,36 +619,37 @@ def test_pendulum_cannot_build_a_structured_oracle() -> None:
 # A LOSS TERM IS FORMED FROM A TARGET (the §2 "against the true state at the next segment
 # start, **not** the detached MIC initial condition" rule and its siblings):
 #
-#   ode/train.py:250   trajectory_mse(pred, gt)                        -> data   [detach]
-#   ode/train.py:251   physics_residual(net.drift, phys.drift, ...)    -> phys   [degenerate f_phys]
-#   ode/train.py:245   continuity_residual(seg_ends, true_starts)      -> cont   [detach]
-#   ode/train.py:252   l1_penalty(net)                                 -> reg    [detach]
-#   ode/train.py:115   true_starts = gt[(k + 1) * seg_len]             -> cont   [off-by-one]
-#   ode/train.py:108   next_ic = seg[-1].detach()                      -> (detach is CORRECT:
-#                                                                        it is what cuts the
-#                                                                        backward pass; §2)
-#   ode/losses.py:66   F.mse_loss(pred, true)                          -> data   [detach]
-#   ode/losses.py:119  with no_grad: target = f_phys(...)              -> phys   [degenerate]
-#   ode/losses.py:151  F.mse_loss(seg_ends, true_starts)               -> cont   [detach]
-#   ode/losses.py:202  MPINeuralODELoss.__call__: None -> key absent   -> OFF vs SILENTLY ZERO
-#                      (was `None -> zero` until v0.7; the ledger it feeds could not tell
-#                       "physics off" from "physics dead".  Now omits, as the SDE stack does.)
-#   sde/train.py:542   data_loss(pred, gt)                             -> data   [detach]
-#   sde/train.py:544   phys_loss(net.drift, pred, gt)                  -> phys   [degenerate]
-#   sde/train.py:537   cont_loss(seg_ends, true_starts)                -> cont   [detach]  <- H1
-#   sde/train.py:547   l1_penalty(net)                                 -> reg    [detach]
-#   sde/train.py:508   true_starts = gt[(k + 1) * seg_len]             -> cont   [off-by-one]
-#   sde/train.py:546   `if cont is not None` -> key absent             -> OFF vs SILENTLY ZERO
-#   sde/train.py:500   start = gt[lo].detach()                         -> (detach is CORRECT:
-#                                                                        segments launch from
-#                                                                        TRUTH, not from the
-#                                                                        model's own endpoint)
-#   sde/losses/data_.py:80        F.mse_loss(pred, true)               -> data   [detach]
-#   sde/losses/physics.py:106-108 no_grad target; mse(drift, target)   -> phys   [degenerate]
-#   sde/losses/continuity.py:82   F.mse_loss(seg_end, z_true)          -> cont   [detach]
+#   ode.train.train              trajectory_mse(pred, gt)                 -> data  [detach]
+#   ode.train.train              physics_residual(net.drift, phys.drift)  -> phys  [degenerate]
+#   ode.train.train              continuity_residual(seg_ends, ...)       -> cont  [detach]
+#   ode.train.train              l1_penalty(net)                          -> reg   [detach]
+#   ode.train._mic_rollout       true_starts = gt[(k + 1) * seg_len]      -> cont  [off-by-one]
+#   ode.train._mic_rollout       next_ic = seg[-1].detach()               -> (detach is CORRECT:
+#                                                                            it cuts the backward
+#                                                                            pass; §2)
+#   ode.losses.trajectory_mse    F.mse_loss(pred, true)                   -> data  [detach]
+#   ode.losses.physics_residual  with no_grad: target = f_phys(...)       -> phys  [degenerate]
+#   ode.losses.continuity_residual F.mse_loss(seg_ends, true_starts)      -> cont  [detach]
+#   ode.losses.MPINeuralODELoss  __call__: None -> key absent             -> OFF vs SILENTLY ZERO
+#                                (was `None -> zero` once; the ledger it feeds could not tell
+#                                 "physics off" from "physics dead".  Now omits, as the SDE
+#                                 stack does.)
+#   sde.train._terms             data_loss(pred, gt)                      -> data  [detach]
+#   sde.train._terms             phys_loss(net.drift, pred, gt)           -> phys  [degenerate]
+#   sde.train._terms             cont_loss(seg_ends, true_starts)         -> cont  [detach]  <- H1
+#   sde.train._terms             l1_penalty(net)                          -> reg   [detach]
+#   sde.train._mic_rollout       true_starts = gt[(k + 1) * seg_len]      -> cont  [off-by-one]
+#   sde.train._terms             `if cont is not None` -> key absent      -> OFF vs SILENTLY ZERO
+#   sde.train._mic_rollout       start = gt[lo].detach()                  -> (detach is CORRECT:
+#                                                                            segments launch from
+#                                                                            TRUTH, not from the
+#                                                                            model's own endpoint)
+#   sde.losses.PathwiseMSE       F.mse_loss(pred, true)                   -> data  [detach]
+#   sde.losses.DriftResidual     no_grad target; mse(drift, target)       -> phys  [degenerate]
+#   sde.losses.PointwiseContinuity F.mse_loss(seg_end, z_true)            -> cont  [detach]
 #
-# ``sde/train.py:969`` (``_measure_snr.loss_fn``) forms no target of its own -- it routes
-# through ``_terms`` -- and ``sde/train.py:845`` (``val_mse``) is a metric, not a term.
+# ``sde.train._measure_snr.loss_fn`` forms no target of its own -- it routes through
+# ``_terms`` -- and ``val_mse`` in ``sde.train.train`` is a metric, not a term.
 #
 # The two OFF-vs-SILENTLY-ZERO rows are why the second half of this guard exists.  §6's
 # ablation grid is only meaningful if "physics off" and "physics on but silently zero" are
@@ -774,7 +775,7 @@ def _ode_probe(method):
 def _sde_probe(method):
     """Capture the SDE stack's terms as ``sde.train._terms`` returns them.
 
-    ``_terms`` is the H1 site itself (``train.py:537`` is inside it) *and* the single place
+    ``_terms`` is the H1 site itself (the ``cont_loss`` call is inside it) *and* the single place
     both the optimiser step and the §4 F6 SNR probe get their objective from, so spying on
     its return value measures exactly the dict the run descends.  Inactive terms are simply
     not keys, which is what makes "absent" checkable on this stack.
@@ -789,7 +790,7 @@ def _sde_probe(method):
         name="loss-term-class-guard",
         method=method,
         system="double_well_2d",
-        notes="v0.7 loss-term class guard; not a result.",
+        notes="loss-term class guard; not a result.",
         core=dataclasses.replace(
             CoreConfig(), seed=0, epochs=6, t1=0.8, dt=0.02, dt_obs=0.1, mic_batch=16,
             hidden=16, layers=2, lr=3e-3, ic_low=(-0.6, -0.6), ic_high=(0.6, 0.6),
@@ -851,7 +852,7 @@ def test_the_loss_term_guard_covers_every_method_both_stacks_ship():
     ``METHODS`` tuples without becoming circular -- but it *can* be checked for coverage
     against them, and that is a different question.  Adding a sixth ODE method or a fifth
     SDE method without a row here would leave it silently unparametrised, which is the
-    method-level version of the same "each wave closed the instance it was handed" failure.
+    method-level version of the same "each fix closed the instance it was handed" failure.
     """
     assert set(_ACTIVE["ode"]) == set(ode_train.METHODS)
     assert set(_ACTIVE["sde"]) == set(sde_train.METHODS)

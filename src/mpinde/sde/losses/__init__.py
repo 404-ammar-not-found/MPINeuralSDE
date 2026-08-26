@@ -4,7 +4,7 @@
 coupling, Fokker-Planck, martingale), ``continuity.py`` the stochastic analogues of the
 MIC shooting penalty.  All implement ``mpinde.core.protocols.Loss``.
 
-Two of the Wave-0 anchors are objectives the failure registry says are *wrong* for an SDE:
+Two of the losses here are objectives the failure registry says are *wrong* for an SDE:
 :class:`PathwiseMSE` is §4 F1 and :class:`PointwiseContinuity` is §4 F2.  They are here
 because §2 Gate 2 needs the ODE stack's exact terms to compare against, and because the
 replacements are only a claim if the things they replace were run under identical

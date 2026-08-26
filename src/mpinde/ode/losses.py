@@ -1,6 +1,6 @@
 """The four terms of the published MPINeuralODE objective (§2).
 
-Paper section: §2, "Objective".  Implements
+Spec section: §2, "Objective".  Implements
 
 .. math::
 
@@ -203,7 +203,7 @@ class MPINeuralODELoss:
         is **absent** from :meth:`terms`, never recorded as a term that is present and 0.0.
 
         WHY ABSENT RATHER THAN ZERO.  ``train`` logs :meth:`terms` verbatim into
-        ``RunResult.history``, and §6's ablation grid is read back out of that history.  While
+        ``TrainResult.history``, and §6's ablation grid is read back out of that history.  While
         an unused term was recorded as ``0.0``, an NN row ("physics off") and a PINN row whose
         physics term had silently died were the *same bytes* -- so no ablation cell built on
         this ledger was falsifiable.  That is the OFF-vs-SILENTLY-ZERO half of the loss-term

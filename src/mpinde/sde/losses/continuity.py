@@ -1,12 +1,12 @@
 r"""Multiple-shooting continuity terms: the naive port as a control, and the LNA repair.
 
-Paper section: §4 F2 (variance collapse through the continuity penalty), §2 Gate 2,
+Spec section: §4 F2 (variance collapse through the continuity penalty), §2 Gate 2,
 approach family C routes C1 (:class:`LNAContinuity`) and C5 (:class:`PointwiseContinuity`,
 registered a priori as the failure mode).
 
-The remaining stochastic forms -- distributional continuity via W2/MMD between segment-end
-ensembles, diffusion-bridge / pinned formulations, and seeded-CRN pathwise matching -- land
-beside these two, which stay as what they are measured against.
+The remaining stochastic forms (distributional continuity via W2/MMD between segment-end
+ensembles, diffusion-bridge / pinned formulations, seeded-CRN pathwise matching) are
+registered but not implemented; these two are what they would be measured against.
 
 ===============================================================================
 THE MECHANISM, IN ONE LINE.
@@ -77,12 +77,13 @@ class PointwiseContinuity:
 
     1. the ``sigma -> 0`` anchor (§2 Gate 2) -- at zero noise the segment end is a point
        again and this term must coincide with the ODE stack's, term for term;
-    2. the negative control v1's distributional continuity terms are compared against.
+    2. the negative control the distributional continuity terms are compared against.
        Reporting "our continuity term does not collapse ``g_phi``" is only a claim if the
        one that does collapse it was run under the same conditions.
 
     **Whenever this loss is active, ``MPINeuralSDE.g_phi_norm()`` must be logged per
-    epoch** and checked against the collapse floor ``sqrt(D) * g_min``.
+    epoch** and checked against the collapse floor ``DiffusionHead.collapse_floor``
+    (``sqrt(min(D, M)) * g_min``).
 
     Implementation note: the published ODE loss averages a per-interface ``mse_loss`` over
     the interfaces; with equal-shaped interfaces that is identical to one ``mse_loss`` over

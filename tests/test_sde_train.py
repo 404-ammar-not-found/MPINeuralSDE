@@ -1,6 +1,6 @@
 r"""Gate coverage for ``sde/train.py``: the §4 F2 instrument and the MIC continuity target.
 
-Paper section: §4 F2 (*"Mandatory diagnostic in every run: log ``E||g_phi||`` per epoch.
+Spec section: §4 F2 (*"Mandatory diagnostic in every run: log ``E||g_phi||`` per epoch.
 Monotone decay toward zero is F2."*), §2 (``L_cont`` is scored against the true state at the
 **next** segment start, never the detached MIC initial condition), §8.1 (every number traces
 to a run directory).
@@ -11,11 +11,11 @@ guarantees lived in a module-level ``_selftest()`` that ``testpaths = ["tests"]`
 Every one of them was therefore a construction guarantee and none was a gate guarantee.
 Measured before this file, on a suite that reported ``238 passed`` after each mutation:
 
-* delete the ``result.g_norm_trajectory.append(...)`` that opens the epoch body
-  (``train.py:787``) together with its ``"g_norm": result.g_norm_trajectory[-1]`` history
-  reference (``:858``) -- the mandatory F2 curve disappears entirely;
-* delete the ``RuntimeError("F2 diagnostic incomplete: ...")`` guard (``:894``);
-* move that append below the non-finite ``continue`` (``:833``) -- the curve then silently
+* delete the ``result.g_norm_trajectory.append(...)`` that opens the epoch body of
+  :func:`mpinde.sde.train.train` together with its ``"g_norm": result.g_norm_trajectory[-1]``
+  history reference -- the mandatory F2 curve disappears entirely;
+* delete the ``RuntimeError("F2 diagnostic incomplete: ...")`` guard after the epoch loop;
+* move that append below the non-finite ``continue`` -- the curve then silently
   loses one entry per rejected epoch, so a run whose epochs were all rejected reports a
   *complete-looking* short trace;
 * mutate ``gt[(k + 1) * seg_len]`` to ``gt[(k + 1) * seg_len - 1]`` in :func:`_mic_rollout`
@@ -25,8 +25,8 @@ The three F2 mutations are one invariant stated three ways ("one entry per **att
 epoch, or the run is not a run"), so they are closed by one test with two arms plus one
 raises-test, rather than by three tests that would each pass on the other two mutants.
 
-v0.7 -- H1.  Closing ``_mic_rollout`` did **not** close the term it feeds.  Nothing
-tested ``_terms``, the function that hands ``true_starts`` to ``L_cont`` (``train.py:537``),
+H1.  Closing ``_mic_rollout`` did **not** close the term it feeds.  Nothing
+tested ``_terms``, the function that hands ``true_starts`` to ``L_cont``,
 and mutating that call to ``cont_loss(seg_ends, seg_ends.detach())`` left everything green.
 Measured 2026-07-27 against a ``PYTHONPATH``-shadowed copy of ``src/`` carrying that one
 edit: of the four test files outside this one and ``test_integration.py`` that can reach
@@ -82,7 +82,7 @@ def _cfg(name: str) -> RunConfig:
         name=name,
         method="MPINeuralSDE",
         system="double_well_2d",
-        notes="v0.6 sde/train.py gate coverage; not a result.",
+        notes="sde/train.py gate coverage; not a result.",
         core=replace(
             CoreConfig(),
             seed=0,
@@ -287,7 +287,7 @@ def test_sde_mic_rollout_targets_the_true_state_at_the_next_segment_boundary():
     """``sde.train._mic_rollout`` is the ONLY production site choosing the SDE ``L_cont`` target.
 
     ``tests/test_integration.py`` closed this exact off-by-one for ``ode/train.py``.  The SDE
-    twin was written during the same wave and shipped without the analogous test, so the fix
+    twin was written at the same time and shipped without the analogous test, so the fix
     did not generalise: mutating ``gt[(k + 1) * seg_len]`` to ``gt[(k + 1) * seg_len - 1]``
     here left the suite fully green.
 
@@ -355,16 +355,16 @@ def test_sde_mic_rollout_targets_the_true_state_at_the_next_segment_boundary():
 def test_sde_terms_hands_the_true_boundary_state_to_l_cont_with_a_live_gradient():
     """``_terms`` is the WIRING between :func:`_mic_rollout` and ``L_cont``, and it had no gate.
 
-    v0.6 closed the *helper*: the test above pins that ``_mic_rollout`` computes
+    The test above closed the *helper*: it pins that ``_mic_rollout`` computes
     ``true_starts`` from ``gt[(k + 1) * seg_len]``.  It never touched what feeds that tensor
-    to the loss.  Mutating ``sde/train.py:537``::
+    to the loss.  Mutating the ``cont_loss`` call in ``sde.train._terms``::
 
         cont_loss(seg_ends, true_starts)  ->  cont_loss(seg_ends, seg_ends.detach())
 
     left every other test file green (see the module docstring for the measurement).  That
     is the third shipment of one bug class (M4a in ``ode/train.py``, N2 in
     ``sde/_mic_rollout``, now H1 in ``_terms``); the production source warns about exactly
-    it three lines above the defect (``train.py:505-506``) and the gate did not.
+    it in the ``_mic_rollout`` docstring and the gate did not.
 
     Measured here (real package, seed 0)::
 

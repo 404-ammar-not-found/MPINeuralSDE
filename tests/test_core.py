@@ -1,6 +1,6 @@
 """Tests for ``mpinde.core``: config identity, seeding/CRN, the ledger, samplers, weighting.
 
-Paper section: §7 (shared core), §8.1 (traceability), §8.4-8.5 (reproducibility), §4 F6
+Spec section: §7 (shared core), §8.1 (traceability), §8.4-8.5 (reproducibility), §4 F6
 (common random numbers), §4 F7 (weight balancing), §4 F10 (IC distributions).
 
 Everything here runs on CPU in seconds.  Statistical assertions use a fixed seed and a
@@ -220,8 +220,7 @@ def test_runconfig_rejects_a_shared_brownian_stream() -> None:
     ``(seed, stream)`` addresses a realisation -- but a mechanism is not a guard.  The two
     sub-config defaults (``sde="train"``, ``eval="eval"``) only describe the config nobody
     edited, so the check that actually holds is the equality test in
-    ``RunConfig.__post_init__``.  v0.5 added that check with no test behind it; this is
-    it.
+    ``RunConfig.__post_init__``.  That check had no test behind it; this is it.
 
     NON-VACUITY.  The leak is asserted to be *real and exact* before the guard against it is
     asserted: colliding stream names yield a **byte-identical** path (``torch.equal``, not
@@ -247,7 +246,7 @@ def test_runconfig_rejects_a_shared_brownian_stream() -> None:
                 eval=EvalConfig(brownian_stream=stream),
             )
 
-    # The name set is closed (Convention 4): a typo must fail loudly rather than silently
+    # The name set is closed (Convention 3): a typo must fail loudly rather than silently
     # create a fourth stream that collides with nothing and looks fine.
     for bad in ("evel", "trian", "train ", "my-stream"):
         with pytest.raises(ValueError):
@@ -639,7 +638,7 @@ def test_pinned_terms_hold_lambda_and_keep_it_out_of_the_balancer() -> None:
 
 
 def test_pinned_terms_delegates_forward_and_keeps_the_uncertainty_normaliser() -> None:
-    r"""Wrapping must not silently change the inner objective (FINDINGS E17).
+    r"""Wrapping must not silently change the inner objective.
 
     ``UncertaintyWeights`` OVERRIDES ``forward`` to add ``+ 1/2 sum s_i``, the normaliser that
     stops ``s -> -inf`` when a loss term can be negative -- and ``em_nll`` routinely is.
@@ -670,7 +669,7 @@ def test_pinned_terms_delegates_forward_and_keeps_the_uncertainty_normaliser() -
 
 
 def test_adaptive_lambda_is_capped_so_a_satisfied_term_cannot_run_away() -> None:
-    r"""Every ratio here has the weighted term in its DENOMINATOR (FINDINGS E18).
+    r"""Every ratio here has the weighted term in its DENOMINATOR.
 
     ``lambda_i = max|grad L_ref| / mean|grad L_i|``, so a term the model fits well drives its
     own weight to infinity. Measured on a real run before the cap: lambda_phys reached 53,146
@@ -700,7 +699,7 @@ def test_pinned_terms_refuses_a_term_that_is_both_pinned_and_balanced() -> None:
 
 
 def test_unpinned_l1_swamps_the_data_term_which_is_why_reg_is_pinned() -> None:
-    r"""The defect this pinning exists to prevent, as an assertion (FINDINGS E14).
+    r"""The defect this pinning exists to prevent, as an assertion.
 
     GradNorm balancing ``||theta||_1`` against a data term assigns the penalty a lambda four
     orders of magnitude above its configured ``1e-5``. Measured on the real baseline that

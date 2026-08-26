@@ -1,6 +1,6 @@
 r"""The F11 (ii) drift--diffusion coupling anchors, and ``physics_anchor="drift_diffusion"``.
 
-Paper section: §3 (where the novelty lives), §4 F11 (ii), §4 F2 (variance collapse), §9
+Spec section: §3 (where the novelty lives), §4 F11 (ii), §4 F2 (variance collapse), §9
 (circularity and metric gaming), pilot rule P3.
 
 Two things are under test and they are not the same thing:

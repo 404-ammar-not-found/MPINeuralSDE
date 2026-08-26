@@ -1,6 +1,6 @@
 """One call seeds everything; named entropy streams make CRN expressible.
 
-Paper section: §7 (``core/seeding.py``), §8 rule 4 (deterministic given a seed),
+Spec section: §7 (``core/seeding.py``), §8 rule 4 (deterministic given a seed),
 §4 F6 and §9 ("CRN leakage") for the Brownian side.
 
 Why this module is load-bearing.  Two different reproducibility questions get conflated in
@@ -41,7 +41,7 @@ The check that forbids it lives one layer up, in
 and evaluation streams are equal, over the closed vocabulary
 :data:`~mpinde.core.protocols.BROWNIAN_STREAMS`.  Code that hard-codes a stream name rather
 than reading it from the ``RunConfig`` is outside that check; ``core.protocols``
-Convention 4 states the scope exactly.
+Convention 3 states the scope exactly.
 
 **Convention note -- ``halfway_tree``.**  ``torchsde.BrownianInterval`` is by default
 deterministic given ``(entropy, sequence of query intervals)``, *not* given ``entropy``
@@ -59,7 +59,6 @@ import hashlib
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
@@ -205,7 +204,6 @@ def seed_everything(
     seed: int = 42,
     *,
     device: str | torch.device = "cpu",
-    strict_determinism: bool = False,
 ) -> SeedContext:
     """Seed torch (all devices), numpy and python ``random``; return the randomness handle.
 
@@ -213,11 +211,6 @@ def seed_everything(
         seed: master seed.  Defaults to 42, matching the published ODE work (§2).
         device: device of the returned ``torch.Generator``.  A generator is device-bound;
             ``torch.randn(..., generator=g)`` requires ``g`` to live on the target device.
-        strict_determinism: also request bit-exact CUDA/cuDNN kernels.  Off by default
-            because ``torch.use_deterministic_algorithms(True)`` *raises* for operations
-            with no deterministic implementation, which would turn a reproducibility
-            preference into a crash on unrelated code.  Turn it on for the correctness
-            gates, not for exploratory runs.
 
     Returns:
         A :class:`SeedContext`.  Draw all further randomness through it -- ``fork`` for
@@ -227,13 +220,6 @@ def seed_everything(
     random.seed(seed)
     np.random.seed(seed % _ENTROPY_MODULUS)  # numpy's legacy seed must fit in uint32
     torch.manual_seed(seed)  # covers CPU, CUDA and MPS generators
-
-    if strict_determinism:
-        torch.use_deterministic_algorithms(True)
-        backends: Any = torch.backends
-        if torch.cuda.is_available():
-            backends.cudnn.deterministic = True
-            backends.cudnn.benchmark = False  # autotuning picks different kernels per run
 
     generator = torch.Generator(device=device)
     generator.manual_seed(seed)
@@ -246,7 +232,9 @@ def seed_everything(
 
 #: The three IC splits of §8.3.  ``train`` is what the model fits, ``val`` is where every
 #: tuning decision (model selection, lambda choice, the go/no-go pilot) is made, and
-#: ``test`` is the **reported** set: one evaluation per configuration, never tuned on.
+#: ``test`` is the reserved final set: one evaluation per configuration, never tuned on.
+#: The workshop paper's held-out ICs are the ``val`` split (scripts/run_extrapolation.py);
+#: ``test`` is reserved and unspent, see docs/preregistration.md §6.3.
 IC_SPLITS: tuple[str, ...] = ("train", "val", "test")
 
 #: Master seed of each *shared* split.  ``train`` is deliberately absent: §8.4 replicates a

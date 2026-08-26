@@ -1,6 +1,6 @@
 r"""Score the exterior stratum on the window where the path is ACTUALLY out of support.
 
-Paper section: §6 axis 1, §8.1 (every number traces to a committed run directory).
+Spec section: §6 axis 1, §8.1 (every number traces to a committed run directory).
 
     python scripts/eval_transient.py --tag conv3000 --lam-label 1.0
 

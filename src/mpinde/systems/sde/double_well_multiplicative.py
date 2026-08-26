@@ -1,6 +1,6 @@
 r"""Tier-2 2-D double well with anisotropic *multiplicative* noise (§5 Tier 2).
 
-Paper section: §5 Tier 2 -- "state-dependent, non-diagonal, correlated noise: the case where
+Spec section: §5 Tier 2 -- "state-dependent, non-diagonal, correlated noise: the case where
 diagonal :math:`g_\phi` parameterisations quietly fail and where Milstein's commutativity
 condition matters" -- and §4 F5 (solvers) and F8 (diffusion parameterisation), both of which
 this system is the counterexample for.
@@ -28,17 +28,9 @@ Schrodinger operator*, Entropy 22(7):722 (2020).  The exact numerals are reprodu
 the specification verbatim and have **not** been re-derived from those papers; they are
 exposed as fields precisely so that a sweep does not require touching this file.
 
-**Why there is no ``potential`` method here.**  The drift *is* a gradient,
-:math:`b = -\nabla U` with :math:`U(x) = x_1^4 - 2x_1^2 + x_2^2` (up to the scaling of
-:math:`a,\beta`), and implementing :meth:`potential` would satisfy
-:class:`~mpinde.core.protocols.HasPotential`.  It is deliberately **not** implemented,
-because that protocol's contract states "implies detailed balance and zero stationary
-entropy production" -- and that is **false** here: the noise is state-dependent and
-anisotropic, the invariant density is *not* :math:`\propto e^{-2U/\cdot}`, and the stationary
-entropy production is non-zero with no closed form.  An ``isinstance(sys, HasPotential)``
-check in a thermodynamic metric would therefore silently assert a wrong target.  Callers who
-want the deterministic landscape should call :meth:`drift_potential`, which carries the
-warning in its own docstring and is *not* the protocol name.
+No ``potential`` method: the drift is a gradient, but the state-dependent noise breaks
+detailed balance, so satisfying :class:`~mpinde.core.protocols.HasPotential` would
+assert a wrong zero-entropy-production target.
 
 Milstein commutativity -- it FAILS here (§4 F5)
 -----------------------------------------------
@@ -198,24 +190,6 @@ class DoubleWellMultiplicative(BaseSystem):
         """
         g = self.diffusion(t, z)
         return g @ g.transpose(-1, -2)
-
-    def drift_potential(self, z: Tensor) -> Tensor:
-        r"""Deterministic landscape :math:`U` with :math:`b = -\nabla U`.
-
-        :math:`U(x) = \tfrac{a}{4}x_1^4 - \tfrac{a}{2}x_1^2 + \tfrac{\beta}{2}x_2^2`, minima
-        at :math:`(\pm 1, 0)`, saddle at the origin, barrier height :math:`a/4`.
-
-        **This is not** :math:`-\tfrac{\sigma^2}{2}\log\rho_\infty`.  Because
-        :math:`\sigma\sigma^\top` is state-dependent and anisotropic, the invariant density is
-        *not* :math:`\propto e^{-2U/\cdot}`, detailed balance does **not** hold, and the
-        stationary entropy production is non-zero with no closed form available.  The method
-        is named ``drift_potential`` rather than ``potential`` so that this system does not
-        satisfy :class:`~mpinde.core.protocols.HasPotential` and no metric can pick up the
-        wrong target by an ``isinstance`` check.  Use it for plots and for the deterministic
-        :math:`\sigma\to 0` limit only.
-        """
-        x1, x2 = z[..., 0], z[..., 1]
-        return self.well_scale * (0.25 * x1**4 - 0.5 * x1**2) + 0.5 * self.damping * x2**2
 
     # -- numerical-convention helpers (§4 F5, Convention 2) --------------
 

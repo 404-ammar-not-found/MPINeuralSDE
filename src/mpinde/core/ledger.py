@@ -1,6 +1,6 @@
 """Run directories, git provenance, and the append-only results ledger.
 
-Paper section: §7 (``core/ledger.py``), §8.1 (every reported number traces to a committed
+Spec section: §7 (``core/ledger.py``), §8.1 (every reported number traces to a committed
 run directory carrying config, git SHA, seed and raw output), §8.7 (losing runs stay in
 the ledger).
 
@@ -17,8 +17,9 @@ pass to suppress it.
 **What the run directory is for.**  The ledger is the human-readable and greppable index;
 the run directory is the source of truth.  Each directory holds ``config.json`` (round-trips
 through :meth:`~mpinde.core.config.RunConfig.from_dict` to the same hash), ``meta.json``
-(git provenance, timing, status) and ``metrics.json``.  Paper tables are generated from the
-ledger (§7), never hand-typed, which is what :func:`read_ledger` exists for.
+(git provenance, timing, status) and ``metrics.json``.  :func:`read_ledger` parses the
+index; the workshop paper's numbers come from the shard JSONs in ``results/arms/``
+(``reproduce.sh``), not from the ledger.
 
 **Every row says which stage it belongs to (§8.2).**  All three experiments append to the
 same ``RESULTS_LEDGER.md``, which is what makes it *the* index -- but it also means a
@@ -31,7 +32,9 @@ default precisely so that a caller who never thought about it does not get to cl
 records, once per configuration and atomically, that a configuration has spent its single
 evaluation on the reported ICs; :func:`mpinde.core.seeding.split_context` will not hand out
 the test split without that receipt.  The claim lives beside this ledger, in
-:data:`TEST_CLAIMS_ROOT`, because it is audit history rather than run output.
+:data:`TEST_CLAIMS_ROOT`, because it is audit history rather than run output.  The
+workshop paper's held-out ICs are the ``val`` split; ``test`` is reserved and unspent
+(docs/preregistration.md §6.3).
 
 **Provenance caveat, stated once here so no reader is misled.**  ``git_dirty`` is reported
 as *true* whenever the worktree is dirty **or** git could not be interrogated at all:
@@ -101,9 +104,11 @@ _MAX_ERROR_CHARS = 300
 #:
 #: * ``pilot``    -- a reduced-epoch go/no-go run.  **Never a reported number** (§8.3: a pilot
 #:   is tuning), and scored on validation ICs only.
-#: * ``final``    -- a graded run of a pre-registered cell; this is what paper tables read.
+#: * ``final``    -- a graded run of a pre-registered cell.
 #: * ``gate``     -- a §2 correctness gate (OU exactness, sigma -> 0).
-#: * ``smoke``    -- a pipeline check at token settings; not a result.
+#: * ``smoke``    -- a pipeline check at token settings; not a result.  The extrapolation
+#:   runner (scripts/run_extrapolation.py) also stamps this stage on the shipped
+#:   results/extrap/ runs; their reported numbers live in results/arms/, not in the ledger.
 #: * ``unstaged`` -- the default, and what every row written before this column existed
 #:   carries.  It is *not* a synonym for ``final``: an unstaged row states that nobody said
 #:   what it was, which is the honest reading of a row whose author did not pass ``stage``.
@@ -138,9 +143,8 @@ _LEDGER_PREAMBLE = (
     "worktree was dirty (or unreadable), i.e. the SHA does not determine the code.\n"
     "\n"
     "`stage` says what the row is (§8.2): `pilot` rows are reduced-epoch go/no-go runs and\n"
-    "are never reported numbers; `final` rows are the graded, pre-registered cells the\n"
-    "paper tables read; `unstaged` means the author did not say, which is not the same as\n"
-    "`final`.\n"
+    "are never reported numbers; `final` rows are graded, pre-registered cells; `unstaged`\n"
+    "means the author did not say, which is not the same as `final`.\n"
     "\n"
 )
 
@@ -330,8 +334,8 @@ def _meta(run: Run, status: str, finished_utc: str | None) -> dict[str, Any]:
 def _append_row(run: Run, status: str) -> None:
     """Append one ledger row, creating the file with its preamble if absent.
 
-    A single small ``O_APPEND`` write is atomic on POSIX, so concurrent runs (several
-    agents, a seed sweep in parallel) interleave rows without corrupting each other.  There
+    A single small ``O_APPEND`` write is atomic on POSIX, so concurrent runs (a seed sweep
+    in parallel) interleave rows without corrupting each other.  There
     is deliberately no read-modify-write anywhere in this module: nothing here can delete a
     row that another process just wrote.
     """

@@ -1,6 +1,6 @@
 r"""Tier 3 -- the Chemical Langevin Equation, where the drift--diffusion coupling is exact.
 
-Paper section: §3 (the actual novelty: physics constrains the *noise*, and ties it to the
+Spec section: §3 (physics constrains the *noise*, and ties it to the
 drift), §5 Tier 3 (domain relevance + a hard, checkable target for the consistency head).
 
 ===============================================================================
@@ -36,7 +36,8 @@ so ``h`` and ``h + c(1,1,0,0)`` give the *same* drift and *different* diffusions
     evaluation.
 
 The residual is still exactly zero at the truth and strictly positive off it (verified in
-``tests/test_cle.py``), which is all the Wave-1 consistency head needs to be scored against.
+``tests/test_cle.py``), which is all :class:`~mpinde.sde.losses.physics.CLEConsistency`
+needs to be scored against.
 
 ===============================================================================
 THE MATRIX SQUARE ROOT -- and why there is not one here
@@ -276,7 +277,7 @@ class ChemicalLangevin(BaseSystem):
     def diffusion_covariance(self, t: Tensor, z: Tensor) -> Tensor:
         r"""``g g^T = Omega^{-1} S diag(h(x)) S^T``, ``(B, D, D)``.
 
-        **This is the exact target the Wave-1 drift--diffusion consistency head is scored
+        **This is the exact target :class:`~mpinde.sde.losses.physics.CLEConsistency` is scored
         against** on this tier: it is a closed-form function of the state through the
         propensities, with no estimation and no Monte Carlo.  Compare a learned
         ``g_phi g_phi^T`` against it; never compare factors (see :meth:`diffusion`).
@@ -497,7 +498,7 @@ class Brusselator(ChemicalLangevin):
 
 
 # ---------------------------------------------------------------------------
-# The drift <-> diffusion coupling, made explicit  (§3 novelty; Wave-1 target)
+# The drift <-> diffusion coupling, made explicit  (the ``CLEConsistency`` target)
 # ---------------------------------------------------------------------------
 
 
@@ -668,7 +669,7 @@ def diffusion_from_drift(
     the drift-only projection returns ``0.0345``, a factor of 121.  The scorable quantity is
     the residual with ``cov`` supplied: it is exactly ``0`` iff ``(f, C)`` is realisable by
     some non-negative propensity vector, and grows with the violation otherwise.  That is the
-    target for the Wave-1 consistency head.
+    target for ``CLEConsistency``.
 
     Supplying ``cov`` does not make ``h_hat`` the truth either.  The stacked system has
     ``D + D(D+1)/2`` rows against ``R`` unknowns: 5 vs 4 for the Brusselator (whose ``h_hat``
@@ -699,8 +700,8 @@ def diffusion_from_drift(
         only partly caught, because ``h >= 0`` bounds the scale from below but not above: at
         ``z = (0.5, 2.5)``, scaling ``C`` by 3 or by 0.5 leaves the residual at machine zero,
         while 0.1x gives ``0.192`` and 0.01x gives ``0.287``.  At a deterministic fixed point
-        (``f = 0``) even the lower bound vanishes and **every** scale is consistent.  A Wave-1
-        consistency head therefore constrains the noise *structure* everywhere and the noise
+        (``f = 0``) even the lower bound vanishes and **every** scale is consistent.
+        ``CLEConsistency`` therefore constrains the noise *structure* everywhere and the noise
         *magnitude* only away from equilibrium -- the data loss must supply the rest.
 
     Note:

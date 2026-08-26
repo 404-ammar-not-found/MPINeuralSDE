@@ -16,9 +16,9 @@ Two quantities, both needed by the workshop paper's reframing (2026-08-20):
 Writes ``runs/support_occupancy.json`` (a measured artefact, §8.1) which
 ``build_workshop_table.py`` reads into paper macros.
 
-Usage (from mpinde/):
+Usage:
     python scripts/probe_support_occupancy.py \
-        --config runs/extrap.MPINeuralSDE-4033bdca050c-0/config.json
+        --config results/extrap/extrap.MPINeuralSDE-4033bdca050c-0/config.json
 """
 
 from __future__ import annotations

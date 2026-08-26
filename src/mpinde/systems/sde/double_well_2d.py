@@ -1,6 +1,6 @@
 r"""Tier-1 2-D coupled double well: the **primary testbed** (§5 Tier 1).
 
-Paper section: §5 Tier 1, §6 axes 2 (invariant measure), 3a (rare events) and 3b (time
+Spec section: §5 Tier 1, §6 axes 2 (invariant measure), 3a (rare events) and 3b (time
 reversal).  Every headline number in the paper is expected to come from this system.
 
 The process

@@ -1,6 +1,6 @@
 r"""Gate 2 -- the deterministic limit: at ``g == 0`` the SDE stack **is** the ODE stack.
 
-Paper section: §2, "Correctness gates", Gate 2.  This module is the strongest correctness
+Spec section: §2, "Correctness gates", Gate 2.  This module is the strongest correctness
 gate in the repository because it is the only differential test of
 :mod:`mpinde.core.protocols` -- the seam where ``torchsde`` (``sdeint``, ``f``/``g``,
 ``noise_type``) and ``torchdiffeq`` (``odeint``, ``drift``) meet one shared
@@ -76,7 +76,7 @@ into the SDE side of the pendulum and both were caught:
   :func:`test_pendulum_discrepancy_is_first_order_in_sigma` at fitted exponent **1.9885**.
   That fault is exactly the reason §2 asks for the rate and not just the endpoint.
 
-A second round of mutation testing (this session) added two more, and both are now caught:
+A second round of mutation testing added two more, and both are now caught:
 
 * the learned ``g_phi`` scaled by ``2`` -> passes the exponent (1.0009 -> 1.0062) and both
   convergence checks, and is caught only by the leading-coefficient band of check (4)
@@ -468,7 +468,7 @@ def test_pendulum_discrepancy_is_first_order_in_sigma():
         path = _sde_path(StochasticPendulum(sigma), z0, ts, dt=_DT, bm=bm)
         errors.append(_max_abs(path, deterministic))
 
-    # C = 66.766 re-measured this session on the ladder above (see the docstring); the band
+    # C = 66.766 re-measured on the ladder above (see the docstring); the band
     # is _COEFFICIENT_BAND = 2%, i.e. [65.43, 68.10], which contains the extrapolated limit
     # (C is still 8.5e-3 below it at sigma = 1e-4) and excludes any rescaling of g by >= 2%.
     _assert_first_order(_SIGMAS, errors, "pendulum sigma->0", expected_coefficient=66.766)
@@ -607,7 +607,7 @@ def test_double_well_transient_discrepancy_is_first_order_in_sigma():
         path = _sde_path(DoubleWell2D(sigma=sigma), z0, ts, dt=_DT, bm=bm)
         errors.append(_max_abs(path[transient], deterministic[transient]))
 
-    # C = 0.72702 re-measured this session; band [0.71248, 0.74156].  This one pins the
+    # C = 0.72702 re-measured; band [0.71248, 0.74156].  This one pins the
     # production ``noise_type="diagonal"`` path, so a diagonal head returning a variance where
     # a standard deviation is expected shows up here and nowhere else in the module.
     _assert_first_order(_SIGMAS, errors, "double-well sigma->0", expected_coefficient=0.72702)
@@ -700,7 +700,7 @@ def test_model_diffusion_amplitude_to_zero_is_first_order():
         bm = _bm(ctx, z0.shape[0], 2, ts, "gate2-model-g0", _DT)
         errors.append(_max_abs(_sde_path(model, z0, ts, dt=_DT, bm=bm), deterministic))
 
-    # C = 5.37311 re-measured this session; band [5.26565, 5.48057].  Doubling the head moves
+    # C = 5.37311 re-measured; band [5.26565, 5.48057].  Doubling the head moves
     # C to 10.7461 -- 100x outside the band, while the exponent moves 1.0009 -> 1.0062.
     _assert_first_order(_SIGMAS, errors, "learned g_phi->0", expected_coefficient=5.37311)
 
@@ -848,7 +848,7 @@ def test_physics_anchors_of_the_two_stacks_coincide():
 #
 # is **identically zero**, so the two conventions describe the same law and both gates are
 # blind by construction to the one convention error ``core/protocols.py`` Convention 2 devotes
-# a whole section to.  Measured (this session, ``DoubleWellMultiplicative``, four ICs, t <= 1,
+# a whole section to.  Measured (``DoubleWellMultiplicative``, four ICs, t <= 1,
 # dt = 2e-3, one shared Brownian path, Euler-Maruyama against Euler-Heun):
 #
 #     coupling = 1 (sigma_12 = eta x1, state-dependent):  max |z_Ito - z_Strat| = 3.54e-1
@@ -938,7 +938,7 @@ def test_ito_minus_stratonovich_equals_the_analytic_correction() -> None:
     * the second component is **exactly** zero (row 2 of ``sigma`` is constant), which is the
       structure of the correction and not merely its size.
 
-    Measured this session at ``n = 16384``: ``mean = -0.2916380`` against an exact
+    Measured at ``n = 16384``: ``mean = -0.2916380`` against an exact
     ``-corr_1 = -0.3``, ``se = 4.216e-3``, i.e. ``z = +1.98`` -- inside ``K = 4`` -- while the
     signal itself is ``71`` standard errors from zero.
     """

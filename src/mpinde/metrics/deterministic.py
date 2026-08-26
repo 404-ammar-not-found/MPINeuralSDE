@@ -1,6 +1,6 @@
 """Pathwise metrics: out-of-sample MSE, long-horizon MSE, Ito-corrected invariant drift.
 
-Paper section: §6 axes 1-2 (pathwise accuracy over held-out ICs and over a long horizon)
+Spec section: §6 axes 1-2 (pathwise accuracy over held-out ICs and over a long horizon)
 and §4 F4 (the conservation axis must be *rebuilt*, not renamed).
 
 ===============================================================================
@@ -37,10 +37,10 @@ Then ``grad H . f = p sin q - p sin q = 0``, ``Hess H = diag(cos q, 1)``,
 -- a known straight line of known slope, not a flat one.
 
 ===============================================================================
-F12.  A PATHWISE METRIC MUST DECLARE ITS PAIRING, LIKE THE PATHWISE LOSS DOES.
+F1, METRIC SIDE.  A PATHWISE METRIC MUST DECLARE ITS PAIRING, LIKE THE PATHWISE LOSS DOES.
 ===============================================================================
 
-Paper section, second: §4 F1 / §9 "CRN leakage".  :func:`trajectory_mse` takes a
+Spec section, second: §4 F1 / §9 "CRN leakage".  :func:`trajectory_mse` takes a
 **mandatory** ``comparison`` declaration and refuses to run without it, mirroring
 ``sde.losses.data_.PathwiseMSE``, which refuses to be constructed with ``crn=False``.  A
 pathwise squared error is meaningless against an independent realisation of a stochastic
@@ -87,7 +87,6 @@ from mpinde.core.protocols import DynamicalSystem, HasHamiltonian, MetricResult
 __all__ = [
     "ConservativeSystem",
     "PathwiseComparison",
-    "hamiltonian_curve",
     "invariant_drift",
     "ito_hamiltonian_rate",
     "ito_invariant_target",
@@ -297,13 +296,6 @@ def _as_noise_matrix(g: Tensor, noise_type: str, state_dim: int) -> Tensor:
     raise ValueError(f"unknown noise_type {noise_type!r}")
 
 
-def hamiltonian_curve(system: ConservativeSystem, paths: Tensor) -> Tensor:
-    """``H(z_t)`` along an ensemble.  ``(T, B, D) -> (T, B)``."""
-    if paths.ndim != 3:
-        raise ValueError(f"paths must be (T, B, D); got {tuple(paths.shape)}")
-    return system.hamiltonian(paths)
-
-
 def ito_hamiltonian_rate(
     system: ConservativeSystem, z: Tensor, t: float | Tensor = 0.0
 ) -> Tensor:
@@ -441,7 +433,7 @@ def invariant_drift(
     if n_bootstrap < 2:
         raise ValueError(f"n_bootstrap must be >= 2, got {n_bootstrap}")
 
-    h = hamiltonian_curve(system, paths)  # (T, B)
+    h = system.hamiltonian(paths)  # (T, B)
     value = (h.mean(dim=1) - target).abs().mean()
 
     idx = torch.randint(n_paths, (n_bootstrap, n_paths), generator=generator, device=h.device)
@@ -463,8 +455,8 @@ def _selfcheck() -> None:
     """Assert the Ito correction against Monte Carlo on the pendulum.  ~2 s on CPU.
 
     Run with ``python -m mpinde.metrics.deterministic``.  Uses a hand-rolled
-    Euler-Maruyama integrator on purpose: this file must be checkable without depending on
-    ``systems/`` or ``sde/solvers.py``, which other agents own.
+    Euler-Maruyama integrator on purpose so this check does not depend on ``systems/`` or
+    ``sde/solvers.py``.
     """
     from mpinde.core.protocols import BaseSystem
 
@@ -545,7 +537,7 @@ def _selfcheck() -> None:
     per_path = (a - b).pow(2).mean(dim=(0, 2))
     assert abs(res.mc_stderr - float(per_path.std() / 8**0.5)) < 1e-9
 
-    # (4) F12: the declaration is mandatory and cannot be opted out of with a falsy value.
+    # (4) F1: the declaration is mandatory and cannot be opted out of with a falsy value.
     # Non-vacuity -- the *same* call succeeds once declared, so the raise is about the
     # declaration and not about the tensors.
     n_refused = 0
@@ -576,7 +568,7 @@ def _selfcheck() -> None:
     print(f"invariant_drift, true paths = {good.value:.5f} +/- {good.mc_stderr:.5f}")
     print(f"invariant_drift, g=0 model  = {collapsed.value:.5f} +/- {collapsed.mc_stderr:.5f}")
     print(f"F4 inversion (flat target)  : true={old_good.value:.5f}  g=0={old_collapsed.value:.5f}")
-    print(f"F12 undeclared comparisons refused: {n_refused}/5")
+    print(f"F1 undeclared comparisons refused: {n_refused}/5")
     print("OK")
 
 

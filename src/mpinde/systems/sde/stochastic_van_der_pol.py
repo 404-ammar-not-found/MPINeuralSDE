@@ -1,6 +1,6 @@
 r"""Tier-4 stochastic Van der Pol oscillator: a limit cycle with phase diffusion (§5 Tier 4).
 
-Paper section: §5 Tier 4 -- "the honest stochastic replacement for 'closed orbits', where
+Spec section: §5 Tier 4 -- "the honest stochastic replacement for 'closed orbits', where
 stochastic Lotka-Volterra was the dishonest one".  This tier carries the narrative continuity
 with the ODE predecessor's orbit-shape figures without inheriting its degeneracy: a limit
 cycle is *attracting*, so noise perturbs the phase along the cycle (marginally stable

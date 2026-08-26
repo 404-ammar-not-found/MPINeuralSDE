@@ -1,6 +1,6 @@
 """Neural building blocks: the drift field, the diffusion heads, the output wrappers.
 
-Paper section: §2 (the published ODE architecture, inherited verbatim), §4 F8 (diffusion
+Spec section: §2 (the published ODE architecture, inherited verbatim), §4 F8 (diffusion
 parameterisation), §4 F9 (the ``[-20, 20]`` clamp), §4 F3 (quadratic-variation
 initialisation of ``g_phi``).
 
@@ -207,12 +207,13 @@ class MLPField(nn.Module):
 class DiffusionHead(nn.Module, ABC):
     """Base for the learned diffusion ``g_phi`` (§4 F8).
 
-    Common structure, shared by all three parameterisations:
+    Common structure, shared by all four parameterisations:
 
     * **Softplus with a floor.**  Every positive entry is ``g_min + softplus(raw)``, in all
-      three heads identically (:meth:`ScalarDiffusion.assemble`,
-      :meth:`DiagonalDiffusion.assemble`, and the diagonal branch of
-      :meth:`CholeskyDiffusion.assemble`).  The floor is not cosmetic: ``g -> 0`` makes the
+      four heads identically (:meth:`ScalarDiffusion.assemble`,
+      :meth:`DiagonalDiffusion.assemble`, the diagonal branch of
+      :meth:`CholeskyDiffusion.assemble`, and :class:`RectangularDiffusion` on its
+      ``min(D, M)`` diagonal slots).  The floor is not cosmetic: ``g -> 0`` makes the
       diffusion degenerate, so the transition density collapses to a delta and the
       Euler-Maruyama pseudo-likelihood of §4 F1 diverges
       (``-log N(dz; f dt, g^2 dt)`` -> ``+inf``).
@@ -327,8 +328,8 @@ class DiffusionHead(nn.Module, ABC):
         than writing ``sqrt(D) * g_min`` inline: only the ``diag_slots`` entries carry the
         ``g_min + softplus(.)`` guard and there are ``min(D, M)`` of them, so the inline form
         over-states the floor whenever ``M < D`` -- which makes a collapse detector compare
-        against a value the head cannot reach and therefore never fire.  ``sde/train.py``
-        computed it inline until 2026-07-29; :meth:`magnitude` has the measured table.
+        against a value the head cannot reach and therefore never fire.  :meth:`magnitude`
+        has the measured table.
 
         An **infimum**, not a minimum: see :meth:`magnitude` for why an ``== floor`` check
         never fires and a ``>= floor`` one can miss by one ULP.
@@ -615,28 +616,9 @@ DIFFUSION_HEAD_CLASSES: dict[DiffusionHeadName, type[DiffusionHead]] = {
     "cholesky": CholeskyDiffusion,
     "rectangular": RectangularDiffusion,
 }
-# ``"rectangular"`` became config-selectable on 2026-07-29.  It is the one entry whose class
-# takes an argument -- ``noise_dim`` -- that the other three neither take nor tolerate, so
-# ``MPINeuralSDE.__init__`` branches on the *name* before it ever indexes this dict and this
-# dict is what ``from_config`` reads ``noise_type`` off.  The four steps, all now closed:
-#   1. ``core/protocols.py``: ``"rectangular"`` in ``DiffusionHeadName``/``DIFFUSION_HEADS``;
-#   2. ``core/config.py``: ``SDEConfig.g_noise_dim: int | None``, required by this head and
-#      rejected by the other three, validated in ``__post_init__``;
-#   3. ``sde/model.py``: forwarded into the head, and ``MPINeuralSDE.noise_dim`` overridden
-#      to return ``self.diff_head.noise_dim``;
-#   4. this dict.
-# Step 3 is the one a "just swap the head" fix omits, and omitting it reproduces the *same*
-# error message as the unfixed bug: measured before it existed, a hot-swapped noise_dim=4
-# head on a D=1 model gave model.noise_dim=1 / head.noise_dim=4 / g shape (B, 1, 4), and
-# ``sde.train``'s check still raised on ``1 != 4``.  Until step 2 landed, §5 Tier 3 (then
-# ``schlogl_cle``, ``D = 1``, ``R = 4``) was unrunnable from a config at **every** physics
-# anchor, not merely at ``drift_diffusion`` -- measured 2026-07-29, all 30 of its grid cells
-# raising that 1 != 4 while ``Cell.impl()`` called them IMPLEMENTED.  Tier 3 is the
-# Brusselator (``D = 2``, ``R = 4``) since docs/design-decisions.md D16; ``M != D`` is what the CLE
-# needs either way, since it is one Brownian channel per *reaction*.
-# ``M`` is carried by the config rather than derived from the system inside ``from_config``
-# on purpose: the config hash is the ledger row (§8.1), and a head derived at build time is
-# a head the recorded config does not describe.
+# "rectangular" is the one head that takes noise_dim; MPINeuralSDE.__init__ branches on the
+# name before indexing this dict.  M lives in SDEConfig.g_noise_dim rather than being read off
+# the system so the hashed config describes the head.
 
 
 # ---------------------------------------------------------------------------
