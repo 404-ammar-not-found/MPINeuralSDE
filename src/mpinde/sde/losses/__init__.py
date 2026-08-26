@@ -28,6 +28,9 @@ returning the weighted objective, which for a single-term loss is the same numbe
 a weight here as well is how a lambda gets applied twice.
 """
 
+import torch
+from torch import Tensor, nn
+
 from mpinde.sde.losses.continuity import (
     LNABoundaryContinuity,
     LNAContinuity,
@@ -59,5 +62,20 @@ __all__ = [
     "PointwiseContinuity",
     "covariance_rate",
     "gaussian_nll",
+    "l1_penalty",
     "lna_moments",
 ]
+
+
+def l1_penalty(model: nn.Module) -> Tensor:
+    """``||theta||_1``: sum of absolute values of every trainable parameter.
+
+    A *sum*, not a mean, matching the published objective -- so the effective strength of
+    ``lambda_reg`` scales with parameter count and cannot be compared across
+    architectures without rescaling.  Stated because §2 fixes the architecture, which is
+    the only reason that is harmless here.
+    """
+    params = [p for p in model.parameters() if p.requires_grad]
+    if not params:
+        return torch.zeros(())
+    return torch.stack([p.abs().sum() for p in params]).sum()

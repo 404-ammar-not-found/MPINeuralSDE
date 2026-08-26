@@ -50,12 +50,12 @@ from mpinde.core.seeding import seed_everything
 from mpinde.ode.losses import (
     MPINeuralODELoss,
     continuity_residual,
-    l1_penalty,
     physics_residual,
     trajectory_mse,
 )
 from mpinde.ode.model import MPINeuralODE
 from mpinde.ode.solvers import FIXED_STEP_METHODS, ODESolver
+from mpinde.sde.losses import l1_penalty
 
 __all__ = ["METHODS", "TrainResult", "train"]
 

@@ -36,11 +36,11 @@ from mpinde.core.config import CoreConfig, EvalConfig, ODEConfig, RunConfig, SDE
 from mpinde.core.ledger import open_run
 from mpinde.core.protocols import Solver
 from mpinde.core.seeding import seed_everything
-from mpinde.ode.losses import l1_penalty
 from mpinde.ode.model import MPINeuralODE, structured_oracle
 from mpinde.ode.solvers import ODESolver
 from mpinde.ode.train import METHODS, _mic_rollout, train
 from mpinde.sde.brownian import BrownianSpec
+from mpinde.sde.losses import l1_penalty
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.ode.fitzhugh_nagumo import FitzHughNagumo

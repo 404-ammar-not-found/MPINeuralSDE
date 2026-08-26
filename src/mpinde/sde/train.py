@@ -120,8 +120,8 @@ from mpinde.core.weighting import (
     UncertaintyWeights,
     Weighting,
 )
-from mpinde.ode.losses import l1_penalty
 from mpinde.sde.brownian import BrownianSpec, noise_id
+from mpinde.sde.losses import l1_penalty
 from mpinde.sde.losses.continuity import (
     LNABoundaryContinuity,
     LNAContinuity,

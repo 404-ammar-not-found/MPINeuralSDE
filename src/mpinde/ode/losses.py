@@ -37,12 +37,11 @@ from collections.abc import Callable, Mapping
 
 import torch
 import torch.nn.functional as F  # noqa: N812  (torch's own conventional alias)
-from torch import Tensor, nn
+from torch import Tensor
 
 __all__ = [
     "MPINeuralODELoss",
     "continuity_residual",
-    "l1_penalty",
     "physics_residual",
     "trajectory_mse",
 ]
@@ -149,20 +148,6 @@ def continuity_residual(seg_ends: Tensor, true_starts: Tensor) -> Tensor:
             f"true_starts {tuple(true_starts.shape)}"
         )
     return F.mse_loss(seg_ends, true_starts)
-
-
-def l1_penalty(model: nn.Module) -> Tensor:
-    """``||theta||_1``: sum of absolute values of every trainable parameter.
-
-    A *sum*, not a mean, matching the published objective -- so the effective strength of
-    ``lambda_reg`` scales with parameter count and cannot be compared across
-    architectures without rescaling.  Stated because §2 fixes the architecture, which is
-    the only reason that is harmless here.
-    """
-    params = [p for p in model.parameters() if p.requires_grad]
-    if not params:
-        return torch.zeros(())
-    return torch.stack([p.abs().sum() for p in params]).sum()
 
 
 class MPINeuralODELoss:
