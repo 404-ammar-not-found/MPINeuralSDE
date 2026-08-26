@@ -43,20 +43,7 @@ from mpinde.metrics.thermo import (
 )
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-
-@pytest.fixture(scope="module", autouse=True)
-def _float64() -> object:
-    """Targets here are exact; float32 noise would mask the zero at ``kappa = 0``.
-
-    Autouse **and** module-scoped with a restore, never a bare module-level
-    ``torch.set_default_dtype``: that leaks into every module pytest collects afterwards and
-    silently changes their arithmetic (it did -- it broke ``test_integration.py``, which
-    builds a float32 system and feeds it to torchsde).
-    """
-    previous = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(previous)
+pytestmark = pytest.mark.usefixtures("float64_module")
 
 
 # sigma = 0.5 puts the barrier at 2 V_barrier / sigma^2 = 2 k_B T, shallow enough that a

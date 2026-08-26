@@ -47,19 +47,22 @@ import argparse
 import json
 import math
 import os
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import stats
 
-from mpinde.experiments.power import paired_gap
+from mpinde.experiments.power import paired_gap, paired_t_p
 
-ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+import sweep_report
 
+ORDER = sweep_report.ORDER
 #: Cells whose config is lambda-independent, so their runs may be supplied by another tag.
-REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
+REUSABLE_CELLS = sweep_report.REUSABLE_CELLS
 
 
 def collect(runs_root: Path, tag: str) -> dict[str, dict[int, dict[str, float]]]:
@@ -99,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     true_norm = args.sigma * math.sqrt(args.state_dim)
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    root = shipped.subroot(args.runs_root, "extrap")
     data = collect(root, args.tag)
     if args.reuse_tag:
         donor = collect(root, args.reuse_tag)
@@ -125,9 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     for cell in ORDER[1:]:
         d = base - series[cell]
         g = paired_gap(base, series[cell])
-        se = d.std(ddof=1) / math.sqrt(d.size)
-        t = float(d.mean() / se) if se > 0 else float("nan")
-        p = float(2 * (1 - stats.t.cdf(abs(t), df=d.size - 1)))
+        t, p = paired_t_p(d)
         rows.append({"cell": cell, "gap": g.gap, "floor": g.noise_floor, "wins": g.wins,
                      "d_z": float(d.mean() / d.std(ddof=1)), "t": t, "p": p,
                      "favour": int((d > 0).sum()), "n": int(d.size)})
@@ -137,9 +138,7 @@ def main(argv: list[str] | None = None) -> int:
 
     d = series["NeuralSDE+MIC"] - series["MPINeuralSDE"]
     g = paired_gap(series["NeuralSDE+MIC"], series["MPINeuralSDE"])
-    se = d.std(ddof=1) / math.sqrt(d.size)
-    t = float(d.mean() / se) if se > 0 else float("nan")
-    p = float(2 * (1 - stats.t.cdf(abs(t), df=d.size - 1)))
+    t, p = paired_t_p(d)
     print(f"\n  head-to-head MPINeuralSDE vs +MIC: gap {g.gap:+.5f} floor {g.noise_floor:.5f} "
           f"{'WINS' if g.wins else 'tie'}  d_z {d.mean() / d.std(ddof=1):.2f} t {t:.2f} "
           f"p {p:.2e}  {int((d > 0).sum())}/{d.size}")

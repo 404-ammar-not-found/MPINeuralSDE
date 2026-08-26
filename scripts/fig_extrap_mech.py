@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -30,24 +31,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
-from mpinde.core.config import RunConfig
 from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.sde.brownian import BrownianSpec
-from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shipped import load_checkpoint, shell_ics  # scripts/ is not a package
 
 CELLS = ("base", "phys", "mic", "mpinsde")
 LABEL = {"base": "NeuralSDE", "phys": "+phys", "mic": "+MIC", "mpinsde": "MPINSDE"}
 COLOR = {"base": "C0", "phys": "C1", "mic": "C2", "mpinsde": "C3"}
-
-
-def load_model(run_dir: Path) -> tuple[MPINeuralSDE, RunConfig]:
-    cfg = RunConfig.from_dict(json.loads((run_dir / "config.json").read_text()))
-    m = MPINeuralSDE.from_config(cfg)
-    m.load_state_dict(torch.load(run_dir / "best.pt", map_location="cpu"))
-    m.eval()
-    return m, cfg
 
 
 def ode(drift, z0: torch.Tensor, T: float, dt: float) -> torch.Tensor:
@@ -59,13 +53,6 @@ def ode(drift, z0: torch.Tensor, T: float, dt: float) -> torch.Tensor:
             z = z + drift(zero, z) * dt
             out.append(z)
     return torch.stack(out)
-
-
-def shell_ics(lo: float, hi: float, n: int, gen: torch.Generator) -> torch.Tensor:
-    u = torch.rand((n, 2), generator=gen, dtype=torch.float64) * 2.0 - 1.0
-    u = u / u.abs().amax(dim=-1, keepdim=True).clamp_min(1e-12)
-    r = lo + (hi - lo) * torch.rand((n, 1), generator=gen, dtype=torch.float64)
-    return (u * r).float()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -85,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     models = {}
     cfg = None
     for k in CELLS:
-        models[k], cfg = load_model(getattr(args, k))
+        models[k], cfg = load_checkpoint(getattr(args, k))
     h = float(cfg.core.ic_high[0])
     wells = true_sys.wells.numpy()
 
@@ -122,8 +109,9 @@ def main(argv: list[str] | None = None) -> int:
     ax_a.set_title("(a) drift-only descent, noise removed")
 
     # ---- (b) strong error over time from shell ICs, all four cells ----------------
-    # exactly the arm's evaluation: full horizon, Brownian tree built 4th in the ctx
-    # stream (after the three inner shells), so t=0.1 equals the eval's mse_step1.
+    # exactly the arm's evaluation (eval_extrap_shells.py): full horizon, the same
+    # `shell_ics` draws and the Brownian tree built 4th in the ctx stream (after the three
+    # inner shells), so t=0.1 equals the eval's mse_step1.
     t1 = cfg.core.t1
     n_obs = round((t1 - cfg.core.t0) / cfg.core.dt_obs) + 1
     ts = torch.linspace(cfg.core.t0, t1, n_obs)
@@ -134,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         m = models[k]
         gen = split_context("val").fork(split_stream("val", "shell_ics"))
         seed = json.loads((getattr(args, k) / "config.json").read_text())["core"]["seed"]
-        ctx = SeedContext(seed, torch.Generator().manual_seed(seed))
+        ctx = SeedContext(seed)
         for lo, hi in ((0.0, 0.25), (0.25, 0.5), (0.5, 0.75)):
             prev = shell_ics(lo, hi, args.n_ics, gen)
             BrownianSpec(size=(prev.shape[0] * args.n_paths, 2), t0=cfg.core.t0, t1=t1,

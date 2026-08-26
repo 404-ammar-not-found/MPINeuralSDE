@@ -18,27 +18,26 @@ import argparse
 import datetime
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import stats
 
 from mpinde.experiments.evaluation import N_CALIB_MEMBERS
-from mpinde.experiments.power import closure_interaction, exact_permutation_p
+from mpinde.experiments.power import closure_interaction, exact_permutation_p, holm, paired_t_p
 from mpinde.metrics.calibration import coverage_null, reliability_index_null
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep_report  # scripts/ is not a package
 
 #: Finite-ensemble nulls: with 64 members a perfectly calibrated model covers
 #: level * 63/65, not level; the rank index has a sampling floor set by the number of
 #: observations (filled in at run time from the artefacts).
 COV_NULL = {0.5: coverage_null(0.5, N_CALIB_MEMBERS), 0.9: coverage_null(0.9, N_CALIB_MEMBERS)}
 
-ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
-DISPLAY = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys",
-           "NeuralSDE+MIC": r"\mic", "MPINeuralSDE": r"\mpinsde"}
-TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
-       "MPINeuralSDE": "Mpinsde"}
-LAM_INDEPENDENT = ("NeuralSDE", "NeuralSDE+MIC")
+ORDER, TAG, TEX = sweep_report.ORDER, sweep_report.TAG, sweep_report.TEX
+LAM_INDEPENDENT = sweep_report.REUSABLE_CELLS
 
 #: (key in results, macro stem, row label, axis, transform to an error, format)
 #: Every row is "lower is better" after the transform; coverage is scored as the distance
@@ -84,17 +83,6 @@ def value(d: dict[str, Any], key: str, transform: Any) -> float:
 
 def mc(d: dict[str, Any], key: str) -> float:
     return float(d["results"][key]["mc_stderr"])
-
-
-def holm(pvals: list[float]) -> list[float]:
-    m = len(pvals)
-    order = sorted(range(m), key=lambda i: pvals[i])
-    out = [0.0] * m
-    running = 0.0
-    for k, i in enumerate(order):
-        running = max(running, (m - k) * pvals[i])
-        out[i] = min(1.0, running)
-    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -144,9 +132,7 @@ def main(argv: list[str] | None = None) -> int:
                     sd_d = float(d.std(ddof=1))
                     dz = float(d.mean() / sd_d) if sd_d > 0 else 0.0
                     p, _pmin = exact_permutation_p(b, v, paired=True)
-                    se = sd_d / np.sqrt(d.size) if sd_d > 0 else float("nan")
-                    p_t = (float(2 * (1 - stats.t.cdf(abs(d.mean() / se), df=d.size - 1)))
-                           if se > 0 else float("nan"))
+                    p_t = paired_t_p(d)[1]
                     red = float(d.mean() / b.mean()) if b.mean() != 0 else float("nan")
                     wins = int((d > 0).sum())
                     tests.append({"key": key, "stem": stem, "cell": cell, "n": len(common),
@@ -283,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
 
     stamp = datetime.datetime.now(tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     head = f"% generated {stamp} by scripts/build_six_axis_table.py from {args.in_dir}\n"
-    seeds_txt = ", ".join(f"{DISPLAY[c]}: $n={n_by[c]}$" for c in cells_present)
+    seeds_txt = ", ".join(f"{TEX[c]}: $n={n_by[c]}$" for c in cells_present)
     table = head + rf"""\begin{{table}}[t]
   \centering\scriptsize
   \caption{{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
@@ -304,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     \toprule
     & & & & & \multicolumn{{2}}{{c}}{{\mpinsde{{}} vs \base}} \\
     \cmidrule(lr){{6-7}}
-    axis: measurement & {' & '.join(DISPLAY[c] for c in ORDER)} & $\Delta$ & seeds ($p$) \\
+    axis: measurement & {' & '.join(TEX[c] for c in ORDER)} & $\Delta$ & seeds ($p$) \\
     \midrule
 """ + "\n".join("    " + ln for ln in lines) + r"""
     \bottomrule

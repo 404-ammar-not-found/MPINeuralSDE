@@ -32,23 +32,19 @@ import argparse
 import itertools
 import json
 import math
+import sys
 from pathlib import Path
 
 import torch
 
-from mpinde.core.config import RunConfig
 from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.sde.brownian import BrownianSpec
-from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-
-def shell_ics(lo: float, hi: float, n: int, gen: torch.Generator) -> torch.Tensor:
-    u = torch.rand((n, 2), generator=gen, dtype=torch.float64) * 2.0 - 1.0
-    u = u / u.abs().amax(dim=-1, keepdim=True).clamp_min(1e-12)
-    r = lo + (hi - lo) * torch.rand((n, 1), generator=gen, dtype=torch.float64)
-    return (u * r).float()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+from shipped import shell_ics
 
 
 def shell_grid(lo: float, hi: float, n_ring: int = 360, n_r: int = 8) -> torch.Tensor:
@@ -76,30 +72,22 @@ def main(argv: list[str] | None = None) -> int:
         edges = [0.0, *edges]
     rows = []
     occupancy: dict[str, dict[str, float]] = {}
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
-    for d in sorted(root.glob("extrap.*")):
-        if args.filter not in d.name or not (d / "best.pt").exists():
-            continue
-        meta = json.loads((d / "meta.json").read_text())
-        cfg = RunConfig.from_dict(json.loads((d / "config.json").read_text()))
-        if meta.get("status") != "ok" or cfg.core.epochs != 3000:
-            continue
-        model = MPINeuralSDE.from_config(cfg)
-        model.load_state_dict(torch.load(d / "best.pt", map_location="cpu"))
-        model.eval()
+    root = shipped.subroot(args.runs_root, "extrap")
+    for d, cfg, _meta in shipped.iter_shipped_runs(root, args.filter):
+        model, _ = shipped.load_checkpoint(d, cfg)
         h = float(cfg.core.ic_high[0])
         t1 = cfg.core.t1 if args.t1 is None else args.t1
         n_obs = round((t1 - cfg.core.t0) / cfg.core.dt_obs) + 1
         ts = torch.linspace(cfg.core.t0, t1, n_obs)
         solver = SDESolver(method=cfg.eval.solver, dt=cfg.eval.dt_eval)
         gen = split_context("val").fork(split_stream("val", "shell_ics"))
-        ctx = SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed))
+        ctx = SeedContext(cfg.core.seed)
         if f"{h:g}" not in occupancy:
             occ_gen = torch.Generator().manual_seed(1)
             z_tr = (torch.rand(2048, 2, generator=occ_gen) * 2.0 - 1.0) * h
             occ_bm = BrownianSpec(size=(2048, 2), t0=cfg.core.t0, t1=cfg.core.t1,
                                   stream="eval:train_occupancy", dt=cfg.core.dt).build(
-                SeedContext(0, torch.Generator().manual_seed(0)))
+                SeedContext(0))
             with torch.no_grad():
                 tr = SDESolver(method="euler", dt=cfg.core.dt).integrate(
                     system, z_tr, torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs),

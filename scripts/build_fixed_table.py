@@ -11,23 +11,18 @@ Arm labels must be letters (they become macro names: \\FixEightPhysIntRel etc.).
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import re
 import sys
 from pathlib import Path
 
 from mpinde.experiments.power import closure_interaction, exact_permutation_p, paired_gap
 
-_HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("sweep_report", _HERE / "sweep_report.py")
-assert _spec is not None and _spec.loader is not None
-sweep_report = importlib.util.module_from_spec(_spec)
-sys.modules["sweep_report"] = sweep_report
-_spec.loader.exec_module(sweep_report)
-ORDER, STRATA, series, cell_seeds = (sweep_report.ORDER, sweep_report.STRATA,
-                                     sweep_report.series, sweep_report.cell_seeds)
-TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
-       "MPINeuralSDE": "Mpinsde"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep_report  # scripts/ is not a package
+
+ORDER, STRATA, TAG, series, cell_seeds = (sweep_report.ORDER, sweep_report.STRATA,
+                                          sweep_report.TAG, sweep_report.series,
+                                          sweep_report.cell_seeds)
 STAG = {"interior": "Int", "boundary": "Bnd", "exterior": "Ext"}
 
 

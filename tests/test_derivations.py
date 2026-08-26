@@ -64,21 +64,7 @@ N_SIGMA = 3.0
 _ZERO = torch.tensor(0.0, dtype=torch.float64)
 
 
-@pytest.fixture(autouse=True)
-def _float64_default() -> object:
-    """Build every system under float64.
-
-    Systems register their scalar parameters as buffers at ``torch.get_default_dtype()``
-    (precision note in :mod:`mpinde.systems.sde.ou`), so constructing at float32 and widening
-    afterwards stores the *rounded* value -- ``sigma=0.4`` becomes ``0.4000000059604645``.
-    Against closed forms asserted at 3 standard errors that is invisible; against the exact
-    zeros in this file it is not.  Restored afterwards so the repo default is unchanged for
-    the next module in the session.
-    """
-    old = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(old)
+pytestmark = pytest.mark.usefixtures("float64_default")
 
 
 def _em(

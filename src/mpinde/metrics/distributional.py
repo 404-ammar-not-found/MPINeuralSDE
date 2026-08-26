@@ -169,24 +169,10 @@ def _w2_exact(x: Tensor, y: Tensor) -> float:
     return math.sqrt(max(float(ot.emd2(a, b, cost, numItermax=1_000_000)), 0.0))
 
 
-#: Why ``method="sinkhorn"`` no longer exists.  Quoted verbatim into the refusal below so the
-#: evidence travels with the error a future caller actually sees.
-_SINKHORN_REMOVED = (
-    'the entropic ("sinkhorn") estimator was removed in v0.7. Measured on N(0, I_2) '
-    "against a unit shift with reg = 0.05 * mean cost: POT's Sinkhorn hit its 200_000-"
-    "iteration cap and raised in 5 of 15 (n, seed) configurations at n <= 384, so it was "
-    "unusable below n ~ 512 -- while the debiasing that makes it zero at P = Q also makes "
-    "its *value* insensitive to reg (0.982 -> 0.970 over a 20x sweep, n = 1024), so no "
-    "translation rig could ever validate the regularisation that produced a number. It had "
-    "no caller and no test. Exact OT covers every size in EvalConfig (n_paths = 512)"
-)
-
-
 def w2(
     x: Tensor,
     y: Tensor,
     *,
-    method: str = "exact",
     n_bootstrap: int = _DEFAULT_N_BOOTSTRAP,
     generator: torch.Generator | None = None,
 ) -> MetricResult:
@@ -199,11 +185,9 @@ def w2(
     with uniform marginals.  Returned in *state units* (the square root is taken), so it is
     directly comparable to an RMS error.
 
-    ``"exact"`` is the only estimator: exact discrete OT by network simplex (``ot.emd2``),
-    which is what every reported table uses at the sample sizes in ``EvalConfig``
-    (``n_paths = 512``).  ``method`` survives as a mandatory *declaration* rather than a
-    choice -- which estimator produced a number is part of the number (§8.6, no silent
-    metric substitution) -- and every other value raises, quoting ``_SINKHORN_REMOVED``.
+    Exact discrete OT by network simplex (``ot.emd2``) is the only estimator, and what every
+    reported table uses at the sample sizes in ``EvalConfig`` (``n_paths = 512``); the
+    entropic one was removed, see design decision D14.
 
     Above ``W2_EXACT_MAX_N`` this **refuses** instead of falling back: subsample to a size
     exact OT can serve and quote :func:`null_floor` at the subsampled ``n``, which is the
@@ -218,13 +202,11 @@ def w2(
     size for a two-sample statistic.
     """
     x, y = _check_pair(x, y)
-    if method != "exact":
-        raise ValueError(f'method must be "exact", got {method!r}: {_SINKHORN_REMOVED}.')
-    if max(x.shape[0], y.shape[0]) > W2_EXACT_MAX_N:
+    n = max(x.shape[0], y.shape[0])
+    if n > W2_EXACT_MAX_N:
         raise ValueError(
-            f"exact OT refused above n={W2_EXACT_MAX_N} (got {max(x.shape[0], y.shape[0])}); "
-            "subsample to <= that and quote null_floor() at the subsampled n. There is no "
-            f"entropic fallback: {_SINKHORN_REMOVED}."
+            f"exact OT refused above n={W2_EXACT_MAX_N} (got {n}); subsample and quote "
+            "null_floor() at that n. No entropic fallback exists (design decision D14)."
         )
     return MetricResult(
         value=_w2_exact(x, y),
@@ -588,21 +570,6 @@ def _selfcheck(max_null_n: int = 2048) -> None:
     shifted = w2(gauss(4096), b, n_bootstrap=2, generator=g)
     assert abs(shifted.value - 1.0) < 0.05, shifted
 
-    # (3) The entropic estimator is gone (v0.7, ``_SINKHORN_REMOVED``) and the refusal is
-    #     asserted here rather than left to a docstring: a fallback that silently reappears is
-    #     exactly the §8.6 metric substitution this module forbids.  ``generator=g`` on every
-    #     call above is load-bearing, not decoration -- without it ``_bootstrap_stderr`` draws
-    #     its resample indices from the *global* RNG, which a ``python -m`` run never seeds.
-    #     That is what made this self-check exit non-zero in 3 of 8 runs while the entropic
-    #     path was still here: its ``OT_e(P,P)`` self-term on a resampled
-    #     cloud had a heavy-tailed iteration count and occasionally blew the 200_000 cap.
-    for bad in ("sinkhorn", "auto", "EXACT"):
-        try:
-            w2(gauss(64), gauss(64), method=bad, n_bootstrap=2, generator=g)
-        except ValueError as exc:
-            assert "removed in v0.7" in str(exc), exc
-        else:
-            raise AssertionError(f"w2 accepted method={bad!r}")
     print(f"W2 exact (shift 1, n=4096)  = {shifted.value:.4f}  [analytic 1.0]")
 
     # (4) KL against the exact standard normal must be ~0 and log Z must be recovered.

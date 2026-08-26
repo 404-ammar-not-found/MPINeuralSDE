@@ -203,9 +203,11 @@ __all__ = [
     "closure_interaction",
     "compare_cells",
     "exact_permutation_p",
+    "holm",
     "interaction_contrast",
     "n_req_ci_width",
     "paired_gap",
+    "paired_t_p",
     "required_seeds",
     "seed_band",
     "student_t_ci",
@@ -530,6 +532,39 @@ def exact_permutation_p(
     left = pooled[idx].sum(axis=1)
     stats_ = np.abs(left / n - (total - left) / m)
     return float((stats_ >= observed - 1e-15).mean()), floor
+
+
+def paired_t_p(d: ArrayLike) -> tuple[float, float]:
+    """Paired *t* statistic and two-sided *p* of the per-seed differences ``d``.
+
+    ``(nan, nan)`` when ``d`` has fewer than two values or zero spread.  The registered
+    ``wins`` rule (``gap > SD(d)``, i.e. ``d_z > 1``) is a paired *t* of exactly ``sqrt(n)``,
+    so this is reported beside it wherever the two can disagree.
+    """
+    arr = np.asarray(d, dtype=np.float64)
+    se = float(arr.std(ddof=1) / np.sqrt(arr.size)) if arr.size > 1 else float("nan")
+    if not se > 0:
+        return float("nan"), float("nan")
+    t = float(arr.mean() / se)
+    return t, float(2 * stats.t.sf(abs(t), df=arr.size - 1))
+
+
+def holm(pvals: list[float]) -> list[float]:
+    """Holm-Bonferroni adjusted p-values, order preserved.
+
+    Step-down: sort ascending, multiply the k-th smallest by (m - k), then enforce
+    monotonicity by a running maximum, then clip at 1.  Uniformly more powerful than
+    Bonferroni and valid under arbitrary positive dependence -- which is the situation in
+    every table here, since every arm is compared against the *same* baseline runs.
+    """
+    m = len(pvals)
+    order = sorted(range(m), key=lambda i: pvals[i])
+    out = [0.0] * m
+    running = 0.0
+    for k, i in enumerate(order):
+        running = max(running, (m - k) * pvals[i])
+        out[i] = min(1.0, running)
+    return out
 
 
 def _resample_indices(n: int, rng: np.random.Generator) -> np.ndarray:

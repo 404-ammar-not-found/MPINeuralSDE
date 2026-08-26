@@ -11,20 +11,20 @@ it. Rightmost panel: the true field -grad V for reference.
 Usage: the four seed-0 lambda=0.01 run dirs (see docs/REPRODUCE.md).
 """
 from __future__ import annotations
-import argparse, json
+import argparse, sys
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from mpinde.core.config import RunConfig
-from mpinde.sde.model import MPINeuralSDE
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shipped import load_checkpoint  # scripts/ is not a package
+
 
 def load(run_dir: Path):
-    cfg = RunConfig.from_dict(json.loads((run_dir / "config.json").read_text()))
-    m = MPINeuralSDE.from_config(cfg); m.load_state_dict(torch.load(run_dir/"best.pt", map_location="cpu")); m.eval(); return m
+    return load_checkpoint(run_dir)[0]
 
 def field(drift, X, Y):
     pts = torch.tensor(np.stack([X.ravel(), Y.ravel()], -1), dtype=torch.float32)

@@ -112,7 +112,7 @@ def evaluate_strata(model: MPINeuralSDE, system: DoubleWell2D, cfg: RunConfig) -
     # omit the Monte-Carlo component entirely, biasing §8.4's null-result bar downward. This
     # is the convention `six_axis_report` states in as many words: streams are Monte-Carlo
     # replicates and SHOULD differ by seed; only the ICs are shared.
-    bm = spec.build(SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed)),
+    bm = spec.build(SeedContext(cfg.core.seed),
                     device=device, dtype=dtype)
     solver = SDESolver(method=ev.solver, dt=ev.dt_eval)
     with torch.no_grad():

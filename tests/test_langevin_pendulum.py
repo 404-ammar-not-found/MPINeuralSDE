@@ -188,19 +188,7 @@ DT_E3 = 1e-3
 N_PATHS_E3 = 8192
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _float64() -> object:
-    """Build every system and every reference under float64.
-
-    Autouse **and** module-scoped, like ``test_gate1_ou``: the buffers are created at
-    ``torch.get_default_dtype()`` *at construction time*, so a float32 default would put an
-    8e-8 relative error into ``T`` and there would be nothing exact left to test.  Torn down
-    at the end of the module so it cannot leak into whatever pytest collects next.
-    """
-    previous = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(previous)
+pytestmark = pytest.mark.usefixtures("float64_module")
 
 
 def _wrap(q: Tensor) -> Tensor:
@@ -254,7 +242,7 @@ def _normalisation(system: LangevinPendulum, n_q: int = 200, n_p: int = 400) -> 
     return float(np.einsum("i,j,ij->", math.pi * w_q, limit * w_p, density))
 
 
-def test_stationary_log_density_normalises_to_exactly_one(_float64: object) -> None:
+def test_stationary_log_density_normalises_to_exactly_one(float64_module: object) -> None:
     r"""``\int \exp(\log\rho_\infty - \log Z) = 1`` on ``[-\pi,\pi) \times \mathbb R``.
 
     This is the assertion that ties :meth:`stationary_log_density` and :meth:`log_partition`
@@ -277,7 +265,7 @@ def test_stationary_log_density_normalises_to_exactly_one(_float64: object) -> N
 
 
 def test_log_partition_matches_mpmath_inside_its_own_reported_error_bound(
-    _float64: object,
+    float64_module: object,
 ) -> None:
     r"""``\log Z`` against ``mpmath`` at 40 digits, at the tolerance the class itself reports.
 
@@ -343,7 +331,7 @@ def _von_mises_cdf(x: np.ndarray, kappa: float, n_terms: int = 80) -> np.ndarray
     ).sum(0)
 
 
-def test_sample_stationary_matches_the_exact_marginals_by_ks(_float64: object) -> None:
+def test_sample_stationary_matches_the_exact_marginals_by_ks(float64_module: object) -> None:
     r"""``p \sim N(0,T)`` and ``q \sim vonMises(0, 1/T)``, by Kolmogorov-Smirnov, plus exact
     independence and the wrapping contract.
 
@@ -388,7 +376,7 @@ def test_sample_stationary_matches_the_exact_marginals_by_ks(_float64: object) -
 
 
 def test_stationary_ito_energy_rate_is_the_closed_form_and_zero_in_mean(
-    _float64: object,
+    float64_module: object,
 ) -> None:
     r"""``L H = -\gamma p^2 + \sigma^2/2`` pointwise, and ``E_\rho[L H] = 0``.
 
@@ -423,7 +411,7 @@ def test_stationary_ito_energy_rate_is_the_closed_form_and_zero_in_mean(
     assert 0.5 * float(system.sigma) ** 2 > 10.0 * K_SIGMA * stderr, stderr
 
 
-def test_entropy_production_and_fdt_residual_are_exact_zeros(_float64: object) -> None:
+def test_entropy_production_and_fdt_residual_are_exact_zeros(float64_module: object) -> None:
     r"""``e_p = 0`` exactly at every ``(\gamma,\sigma)``, and ``R_{fdt} = 0`` at truth.
 
     ``e_p`` is a *structural* zero on this system -- detailed balance under momentum reversal
@@ -477,7 +465,7 @@ class StatRig:
 
 
 @pytest.fixture(scope="module")
-def stat_rig(_float64: object) -> StatRig:
+def stat_rig(float64_module: object) -> StatRig:
     """Two rollouts from the cold start ``(0,0)``, sharing one Brownian stream.
 
     Cold start on purpose: starting from :meth:`sample_stationary` would test *invariance*
@@ -586,7 +574,7 @@ def test_the_long_rollout_scores_its_own_kl_null_against_rho_inf(stat_rig: StatR
 # ===========================================================================================
 
 
-def test_the_zero_friction_limit_reproduces_the_e3_energy_rate(_float64: object) -> None:
+def test_the_zero_friction_limit_reproduces_the_e3_energy_rate(float64_module: object) -> None:
     r"""As ``\gamma \to 0`` this system becomes the E3 fixture: ``dE[H]/dt = \sigma^2/2``.
 
     The established result is that the *undamped* pendulum under momentum
@@ -658,7 +646,7 @@ def test_the_zero_friction_limit_reproduces_the_e3_energy_rate(_float64: object)
 # ===========================================================================================
 
 
-def test_missing_capabilities_is_empty_for_this_system(_float64: object) -> None:
+def test_missing_capabilities_is_empty_for_this_system(float64_module: object) -> None:
     """``missing_capabilities(LangevinPendulum()) == ()`` -- the §5 admission criterion.
 
     ``hasattr``-based, so this is a weak check by construction and is asserted that way: it

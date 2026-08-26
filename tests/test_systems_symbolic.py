@@ -51,21 +51,7 @@ X1, X2, KAPPA = sp.symbols("x1 x2 kappa", real=True)
 SIGMA_POS = sp.Symbol("sigma", real=True, positive=True)
 
 
-@pytest.fixture(autouse=True)
-def _float64_default() -> object:
-    """Build every system under float64.
-
-    Systems store their scalar parameters in buffers created at ``torch.get_default_dtype()``
-    (precision note in :mod:`mpinde.systems.sde.ou`).  Constructing at float32 and calling
-    ``.double()`` afterwards widens the *rounded* value -- ``sigma=0.3`` becomes
-    ``0.30000001192092896`` -- which shows up here as an ~8e-8 relative disagreement with the
-    SymPy/quadrature references.  That is a real property of the code, not a test artefact, so
-    it is fixed by constructing correctly rather than by loosening a tolerance.
-    """
-    previous = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(previous)
+pytestmark = pytest.mark.usefixtures("float64_default")
 
 
 # =====================================================================================

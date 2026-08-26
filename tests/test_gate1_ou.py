@@ -230,17 +230,7 @@ dt_obs   MFPT measured      z vs raw exact   z vs BGK-corrected
 # ===========================================================================================
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _float64() -> object:
-    """Build every system and every reference under float64.
-
-    Autouse **and** module-scoped so it is torn down at the end of this module: a bare
-    ``torch.set_default_dtype`` at import time leaks into whatever pytest collects next.
-    """
-    previous = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(previous)
+pytestmark = pytest.mark.usefixtures("float64_module")
 
 
 def _np(t: Tensor) -> NDArray[np.float64]:
@@ -277,7 +267,7 @@ class Rig2D:
 
 
 @pytest.fixture(scope="module")
-def rig(_float64: object) -> Rig2D:
+def rig(float64_module: object) -> Rig2D:
     """One EM run: short fine window from a fixed ``z0``, plus two stationary snapshots."""
     ctx = seed_everything(SEED)
     system = OrnsteinUhlenbeck.reversible()
@@ -315,7 +305,7 @@ class RigRare:
 
 
 @pytest.fixture(scope="module")
-def rig_rare(_float64: object) -> RigRare:
+def rig_rare(float64_module: object) -> RigRare:
     ctx = seed_everything(SEED + 1)
     system = OrnsteinUhlenbeck(np.array([[-RE_DECAY]]), np.array([[RE_SIGMA]]))
     ts = torch.arange(0.0, RE_HORIZON + 1e-12, RE_DT, dtype=torch.float64)

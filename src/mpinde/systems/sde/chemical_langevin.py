@@ -598,7 +598,7 @@ def cle_residual(
             rho^2(C_asym)         = 11.000000000000005
 
         Harmless today, because every caller reaches this through
-        :func:`~mpinde.sde.losses.physics._covariance`, which returns ``g g^T`` -- symmetric
+        :func:`~mpinde.sde.losses.physics.covariance_rate`, which returns ``g g^T`` -- symmetric
         by construction.  It is stated rather than checked because the check would cost a
         comparison on every training step; an earlier version of this note claimed the
         symmetric part was taken, and that claim was false.

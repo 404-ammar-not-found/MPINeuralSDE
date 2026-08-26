@@ -18,24 +18,18 @@ four cells at every lambda and stratum?  Same load/merge rules as sweep_report.p
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import re
 import sys
 from pathlib import Path
 
 from mpinde.experiments.power import exact_permutation_p, paired_gap
 
-_HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("sweep_report", _HERE / "sweep_report.py")
-assert _spec is not None and _spec.loader is not None
-sweep_report = importlib.util.module_from_spec(_spec)
-sys.modules["sweep_report"] = sweep_report
-_spec.loader.exec_module(sweep_report)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep_report  # scripts/ is not a package
 
 ORDER, DISPLAY, STRATA = sweep_report.ORDER, sweep_report.DISPLAY, sweep_report.STRATA
 REUSABLE = sweep_report.REUSABLE_CELLS
-TEX = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mic",
-       "MPINeuralSDE": r"\mpinsde"}
+TAG, TEX = sweep_report.TAG, sweep_report.TEX
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -146,8 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         for o in out_rows:
             if "gap" not in o:
                 continue
-            tag = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys",
-                   "NeuralSDE+MIC": "Mic"}[o["rival"]]
+            tag = TAG[o["rival"]]
             # LaTeX command names are letters only: name the arms, not their values.
             lam = {"0.01": "Small", "0.1": "Mid", "1.0": "Reg", "10": "Large",
                    "fixed8": "FixedEight", "fixed32": "FixedThirtyTwo"}.get(

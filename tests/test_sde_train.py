@@ -51,7 +51,8 @@ from dataclasses import replace
 import pytest
 import torch
 
-from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
+from conftest import smoke_train_cfg
+from mpinde.core.config import RunConfig
 from mpinde.core.ledger import open_run
 from mpinde.core.seeding import seed_everything
 from mpinde.sde.brownian import BrownianSpec
@@ -70,41 +71,13 @@ DT = 0.02  # < 0.04, the measured EM divergence threshold for this cubic drift
 
 
 def _cfg(name: str) -> RunConfig:
-    """The smallest config that exercises every branch of :func:`train` (from ``_selftest``).
-
-    ``t1 = 0.8`` with ``dt_obs = 0.1`` gives ``n_obs = 9``, i.e. 8 observation intervals,
-    divisible by ``K = 4`` (``CoreConfig.n_segments_ok``).  ``dt = 0.02`` and the ``[-0.6,
-    0.6]^2`` IC box are both stability constraints, not taste: the double well's drift is
-    cubic, so from ``|x1 + x2| ~ 4`` a single Euler-Maruyama step of 0.02 moves ~20 state
-    units and the *reference* diverges before the model is involved at all (§4 F12).
-    """
-    return RunConfig(
-        name=name,
-        method="MPINeuralSDE",
-        system="double_well_2d",
+    """The ``sde/train`` smoke config (``conftest.smoke_train_cfg``), pathwise objective."""
+    return smoke_train_cfg(
+        name,
         notes="sde/train.py gate coverage; not a result.",
-        core=replace(
-            CoreConfig(),
-            seed=0,
-            epochs=EPOCHS,
-            t1=0.8,
-            dt=DT,
-            dt_obs=0.1,
-            mic_batch=16,
-            hidden=16,
-            layers=2,
-            lr=3e-3,
-            ic_low=(-0.6, -0.6),
-            ic_high=(0.6, 0.6),
-        ),
-        sde=replace(
-            SDEConfig(),
-            data_loss="pathwise_mse",
-            continuity_loss="pointwise",
-            g_hidden=16,
-            g_layers=2,
-        ),
-        eval=replace(EvalConfig(), n_ics=8),
+        epochs=EPOCHS,
+        data_loss="pathwise_mse",
+        continuity_loss="pointwise",
     )
 
 
@@ -252,7 +225,7 @@ def _rollout_rig():
     segment: that is what makes the pathwise comparison a strong-error criterion (§4 F1 CRN)
     and it is what :func:`mpinde.sde.train.train` does.
     """
-    ctx = seed_everything(0, device="cpu")
+    ctx = seed_everything(0)
     system = DoubleWell2D(TRUE_SIGMA)
     solver = SDESolver(method="euler", dt=DT)
     ts = torch.linspace(0.0, 0.8, 9)  # 8 intervals / K = 4 -> seg_len = 2

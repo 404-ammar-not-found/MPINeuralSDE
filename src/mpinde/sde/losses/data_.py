@@ -47,9 +47,15 @@ import torch
 import torch.nn.functional as F  # noqa: N812  (torch's own conventional alias)
 from torch import Tensor
 
-from mpinde.sde.losses.physics import _covariance
+from mpinde.sde.losses.physics import covariance_rate
 
-__all__ = ["EulerMaruyamaNLL", "LocalLinearizationNLL", "PathwiseMSE", "gaussian_nll"]
+__all__ = [
+    "EulerMaruyamaNLL",
+    "LocalLinearizationNLL",
+    "PathwiseMSE",
+    "gaussian_nll",
+    "transition_covariance",
+]
 
 #: Sub-steps :class:`LocalLinearizationNLL` takes across one observation interval when the
 #: caller does not say.  ``n = 1`` reproduces :class:`EulerMaruyamaNLL` exactly (asserted in
@@ -113,7 +119,7 @@ def transition_covariance(g: Tensor, dt: float) -> Tensor:
             "Euler-Maruyama pseudo-likelihood is undefined (+inf). Use M >= D, or a data loss "
             "that does not invert g g^T. See core/nets.py::RectangularDiffusion."
         )
-    return _covariance(g) * dt
+    return covariance_rate(g) * dt
 
 
 class PathwiseMSE:

@@ -136,7 +136,7 @@ from mpinde.sde.losses.physics import (
     CLEConsistency,
     DriftResidual,
     FluctuationDissipation,
-    _covariance,
+    covariance_rate,
 )
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver, gradient_snr
@@ -250,7 +250,7 @@ def _build_coupling(system: BaseSystem, ctx: SeedContext) -> CouplingLoss:
     # would leave O(eps) in a residual whose whole contract is being *exactly* zero at the
     # truth, and D_LD's value at a perturbed target is not a rounding, it is a bias.
     return FluctuationDissipation.from_covariance(
-        _covariance(g_lo)[0], n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("coupling")
+        covariance_rate(g_lo)[0], n_sample=_PHYS_N_SAMPLE, generator=ctx.fork("coupling")
     )
 
 
@@ -275,7 +275,7 @@ def coupling_refusal(system: BaseSystem) -> str:
     touching the global RNG, and is safe to call from an enumeration.
     """
     try:
-        _build_coupling(system, SeedContext(seed=0, generator=torch.Generator()))
+        _build_coupling(system, SeedContext(seed=0))
     except (NotImplementedError, ValueError) as exc:
         return f"physics_anchor='drift_diffusion' on {type(system).__name__}: {exc}"
     return ""
@@ -976,7 +976,7 @@ def train(
                 "data_loss='em_nll'."
             )
 
-    ctx = seed_everything(core.seed, device=core.device)
+    ctx = seed_everything(core.seed)
     device = torch.device(core.device)
     dtype = getattr(torch, core.dtype)
 

@@ -4,8 +4,11 @@
     python scripts/build_run_inventory.py --runs-root results --out paper/generated/run_inventory.tex
 """
 from __future__ import annotations
-import argparse, collections, json, re
+import argparse, collections, json, re, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+import sweep_report
 
 
 def main(argv=None):
@@ -15,7 +18,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     inv = collections.Counter()
     total = 0
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    root = shipped.subroot(args.runs_root, "extrap")
     for d in sorted(root.glob("extrap.*")):
         if not (d / "best.pt").exists():
             continue
@@ -27,7 +30,7 @@ def main(argv=None):
         inv[(arm or "main sweep", cell)] += 1
         total += 1
     arms = sorted({a for a, _ in inv})
-    cells = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
+    cells = sweep_report.ORDER
     rows = []
     for a in arms:
         cnt = [str(inv.get((a, c), 0)) for c in cells]

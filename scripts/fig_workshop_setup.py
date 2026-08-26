@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -28,18 +29,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from mpinde.core.config import RunConfig
-from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-
-def load_model(run_dir: Path) -> tuple[MPINeuralSDE, RunConfig]:
-    cfg = RunConfig.from_dict(json.loads((run_dir / "config.json").read_text()))
-    model = MPINeuralSDE.from_config(cfg)
-    model.load_state_dict(torch.load(run_dir / "best.pt", map_location="cpu"))
-    model.eval()
-    return model, cfg
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shipped import load_checkpoint  # scripts/ is not a package
 
 
 def ensemble(system: torch.nn.Module, z0: torch.Tensor, ts: torch.Tensor,
@@ -64,8 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 
-    mpinsde, cfg = load_model(args.mpinsde)
-    baseline, _ = load_model(args.baseline)
+    mpinsde, cfg = load_checkpoint(args.mpinsde)
+    baseline, _ = load_checkpoint(args.baseline)
     true_sys = DoubleWell2D(sigma=0.5)
 
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(5.5, 2.55), layout="constrained")

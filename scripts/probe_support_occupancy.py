@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     ts = torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs, device=device, dtype=dtype)
     spec = BrownianSpec(size=(int(z0.shape[0]), system.noise_dim), t0=cfg.core.t0,
                         t1=cfg.core.t1, stream="eval:extrap", dt=cfg.eval.dt_eval)
-    bm = spec.build(SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed)),
+    bm = spec.build(SeedContext(cfg.core.seed),
                     device=device, dtype=dtype)
     with torch.no_grad():
         true = SDESolver(method=cfg.eval.solver, dt=cfg.eval.dt_eval).integrate(

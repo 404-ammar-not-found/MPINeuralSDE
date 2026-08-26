@@ -125,8 +125,7 @@ Per-run cost comes from :mod:`mpinde.experiments.costing`, whose numbers come fr
 Experiment 1 running on the actual target device.  This module contains **no fallback
 per-run time**.  §8.1's rule is that a fabricated number is worse than no number because it
 will be trusted, and a cost model is exactly the kind of number that gets trusted: it is what
-the £50 decision is made on.  With no costing module and no explicit override, ``--dry-run``
-prints the enumeration with ``UNMEASURED`` where every time and price would be.
+the £50 decision is made on.
 
 :func:`load_cost_model` accepts a cost model from four places, in order:
 
@@ -135,20 +134,18 @@ prints the enumeration with ``UNMEASURED`` where every time and price would be.
    is echoed in the report as ``operator-supplied`` so it is never mistaken for measured;
 2. ``exp1_summary.json`` (the CLI's ``--cost-json``), Experiment 1's own measured
    ``cost_model`` block, extrapolated by its own stated rule -- see :func:`_cost_from_exp1`;
-3. :mod:`mpinde.experiments.costing`, probed for a per-run seconds estimate and a measured
-   concurrency saturation point (see :data:`_SECONDS_ATTRS` / :data:`_WORKER_ATTRS` for the
-   accepted names -- a scalar or a callable, either is fine).  That module does not exist at
-   the time of writing; the probe is what lets it appear later without an edit here;
-4. nothing, in which case cost is reported as ``UNMEASURED`` and :func:`run` refuses to
-   launch without an explicit ``--workers``.
+3. :mod:`mpinde.experiments.costing`: ``seconds_per_run`` (a callable taking the
+   :class:`RunConfig`) and ``saturation_workers``, the measured concurrency saturation point.
 """
 
 from __future__ import annotations
 
 import importlib
+import json
 import math
 import os
 import time
+from collections.abc import Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import asdict, dataclass, field, replace
 from multiprocessing import get_context
@@ -157,6 +154,7 @@ from typing import Any
 
 from mpinde.core.config import RunConfig
 from mpinde.core.ledger import LEDGER_PATH, RUNS_ROOT
+from mpinde.experiments import costing
 from mpinde.experiments.evaluation import EVAL_ARTEFACT
 from mpinde.experiments.grid import (
     BASELINES,
@@ -200,28 +198,6 @@ ACK_ENV_VAR = "MPINDE_ALLOW_MISSING_BASELINES"
 #: a hard kill -- is not terminal and the config is queued again.
 _TERMINAL = ("ok", "raised:")
 
-#: Attribute names :func:`load_cost_model` will accept from ``experiments.costing`` for the
-#: per-run wall-clock estimate.  A callable is passed the :class:`RunConfig`; a scalar is
-#: used as-is.  Several names are accepted; the *contract* is the value, not the spelling.
-_SECONDS_ATTRS = (
-    "seconds_per_run",
-    "estimate_seconds",
-    "predict_seconds",
-    "run_seconds",
-    "measured_seconds_per_run",
-)
-
-#: ...and for the measured concurrency saturation point (§ the launch-bound question: how
-#: many of these tiny sequential-solver runs a single device absorbs before throughput stops
-#: improving).  Never defaulted -- a hardcoded worker count is a guessed number.
-_WORKER_ATTRS = (
-    "saturation_workers",
-    "max_workers",
-    "recommended_workers",
-    "optimal_workers",
-    "n_workers",
-)
-
 
 # ---------------------------------------------------------------------------
 # Cost model
@@ -239,7 +215,7 @@ class CostModel:
             might in a later one).
         workers: measured saturation point, or ``None``.
         source: provenance string printed in every report.  ``"unmeasured"``,
-            ``"operator-supplied"`` or ``"mpinde.experiments.costing.<attr>"``.
+            ``"operator-supplied"`` or ``"mpinde.experiments.costing.seconds_per_run"``.
     """
 
     seconds: Any = None
@@ -256,8 +232,8 @@ class CostModel:
 def _eval_budget(cfg: RunConfig) -> dict[str, float]:
     """The fields one six-axis evaluation's cost is a function of.
 
-    Written once here and once by ``exp1_sanity.run_one`` into ``timings.json``; the two are
-    compared field by field before an exp-1 measurement is allowed to price a grid run.
+    ``exp1_sanity.run_one`` writes these into ``timings.json`` and :func:`_cost_from_exp1`
+    compares them field by field before an exp-1 measurement is allowed to price a grid run.
     ``epochs`` is deliberately absent -- evaluation does not scale with it, which is the whole
     reason training and evaluation are extrapolated separately.
     """
@@ -271,56 +247,25 @@ def _eval_budget(cfg: RunConfig) -> dict[str, float]:
     }
 
 
-def _probe(module: object, names: tuple[str, ...]) -> tuple[Any, str]:
-    """First present attribute among ``names``; ``(None, "")`` if none is."""
-    for name in names:
-        value = getattr(module, name, None)
-        if value is not None:
-            return value, name
-    return None, ""
-
-
 def load_cost_model(
     *,
     seconds_per_run: float | None = None,
     workers: int | None = None,
     exp1_summary: str | Path | None = None,
 ) -> CostModel:
-    """Assemble the cost model from operator overrides, exp-1's measurement, then costing.
-
-    Returns a model with ``seconds=None`` rather than raising when nothing is available:
-    ``--dry-run`` must still print the enumeration when no measurement exists yet, and the
-    report says ``UNMEASURED`` in every column a number would otherwise occupy.  It is
-    :func:`run` that refuses to launch, and only for the one thing a guess would corrupt --
-    the worker count.
-    """
+    """Assemble the cost model from operator overrides, exp-1's measurement, then costing."""
     if seconds_per_run is not None:
         return CostModel(seconds_per_run, workers, "operator-supplied")
     if exp1_summary is not None:
         # ``workers`` still flows through: exp 1 measures per-run cost, not the concurrency
         # saturation point, so the two can legitimately come from different measurements.
         return _cost_from_exp1(Path(exp1_summary), workers=workers)
-    try:
-        costing = importlib.import_module("mpinde.experiments.costing")
-    except ImportError:
-        return CostModel(workers=workers, source="operator-supplied" if workers else "unmeasured")
-    seconds, s_name = _probe(costing, _SECONDS_ATTRS)
-    n_workers, w_name = _probe(costing, _WORKER_ATTRS)
-    if callable(n_workers):
-        n_workers = n_workers()
-    if seconds is None and n_workers is None:
-        raise AttributeError(
-            "mpinde.experiments.costing exists but exposes none of the expected names: "
-            f"a per-run seconds estimate as one of {_SECONDS_ATTRS} (callable taking a "
-            f"RunConfig, or a scalar), and a measured saturation point as one of "
-            f"{_WORKER_ATTRS} (callable or int). Add one, or pass --seconds-per-run / "
-            "--workers explicitly. No default is applied here on purpose: a guessed per-run "
-            "time propagates into the £ figure the whole plan is sized from (§8.1)."
-        )
+    # The measured saturation count wins over ``workers`` here, as it always has: exp 1
+    # measures per-run cost, costing measures concurrency, and this branch has both.
     return CostModel(
-        seconds=seconds,
-        workers=int(n_workers) if n_workers is not None else workers,
-        source=f"mpinde.experiments.costing.{s_name or w_name}",
+        seconds=costing.seconds_per_run,
+        workers=int(costing.saturation_workers),
+        source="mpinde.experiments.costing.seconds_per_run",
     )
 
 
@@ -353,8 +298,6 @@ def _cost_from_exp1(path: Path, *, workers: int | None) -> CostModel:
     to.  Both the device and the budget are therefore checked at *pricing* time, on the
     config being priced.
     """
-    import json
-
     summary = json.loads(path.read_text(encoding="utf-8"))
     model = summary.get("cost_model")
     if model is None:
@@ -506,6 +449,20 @@ class Plan:
     smoke_epochs: int | None = None
 
 
+def _meta_records(runs_root: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
+    """``(meta.json path, its contents)`` for every readable run directory, sorted by path.
+
+    An unreadable or malformed ``meta.json`` is skipped: the pessimistic direction for both
+    callers, which costs a re-run rather than a missing cell.
+    """
+    for meta_path in sorted(runs_root.glob("*/meta.json")):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        yield meta_path, meta
+
+
 def terminal_hashes(runs_root: Path = RUNS_ROOT, *, retry_failed: bool = False) -> dict[str, str]:
     """``{config_hash: status}`` for every run that has already had its turn.
 
@@ -521,14 +478,8 @@ def terminal_hashes(runs_root: Path = RUNS_ROOT, *, retry_failed: bool = False) 
     see, because from the outside the grid looks finished.  ``raised:*`` needs no artefact --
     that run was attempted, failed, and is recorded (§8.7).
     """
-    import json
-
     found: dict[str, str] = {}
-    for meta_path in sorted(runs_root.glob("*/meta.json")):
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
+    for meta_path, meta in _meta_records(runs_root):
         status = str(meta.get("status", ""))
         chash = str(meta.get("config_hash", ""))
         if not chash or not status.startswith(_TERMINAL):
@@ -554,14 +505,8 @@ def _unevaluated_checkpoint(runs_root: Path, config_hash: str) -> Path | None:
     Returns the newest match, or ``None``.  Newest, because an older orphan may itself be a
     partial write from a kill during ``torch.save``.
     """
-    import json
-
     candidates: list[tuple[float, Path]] = []
-    for meta_path in sorted(runs_root.glob("*/meta.json")):
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
+    for meta_path, meta in _meta_records(runs_root):
         run_dir = meta_path.parent
         if str(meta.get("config_hash", "")) != config_hash:
             continue
@@ -1172,7 +1117,6 @@ def dry_run_report(work: Plan, cost: CostModel, *, workers: int | None, gbp_per_
 
 def _selfcheck() -> None:
     """Assert the ordering, the de-duplication, the resume filter and the cost honesty."""
-    import json
     import tempfile
 
     cells = enumerate_cells()
@@ -1378,7 +1322,6 @@ def _check_evaluation() -> None:
     """
     import ast
     import inspect
-    import json
     import tempfile
 
     # 1. THE REGRESSION THIS WHOLE MODULE EXISTS FOR: `train_cell` must evaluate.  Static,

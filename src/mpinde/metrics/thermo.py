@@ -96,6 +96,7 @@ import torch
 from torch import Tensor
 
 from mpinde.core.protocols import MetricResult
+from mpinde.sde.losses.physics import covariance_rate
 
 __all__ = [
     "DriftFn",
@@ -318,6 +319,8 @@ def entropy_production_path(
         raise ValueError(f"need >= 2 time points, got T={n_t}")
     if dt <= 0:
         raise ValueError(f"dt must be > 0, got {dt}")
+    if rule not in ("midpoint", "left"):
+        raise ValueError(f"rule must be 'midpoint' or 'left', got {rule!r}")
     d_mat = _as_matrix(diffusion_matrix, dim, paths)
     with torch.no_grad():
         z = paths.detach()
@@ -401,21 +404,6 @@ def detailed_balance_residual(
 # ---------------------------------------------------------------------------
 
 
-def _covariance(g: Tensor) -> Tensor:
-    """``g -> g g^T``;  accepts ``(B, D)`` diagonal factors or ``(B, D, M)`` general ones.
-
-    Only ``g g^T`` is identifiable from data: ``g`` and ``g Q`` for orthogonal ``Q`` generate
-    the same law (see ``core.nets.CholeskyDiffusion``).  Every function below therefore
-    compares covariances and never factors entrywise -- an entrywise comparison of ``g`` would
-    report a large error for a perfectly correct model.
-    """
-    if g.ndim == 2:
-        return torch.diag_embed(g**2)
-    if g.ndim == 3:
-        return g @ g.transpose(-1, -2)
-    raise ValueError(f"g must be (B, D) diagonal or (B, D, M), got {tuple(g.shape)}")
-
-
 def fdt_residual(
     g: Tensor,
     *,
@@ -460,7 +448,7 @@ def fdt_residual(
     """
     if temperature <= 0:
         raise ValueError(f"temperature must be > 0, got {temperature}")
-    cov = _covariance(g)
+    cov = covariance_rate(g)
     target = 2.0 * k_b * temperature * torch.linalg.inv(_as_matrix(gamma, cov.shape[-1], cov))
     with torch.no_grad():
         num = torch.linalg.matrix_norm(cov.detach() - target)
@@ -495,7 +483,7 @@ def effective_temperature(
     Returns:
         ``MetricResult`` carrying ``\hat T`` averaged over the ``B`` evaluation states.
     """
-    cov = _covariance(g)
+    cov = covariance_rate(g)
     inv_gamma = torch.linalg.inv(_as_matrix(gamma, cov.shape[-1], cov))
     with torch.no_grad():
         num = (cov.detach() * inv_gamma).sum((-1, -2))

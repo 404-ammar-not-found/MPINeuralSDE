@@ -98,12 +98,10 @@ def entropy_for(seed: int, stream: str = "default") -> int:
 class SeedContext:
     """Handle returned by :func:`seed_everything`; the entry point for all randomness.
 
-    ``eq=False`` because a ``torch.Generator`` is not comparable; this object is a handle,
-    not a value.
+    ``eq=False`` because this object is a handle, not a value.
     """
 
     seed: int
-    generator: torch.Generator
 
     def entropy(self, stream: str = "default") -> int:
         """Entropy of a named stream under this context's seed."""
@@ -117,22 +115,22 @@ class SeedContext:
         since §8.3 requires the evaluation ICs to be identical across every method and
         every seed of the comparison.
 
-        **Always a CPU generator, whatever device this context lives on.** Every consumer
-        of a forked stream draws *indices* or *initial conditions* -- ``torch.randperm`` for
-        the physics collocation subsample and the g-norm state set, ``ic_sampler.sample``
-        for the IC batches -- and each moves its result with ``.to(device)`` afterwards.
-        None of them wants a device tensor out of the generator itself.
+        **Always a CPU generator.** Every consumer of a forked stream draws *indices* or
+        *initial conditions* -- ``torch.randperm`` for the physics collocation subsample and
+        the g-norm state set, ``ic_sampler.sample`` for the IC batches -- and each moves its
+        result with ``.to(device)`` afterwards.  None of them wants a device tensor out of
+        the generator itself.
 
-        Inheriting the context's device instead made a ``device="cuda"`` run raise
-        ``Expected a 'cpu' device type for generator but found 'cuda'`` at the first
-        ``randperm`` (``sde/losses/physics.py::_subsample``, ``sde/train.py`` g-norm set),
-        so the CUDA path did not run at all.  Pinning to CPU also preserves the property
-        ``_subsample`` documents in as many words: the subsample must not depend on where
-        the run happens to execute, or a CPU/CUDA pair stops being comparable for reasons
-        that have nothing to do with the model.
+        The context used to carry a device-bound generator that ``fork`` inherited, which
+        made a ``device="cuda"`` run raise ``Expected a 'cpu' device type for generator but
+        found 'cuda'`` at the first ``randperm`` (``sde/losses/physics.py::_subsample``,
+        ``sde/train.py`` g-norm set), so the CUDA path did not run at all.  Pinning to CPU
+        also preserves the property ``_subsample`` documents in as many words: the subsample
+        must not depend on where the run happens to execute, or a CPU/CUDA pair stops being
+        comparable for reasons that have nothing to do with the model.
 
         The Brownian path is unaffected -- :meth:`brownian` takes its own ``device`` and is
-        seeded from ``entropy(stream)``, an integer, not from this generator.
+        seeded from ``entropy(stream)``, an integer.
         """
         gen = torch.Generator()
         gen.manual_seed(self.entropy(stream))
@@ -200,17 +198,11 @@ class SeedContext:
         )
 
 
-def seed_everything(
-    seed: int = 42,
-    *,
-    device: str | torch.device = "cpu",
-) -> SeedContext:
+def seed_everything(seed: int = 42) -> SeedContext:
     """Seed torch (all devices), numpy and python ``random``; return the randomness handle.
 
     Args:
         seed: master seed.  Defaults to 42, matching the published ODE work (§2).
-        device: device of the returned ``torch.Generator``.  A generator is device-bound;
-            ``torch.randn(..., generator=g)`` requires ``g`` to live on the target device.
 
     Returns:
         A :class:`SeedContext`.  Draw all further randomness through it -- ``fork`` for
@@ -220,10 +212,7 @@ def seed_everything(
     random.seed(seed)
     np.random.seed(seed % _ENTROPY_MODULUS)  # numpy's legacy seed must fit in uint32
     torch.manual_seed(seed)  # covers CPU, CUDA and MPS generators
-
-    generator = torch.Generator(device=device)
-    generator.manual_seed(seed)
-    return SeedContext(seed=seed, generator=generator)
+    return SeedContext(seed=seed)
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +268,6 @@ def split_context(
     split: str,
     *,
     run_seed: int | None = None,
-    device: str | torch.device = "cpu",
     claim: str | Path | None = None,
 ) -> SeedContext:
     """The randomness handle for one IC split (§8.3).  Draw split data only through this.
@@ -302,7 +290,6 @@ def split_context(
     Args:
         split: one of :data:`IC_SPLITS`.
         run_seed: required for ``train``, rejected for ``val`` / ``test``.
-        device: device of the returned generator (a ``torch.Generator`` is device-bound).
         claim: path returned by :func:`mpinde.core.ledger.claim_test_eval`; required for
             ``test``, ignored otherwise.
 
@@ -332,6 +319,4 @@ def split_context(
             "(§8.3). Claim it first: `claim = mpinde.core.ledger.claim_test_eval(cfg)`, then "
             f"`split_context('test', claim=claim)`. Got claim={claim!r}."
         )
-    generator = torch.Generator(device=device)
-    generator.manual_seed(seed)
-    return SeedContext(seed=seed, generator=generator)
+    return SeedContext(seed=seed)

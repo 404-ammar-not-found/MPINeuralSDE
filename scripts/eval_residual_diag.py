@@ -16,16 +16,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from mpinde.core.config import RunConfig
 from mpinde.core.ic_samplers import MICSampler, UniformSampler
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
 
 BINS = [0.0, 1.0, 3.0, 10.0, 30.0, 100.0, float("inf")]
 BIN_NAMES = ["<1", "1-3", "3-10", "10-30", "30-100", ">100"]
@@ -133,17 +136,9 @@ def main(argv: list[str] | None = None) -> int:
             name: float((fmag[(fmag >= lo) & (fmag < hi)] ** 2).sum()) / tot
             for lo, hi, name in zip(BINS[:-1], BINS[1:], BIN_NAMES, strict=True)}
     per_run = []
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
-    for d in sorted(root.glob("extrap.*")):
-        if not (d / "best.pt").exists():
-            continue
-        meta = json.loads((d / "meta.json").read_text())
-        cfg = RunConfig.from_dict(json.loads((d / "config.json").read_text()))
-        if meta.get("status") != "ok" or cfg.core.epochs != 3000:
-            continue
-        model = MPINeuralSDE.from_config(cfg)
-        model.load_state_dict(torch.load(d / "best.pt", map_location="cpu"))
-        model.eval()
+    root = shipped.subroot(args.runs_root, "extrap")
+    for d, cfg, _meta in shipped.iter_shipped_runs(root):
+        model, _ = shipped.load_checkpoint(d, cfg)
         hist_rows = json.loads((d / "history.json").read_text())
         h0, h1 = hist_rows[0], hist_rows[-1]
         row = {"cell": cfg.method, "seed": cfg.core.seed, "lambda_phys": cfg.sde.lambda_phys,

@@ -35,6 +35,7 @@ import numpy as np
 import pytest
 import torch
 
+from conftest import smoke_train_cfg
 from mpinde.core.nets import (
     CholeskyDiffusion,
     DiagonalDiffusion,
@@ -45,7 +46,7 @@ from mpinde.sde.losses.data_ import gaussian_nll
 from mpinde.sde.losses.physics import (
     CLEConsistency,
     FluctuationDissipation,
-    _covariance,
+    covariance_rate,
 )
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.systems.sde.chemical_langevin import (
@@ -68,12 +69,7 @@ ZERO2 = (10.0 * EPS) ** 2
 K_SIGMA = 4.0
 
 
-@pytest.fixture(autouse=True)
-def _float64():
-    old = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(old)
+pytestmark = pytest.mark.usefixtures("float64_default")
 
 
 def _gen(seed: int) -> torch.Generator:
@@ -112,7 +108,7 @@ def test_both_coupling_residuals_are_invariant_under_the_channel_gauge(m: int) -
     r"""T1.  ``g -> g Q`` for ``Q in O(M)`` is the **same law**, so it must be the same loss.
 
     ``(gQ)(gQ)^T = g g^T`` exactly, so any function of the covariance is invariant; both
-    residuals here read :func:`_covariance` and nothing else.  A residual scoring the factor
+    residuals here read :func:`covariance_rate` and nothing else.  A residual scoring the factor
     entrywise would instead be measuring a 6-parameter gauge on a 1-parameter identifiable
     object (Tier 3 is ``D = 1``, ``M = 4``).
 
@@ -137,11 +133,11 @@ def test_both_coupling_residuals_are_invariant_under_the_channel_gauge(m: int) -
     q = _random_orthogonal(m, seed=7)
     gq = g @ q
 
-    assert torch.allclose(_covariance(g), _covariance(gq), atol=1e-14, rtol=0.0)
+    assert torch.allclose(covariance_rate(g), covariance_rate(gq), atol=1e-14, rtol=0.0)
 
     om = float(system.omega)
-    r_g = cle_residual(system.stoichiometry, f, _covariance(g), om)
-    r_gq = cle_residual(system.stoichiometry, f, _covariance(gq), om)
+    r_g = cle_residual(system.stoichiometry, f, covariance_rate(g), om)
+    r_gq = cle_residual(system.stoichiometry, f, covariance_rate(gq), om)
     assert float((r_g - r_gq).abs().max()) <= 1e-12, (r_g, r_gq)
 
     # FDT, same pair, against an arbitrary positive-definite target.
@@ -155,7 +151,7 @@ def test_both_coupling_residuals_are_invariant_under_the_channel_gauge(m: int) -
     assert float(entrywise.max()) > 0.1, entrywise
 
     # (b) neither residual is a constant: halve the covariance and both must move.
-    r_half = cle_residual(system.stoichiometry, f, _covariance(g) * 0.02, om)
+    r_half = cle_residual(system.stoichiometry, f, covariance_rate(g) * 0.02, om)
     assert float((r_half - r_g).abs().max()) > 1e-6, (r_g, r_half)
     d_half = fdt._residual(lambda t, z: g * 0.5, x)
     assert abs(float(d_half - d_g)) > 1e-6, (float(d_g), float(d_half))
@@ -685,44 +681,19 @@ def test_the_square_heads_keep_the_sqrt_d_floor(cls: type) -> None:
 
 
 def _cfg(name: str, *, anchor: str, cont: str = "pointwise", lam_coupling: float = 1.0):
-    """The ``sde/train`` smoke config of ``tests/test_sde_losses.py``, anchor swapped.
-
-    ``t1 = 0.8`` at ``dt_obs = 0.1`` gives ``n_obs = 9``, i.e. 8 intervals divisible by
-    ``K = 4``; ``dt = 0.02`` and the ``[-0.6, 0.6]^2`` box are the double well's
-    Euler-Maruyama stability constraints, not taste (§4 F12).
-    """
-    from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
-
-    return RunConfig(
-        name=name,
-        method="MPINeuralSDE",
-        system="double_well_2d",
+    """The ``sde/train`` smoke config (``conftest.smoke_train_cfg``), anchor swapped."""
+    return smoke_train_cfg(
+        name,
         notes="coupling wiring; not a result.",
-        core=replace(
-            CoreConfig(),
-            seed=0,
-            epochs=8,
-            t1=0.8,
-            dt=0.02,
-            dt_obs=0.1,
-            mic_batch=8,
-            hidden=16,
-            layers=2,
-            lr=3e-3,
-            ic_low=(-0.6, -0.6),
-            ic_high=(0.6, 0.6),
-        ),
-        sde=replace(
-            SDEConfig(),
-            data_loss="em_nll",
-            continuity_loss=cont,
-            physics_anchor=anchor,
-            lambda_diff_coupling=lam_coupling,
-            lambda_cont=1.0,
-            g_hidden=8,
-            g_layers=2,
-        ),
-        eval=replace(EvalConfig(), n_ics=4),
+        epochs=8,
+        mic_batch=8,
+        n_ics=4,
+        data_loss="em_nll",
+        continuity_loss=cont,
+        physics_anchor=anchor,
+        lambda_diff_coupling=lam_coupling,
+        lambda_cont=1.0,
+        g_hidden=8,
     )
 
 

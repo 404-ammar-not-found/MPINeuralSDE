@@ -876,49 +876,6 @@ def test_w2_refuses_above_the_exact_ot_cap_instead_of_substituting_an_estimator(
         w2(small, over, n_bootstrap=2, generator=gen)  # symmetric: the guard reads max(n, m)
 
 
-def test_w2_refuses_the_removed_entropic_estimator_by_name() -> None:
-    """``method`` is a declaration with exactly one legal value, and the refusal says why.
-
-    The entropic ("sinkhorn") branch was deleted in v0.7 rather than tested.  Measured
-    first, on ``N(0, I_2)`` against a unit shift at ``n_bootstrap=2``: POT's Sinkhorn hit its
-    200_000-iteration cap and **raised in 5 of 15 (n, seed) configurations**, all at
-    ``n <= 384`` (``n = 128``: 2 of 3 seeds; ``256``: 2 of 3; ``384``: 1 of 3; ``512`` and
-    ``1024``: 0 of 3).  A third of the calls failing is not an estimator; and the debiasing
-    that makes the Sinkhorn divergence vanish at ``P = Q`` also cancels the entropic blur for
-    a pure translation, so the value barely moves with the regularisation it was computed at
-    (measured at ``n = 1024``: ``0.982`` at ``reg = 0.05 * mean cost`` through ``0.970`` at
-    ``1.0 *``, a 20x sweep for a 1.2% change).  That is the part that made it untestable:
-    no translation rig can identify the ``reg`` behind a reported number, so a 100x error in
-    ``SINKHORN_REG_FRACTION`` was undetectable by construction.  It had no caller and no test.
-
-    Raising ``reg`` would have fixed the convergence -- measured over a 7-configuration sweep
-    in which 2 raised at ``0.05 * mean cost``, all 7 converge at ``0.1 *`` and above -- so the
-    deletion is not because it was unfixable, it is because nothing needed it.  Exact OT
-    covers ``EvalConfig.n_paths = 512`` with an 8x margin, and this file's own headline says
-    §6 axis 1 should lead with MMD/energy anyway (null *width* ``n^-0.85`` against W2's mean
-    floor ``n^-0.38``).
-
-    NON-VACUITY: the refusal must be about the *declaration*, so the same inputs are required
-    to go through under ``method="exact"`` and return exactly what the default returns.  The
-    match string pins the removal notice, so a future re-add cannot quietly reuse the message.
-    """
-    gen = torch.Generator().manual_seed(22)
-    a = torch.randn(64, 2, generator=gen, dtype=torch.float64)
-    b = torch.randn(64, 2, generator=gen, dtype=torch.float64) + 1.0
-
-    for bad in ("sinkhorn", "entropic", "auto", "EXACT", ""):
-        with pytest.raises(ValueError, match=r"removed in v0\.7"):
-            w2(a, b, method=bad, n_bootstrap=2, generator=gen)
-    with pytest.raises(TypeError):  # and the removed knob is gone, not silently ignored
-        w2(a, b, reg=0.25, n_bootstrap=2, generator=gen)  # type: ignore[call-arg]
-
-    # The legal declaration is a label, not an arithmetic switch.
-    explicit = w2(a, b, method="exact", n_bootstrap=2, generator=torch.Generator().manual_seed(1))
-    default = w2(a, b, n_bootstrap=2, generator=torch.Generator().manual_seed(1))
-    assert explicit.value == default.value == pytest.approx(1.0, abs=0.5)
-    assert math.isfinite(default.value) and default.value > 0.1, default
-
-
 # ===========================================================================================
 # 6.  §9 CRN leakage -- reading zeros off the FRONT of a Brownian path
 # ===========================================================================================

@@ -126,6 +126,7 @@ import torch
 from scipy.integrate import quad
 from torch import Tensor
 
+from mpinde.core.ic_samplers import inverse_cdf_draw
 from mpinde.core.protocols import BaseSystem
 
 __all__ = ["DoubleWell2D"]
@@ -371,10 +372,7 @@ class DoubleWell2D(BaseSystem):
         sigma = float(self.sigma)
         grid = np.linspace(-_U_LIMIT, _U_LIMIT, n_grid, dtype=np.float64)
         w = np.exp(-((4.0 * grid**2 - 1.0) ** 2) / (2.0 * sigma * sigma))
-        cdf = np.concatenate(([0.0], np.cumsum(0.5 * (w[1:] + w[:-1]) * np.diff(grid))))
-        cdf /= cdf[-1]
-        unif = torch.rand(n, generator=generator, dtype=torch.float64).numpy()
-        u = torch.as_tensor(np.interp(unif, cdf, grid))
+        u = inverse_cdf_draw(grid, w, n, generator)
         v = torch.randn(n, generator=generator, dtype=torch.float64) * (sigma / 2.0)
         out = torch.stack(((u + v) / 2.0, (u - v) / 2.0), dim=-1)
         return out.to(dtype=self.sigma.dtype, device=self.sigma.device)

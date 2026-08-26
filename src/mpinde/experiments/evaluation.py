@@ -609,7 +609,7 @@ def six_axis_report(
     report = SixAxisReport()
     timings = report.timings
 
-    ctx = SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed))
+    ctx = SeedContext(cfg.core.seed)
     stream = ev.brownian_stream  # disjoint from sde.brownian_stream: RunConfig checks it
     gen = ctx.fork(f"{stream}:subsample")
 

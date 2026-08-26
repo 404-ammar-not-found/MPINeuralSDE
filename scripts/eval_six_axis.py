@@ -112,7 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--n-paths must be >= 96 (64 calibration members + 32 truth draws)")
 
     jobs = []
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from shipped import subroot  # scripts/ is not a package; lazy, like torch above
+
+    root = subroot(args.runs_root, "extrap")
     for d in sorted(root.glob("extrap.*")):
         if args.only and d.name not in args.only:
             continue

@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,10 @@ from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+import sweep_report
+
 #: Fractions of the full horizon to score, as leading windows.  0.02 is chosen to bracket the
 #: measured 1.87% out-of-support occupancy; the larger ones show the metric converging back to
 #: the full-rollout number as the in-support recovery is readmitted.
@@ -57,7 +62,7 @@ WINDOWS: tuple[float, ...] = (0.02, 0.05, 0.10, 0.25, 1.00)
 #: reusing them imports the SAME runs. Supplying the lambda-DEPENDENT cells from another tag
 #: would silently score one lambda's physics cells against another lambda's -- the same
 #: contamination that had to be fixed in ``sweep_report.py``.
-REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
+REUSABLE_CELLS = sweep_report.REUSABLE_CELLS
 
 
 def load_runs(runs_root: Path, tag: str) -> list[tuple[str, int, Path]]:
@@ -97,7 +102,7 @@ def score(run_dir: Path, windows: tuple[float, ...]) -> dict[str, Any]:
     ts = torch.linspace(cfg.core.t0, cfg.core.t1, cfg.core.n_obs, device=device, dtype=dtype)
     spec = BrownianSpec(size=(int(z0.shape[0]), system.noise_dim), t0=cfg.core.t0,
                         t1=cfg.core.t1, stream="eval:extrap", dt=ev.dt_eval)
-    bm = spec.build(SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed)),
+    bm = spec.build(SeedContext(cfg.core.seed),
                     device=device, dtype=dtype)
     solver = SDESolver(method=ev.solver, dt=ev.dt_eval)
     with torch.no_grad():
@@ -133,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
 
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    root = shipped.subroot(args.runs_root, "extrap")
     runs = load_runs(root, args.tag)
     if args.reuse_tag:
         have = {(c, s) for c, s, _ in runs}

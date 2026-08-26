@@ -12,15 +12,19 @@ and it is the sharpest true separation between the cells.
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
 
-CELLS = ("NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
-MACRO = {"NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mic", "MPINeuralSDE": r"\mpinsde"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+import sweep_report
+
+CELLS = sweep_report.ORDER[1:]
+MACRO = sweep_report.TEX
 WINDOWS = (0.02, 0.05, 0.10, 0.25)
 
 
@@ -29,19 +33,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
-    root = args.runs_root
-    arms = root / "arms" if (root / "arms").is_dir() else root
-    derived = root / "derived" if (root / "derived").is_dir() else root
+    arms = shipped.subroot(args.runs_root, "arms")
+    derived = shipped.subroot(args.runs_root, "derived")
 
-    def load(tag: str) -> list[dict]:
-        out: list[dict] = []
-        for f in sorted(glob.glob(str(arms / tag / "*.json"))):
-            out.extend(json.loads(Path(f).read_text(encoding="utf-8")))
-        return out
-
-    lam, conv = load("lam0.01"), load("conv3000")
+    lam, conv = sweep_report.load(arms / "lam0.01"), sweep_report.load(arms / "conv3000")
     have = {(r["cell"], r["seed"]) for r in lam}
-    rows = lam + [r for r in conv if r["cell"] in ("NeuralSDE", "NeuralSDE+MIC")
+    rows = lam + [r for r in conv if r["cell"] in sweep_report.REUSABLE_CELLS
                   and (r["cell"], r["seed"]) not in have]
 
     def mse(cell: str, st: str) -> float:
@@ -60,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
                               for s in gn["common_seeds"]]))
 
     measures: list[tuple[str, dict[str, float]]] = []
-    for st in ("interior", "boundary", "exterior"):
+    for st in sweep_report.STRATA:
         b = mse("NeuralSDE", st)
         measures.append((rf"full horizon, {st}", {c: (b - mse(c, st)) / b for c in CELLS}))
     for st in ("interior", "exterior"):

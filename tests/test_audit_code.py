@@ -52,7 +52,7 @@ def test_e1_crn_same_spec_same_increments_and_streams_disjoint() -> None:
     ts = torch.linspace(0.0, 1.0, 11)
     z0 = torch.tensor([[0.3, -0.2], [-0.6, 0.4]])
     spec = BrownianSpec(size=(2, 2), t0=0.0, t1=1.0, stream="eval:extrap", dt=1e-3)
-    ctx = SeedContext(3, torch.Generator().manual_seed(3))
+    ctx = SeedContext(3)
     solver = SDESolver(method="euler", dt=1e-3)
     a = solver.integrate(system, z0, ts, bm=spec.build(ctx))
     b = solver.integrate(system, z0, ts, bm=spec.build(ctx))       # rebuilt: same entropy
@@ -106,7 +106,7 @@ def test_e2_exterior_radius_four_justification_reproduces() -> None:
     too (AUDIT E2).  What holds for the paper: every shipped held-out IC integrates finitely
     at 1e-3 (0 censored paths in results/)."""
     system = DoubleWell2D(sigma=0.5)
-    ctx = SeedContext(0, torch.Generator().manual_seed(0))
+    ctx = SeedContext(0)
     corners = torch.tensor([[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]])
     ts = torch.linspace(0.0, 10.0, 101)
     for dt, radius, finite in ((1e-3, 2.8, True), (1e-2, 2.8, False), (1e-3, 4.0, False)):
@@ -131,7 +131,7 @@ def test_e4_selection_ics_are_not_the_reported_held_out_ics() -> None:
     held, _labels = ev._stratified_ics(_cfg(), 32, split_context("val").fork(
         split_stream("val", "held_out_ics")), torch.device("cpu"), torch.float32)
     for seed in range(10):
-        ctx = SeedContext(seed, torch.Generator().manual_seed(seed))
+        ctx = SeedContext(seed)
         val_ic = UniformSampler((-1.0, -1.0), (1.0, 1.0)).sample(32, generator=ctx.fork("val_ic"))
         d = torch.cdist(val_ic, held).min()
         assert float(d) > 1e-3                     # no shared point, any seed
@@ -347,7 +347,7 @@ def test_t2_lna_moments_exact_on_a_linear_sde_and_sigma_argmin_on_the_double_wel
     # low (M4 / T1): the +MIC cells carry this second, less biased transition term.
     system = DoubleWell2D(sigma=0.5).double()
     gen = torch.Generator().manual_seed(6)
-    ctx = SeedContext(6, torch.Generator().manual_seed(6))
+    ctx = SeedContext(6)
     z_init = system.sample_stationary(2048, generator=gen).double()
     ts = torch.linspace(0.0, 1.0, 11, dtype=torch.float64)
     bm = BrownianSpec(size=(2048, 2), t0=0.0, t1=1.0, stream="audit:t2", dt=1e-3).build(
@@ -399,7 +399,7 @@ def test_t4_mic_sampler_half_half_and_k4_segments_inert_for_the_lna_term() -> No
     ts = torch.linspace(0.0, 0.8, 9, dtype=torch.float64)
     z0 = torch.tensor([[0.3, 0.2], [-0.5, 0.1], [0.9, -0.9], [0.0, 0.0]], dtype=torch.float64)
     solver = SDESolver(method="euler", dt=1e-2)
-    ctx = SeedContext(0, torch.Generator().manual_seed(0))
+    ctx = SeedContext(0)
     out = {}
     for k in (2, 4):
         bm = BrownianSpec(size=(4, 2), t0=0.0, t1=0.8, stream="audit:t4", dt=1e-2).build(

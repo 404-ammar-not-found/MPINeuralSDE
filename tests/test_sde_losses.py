@@ -24,6 +24,7 @@ import pytest
 import torch
 from scipy.linalg import expm
 
+from conftest import smoke_train_cfg
 from mpinde.core.nets import (
     CholeskyDiffusion,
     DiagonalDiffusion,
@@ -42,13 +43,7 @@ K_SIGMA = 4.0
 EPS = float(np.finfo(np.float64).eps)
 
 
-@pytest.fixture(autouse=True)
-def _float64() -> object:
-    """Every closed form here is a float64 reference (``systems/sde/ou.py`` precision note)."""
-    old = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(old)
+pytestmark = pytest.mark.usefixtures("float64_default")
 
 
 # ---------------------------------------------------------------------------
@@ -972,44 +967,14 @@ def test_the_implemented_levels_are_exactly_those_train_can_build() -> None:
 
 
 def _train_cfg(name: str, data_loss: str, cont_loss: str, *, epochs: int, lam: float):
-    """The ``sde/train`` smoke config of ``tests/test_sde_train.py``, with the objective swapped.
-
-    ``t1 = 0.8`` at ``dt_obs = 0.1`` gives ``n_obs = 9``, i.e. 8 intervals divisible by
-    ``K = 4``; ``dt = 0.02`` and the ``[-0.6, 0.6]^2`` box are the double well's Euler-Maruyama
-    stability constraints, not taste (§4 F12).
-    """
-    from dataclasses import replace
-
-    from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
-
-    return RunConfig(
-        name=name,
-        method="MPINeuralSDE",
-        system="double_well_2d",
+    """The ``sde/train`` smoke config (``conftest.smoke_train_cfg``), objective swapped."""
+    return smoke_train_cfg(
+        name,
         notes="objective wiring; not a result.",
-        core=replace(
-            CoreConfig(),
-            seed=0,
-            epochs=epochs,
-            t1=0.8,
-            dt=0.02,
-            dt_obs=0.1,
-            mic_batch=16,
-            hidden=16,
-            layers=2,
-            lr=3e-3,
-            ic_low=(-0.6, -0.6),
-            ic_high=(0.6, 0.6),
-        ),
-        sde=replace(
-            SDEConfig(),
-            data_loss=data_loss,
-            continuity_loss=cont_loss,
-            lambda_cont=lam,
-            g_hidden=16,
-            g_layers=2,
-        ),
-        eval=replace(EvalConfig(), n_ics=8),
+        epochs=epochs,
+        data_loss=data_loss,
+        continuity_loss=cont_loss,
+        lambda_cont=lam,
     )
 
 

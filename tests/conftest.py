@@ -50,10 +50,14 @@ from __future__ import annotations
 
 import os
 import random
+from collections.abc import Iterator
+from dataclasses import replace
 
 import numpy as np
 import pytest
 import torch
+
+from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
 
 #: Default global seed.  Fixed, not time-derived: the point is that an unswept run is
 #: byte-reproducible, and that the sweep is the *deliberate* act of varying it.
@@ -102,9 +106,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     pytest finalises a module-scoped fixture as soon as the run leaves that module, so a flat
     shuffle of 254 items would rebuild each of them up to O(n) times.  Shuffling *within*
     each module and then shuffling the module blocks keeps setup counts at exactly one while
-    still varying both axes an order-dependent test could hide behind.  The two autouse
-    ``torch.set_default_dtype`` fixtures (``test_gate1_ou``, ``test_thermo``) restore on
-    teardown, so block order is safe by construction rather than by luck.
+    still varying both axes an order-dependent test could hide behind.  The module-scoped
+    ``torch.set_default_dtype`` fixture (:func:`float64_module`, used by ``test_gate1_ou``,
+    ``test_thermo`` and ``test_langevin_pendulum``) restores on teardown, so block order is
+    safe by construction rather than by luck.
     """
     rng = random.Random(_seed())
     blocks: dict[str, list[pytest.Item]] = {}
@@ -120,3 +125,77 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def pytest_report_header() -> str:
     """Put the seed in the run header, so a pasted log records which draw it was."""
     return f"mpinde global test seed: {_seed()} (override with MPINDE_TEST_SEED)"
+
+
+# ---------------------------------------------------------------------------
+# Shared fixtures and helpers
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def float64_default() -> Iterator[None]:
+    """Run one test under ``torch.float64`` and restore the previous default afterwards.
+
+    Systems register their scalar parameters as buffers at ``torch.get_default_dtype()``
+    (precision note in :mod:`mpinde.systems.sde.ou`), so constructing at float32 and widening
+    afterwards stores the *rounded* value (``sigma=0.4`` becomes ``0.4000000059604645``);
+    against the exact zeros and closed forms of the modules that use this, that is visible.
+    Opt a module in with ``pytestmark = pytest.mark.usefixtures("float64_default")``.
+    """
+    old = torch.get_default_dtype()
+    torch.set_default_dtype(torch.float64)
+    yield
+    torch.set_default_dtype(old)
+
+
+@pytest.fixture(scope="module")
+def float64_module() -> Iterator[None]:
+    """Module-scoped twin of :func:`float64_default`, for modules whose expensive
+    module-scoped rigs must be built under float64.
+
+    Torn down when the run leaves the module, never a bare module-level
+    ``torch.set_default_dtype``: that leaks into every module pytest collects afterwards and
+    silently changes their arithmetic (it did -- it broke ``test_integration.py``, which
+    builds a float32 system and feeds it to torchsde).  Module-scoped rigs that need it must
+    request it explicitly so pytest orders them after it.
+    """
+    old = torch.get_default_dtype()
+    torch.set_default_dtype(torch.float64)
+    yield
+    torch.set_default_dtype(old)
+
+
+def smoke_train_cfg(
+    name: str, *, notes: str, epochs: int, mic_batch: int = 16, n_ics: int = 8, **sde: object
+) -> RunConfig:
+    """The smallest config that exercises every branch of ``sde.train.train``.
+
+    ``t1 = 0.8`` with ``dt_obs = 0.1`` gives ``n_obs = 9``, i.e. 8 observation intervals,
+    divisible by ``K = 4`` (``CoreConfig.n_segments_ok``).  ``dt = 0.02`` and the ``[-0.6,
+    0.6]^2`` IC box are both stability constraints, not taste: the double well's drift is
+    cubic, so from ``|x1 + x2| ~ 4`` a single Euler-Maruyama step of 0.02 moves ~20 state
+    units and the *reference* diverges before the model is involved at all (§4 F12).
+    ``sde`` overrides fields of :class:`SDEConfig` (``g_hidden=16, g_layers=2`` unless given).
+    """
+    return RunConfig(
+        name=name,
+        method="MPINeuralSDE",
+        system="double_well_2d",
+        notes=notes,
+        core=replace(
+            CoreConfig(),
+            seed=0,
+            epochs=epochs,
+            t1=0.8,
+            dt=0.02,
+            dt_obs=0.1,
+            mic_batch=mic_batch,
+            hidden=16,
+            layers=2,
+            lr=3e-3,
+            ic_low=(-0.6, -0.6),
+            ic_high=(0.6, 0.6),
+        ),
+        sde=replace(SDEConfig(), **{"g_hidden": 16, "g_layers": 2, **sde}),
+        eval=replace(EvalConfig(), n_ics=n_ics),
+    )

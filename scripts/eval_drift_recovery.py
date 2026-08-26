@@ -25,16 +25,19 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 import torch
 
-from mpinde.core.config import RunConfig
 from mpinde.core.ic_samplers import MICSampler, UniformSampler
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
 
 SIGMA = 0.5
 TRUE_BARRIER = 0.25  # V(0,0) - V(1/4,1/4) for the paper's potential
@@ -111,17 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     z_ext = z_all[z_all.abs().max(dim=-1).values > 1.0]
     truth = effective_barrier(system.drift)
     per_run = []
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
-    for d in sorted(root.glob("extrap.*")):
-        if not (d / "best.pt").exists():
-            continue
-        meta = json.loads((d / "meta.json").read_text())
-        cfg = RunConfig.from_dict(json.loads((d / "config.json").read_text()))
-        if meta.get("status") != "ok" or cfg.core.epochs != 3000:
-            continue
-        model = MPINeuralSDE.from_config(cfg)
-        model.load_state_dict(torch.load(d / "best.pt", map_location="cpu"))
-        model.eval()
+    root = shipped.subroot(args.runs_root, "extrap")
+    for d, cfg, _meta in shipped.iter_shipped_runs(root):
+        model, _ = shipped.load_checkpoint(d, cfg)
         bar = effective_barrier(model.drift)
         with torch.no_grad():
             t0 = torch.zeros(())

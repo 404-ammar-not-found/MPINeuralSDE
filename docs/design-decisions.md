@@ -372,7 +372,7 @@ measured even for the backend we already have.
 
 ## D14 — the entropic (Sinkhorn) W₂ estimator is deleted, not fixed and not pinned
 
-**Decision.** `metrics.distributional.w2` supports `method="exact"` only. The entropic
+**Decision.** `metrics.distributional.w2` has no estimator selector; exact network-simplex OT is the implementation. The entropic
 implementation, its regularisation constant and its `reg=` parameter are removed from the tree; any
 other `method` raises, quoting the evidence so it travels with the error a caller sees.
 

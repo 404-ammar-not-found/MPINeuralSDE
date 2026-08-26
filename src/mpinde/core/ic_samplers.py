@@ -64,6 +64,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+import numpy as np
 import torch
 from torch import Tensor
 
@@ -75,7 +76,23 @@ __all__ = [
     "MICSampler",
     "OccupationMeasureSampler",
     "UniformSampler",
+    "inverse_cdf_draw",
 ]
+
+
+def inverse_cdf_draw(
+    grid: np.ndarray, weight: np.ndarray, n: int, generator: torch.Generator | None
+) -> Tensor:
+    """``n`` float64 draws from the 1-D density ``weight`` tabulated on ``grid``.
+
+    Trapezoidal CDF on the grid, one ``torch.rand`` call on ``generator``, linear
+    interpolation of the inverse.  The grid is the only approximation, ``O(n_grid^-2)`` on
+    the CDF.  Shared by every analytic stationary sampler so they agree on the construction.
+    """
+    cdf = np.concatenate(([0.0], np.cumsum(0.5 * (weight[1:] + weight[:-1]) * np.diff(grid))))
+    cdf /= cdf[-1]
+    unif = torch.rand(n, generator=generator, dtype=torch.float64).numpy()
+    return torch.as_tensor(np.interp(unif, cdf, grid))
 
 #: ``region name -> (half-space normal, offset)`` for :class:`HalfSpaceSampler`.
 #:

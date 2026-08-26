@@ -42,13 +42,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import stats
 
 from mpinde.experiments.power import (
     closure_interaction,
     exact_permutation_p,
+    holm,
     paired_gap,
+    paired_t_p,
     required_seeds,
+    student_t_ci,
 )
 
 ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
@@ -57,6 +59,12 @@ ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
 #: table, figure and printout labels a cell through this map and nowhere else.
 DISPLAY = {"NeuralSDE": "NeuralSDE", "NeuralSDE+phys": "+phys",
            "NeuralSDE+MIC": "+MIC", "MPINeuralSDE": "MPINSDE"}
+#: Storage key -> macro-name stem (\Cost<TAG>Min, \Six<Metric><TAG>, ...).
+TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
+       "MPINeuralSDE": "Mpinsde"}
+#: Storage key -> the LaTeX cell macro used in every generated table.
+TEX = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys", "NeuralSDE+MIC": r"\mic",
+       "MPINeuralSDE": r"\mpinsde"}
 
 REUSABLE_CELLS = ("NeuralSDE", "NeuralSDE+MIC")
 #: The only cells `--reuse` may fill. Both carry ``lambda_phys = 0`` by construction, so
@@ -95,24 +103,6 @@ def series(rows: list[dict[str, Any]], cell: str, stratum: str,
     v = np.array([r["strata"][stratum]["oos_mse"] for r in hits], dtype=float)
     mc = np.array([r["strata"][stratum].get("oos_mse_mc", 0.0) for r in hits], dtype=float)
     return v, mc
-
-
-def holm(pvals: list[float]) -> list[float]:
-    """Holm-Bonferroni adjusted p-values, order preserved.
-
-    Step-down: sort ascending, multiply the k-th smallest by (m - k), then enforce
-    monotonicity by a running maximum, then clip at 1.  Uniformly more powerful than
-    Bonferroni and valid under arbitrary positive dependence -- which is the situation here,
-    since every arm is compared against the *same* baseline runs.
-    """
-    m = len(pvals)
-    order = sorted(range(m), key=lambda i: pvals[i])
-    out = [0.0] * m
-    running = 0.0
-    for k, i in enumerate(order):
-        running = max(running, (m - k) * pvals[i])
-        out[i] = min(1.0, running)
-    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,11 +177,9 @@ def main(argv: list[str] | None = None) -> int:
                 # two-sided p 0.089 at n=5 (LENIENT vs 0.05) and 0.012 at n=10 (STRICTER).
                 # Reported so a reader is never surprised by the two rules disagreeing, and
                 # so the seed raise is visibly a tightening rather than a loosening.
-                se = float(d.std(ddof=1) / np.sqrt(d.size)) if d.size > 1 else float("nan")
-                tstat = float(d.mean() / se) if se > 0 else float("nan")
-                p_t = (float(2 * (1 - stats.t.cdf(abs(tstat), df=d.size - 1)))
-                       if se > 0 else float("nan"))
-                half = float(stats.t.ppf(0.975, df=d.size - 1) * se) if se > 0 else float("nan")
+                tstat, p_t = paired_t_p(d)
+                ci_lo, ci_hi = (student_t_ci(d) if np.isfinite(tstat)
+                                else (float("nan"), float("nan")))
                 tests.append({"lam": lab, "stratum": st, "cell": cell, "n": int(v.size),
                               "base_key": tuple(np.round(base, 12)),
                               "v_key": tuple(np.round(v, 12)),
@@ -199,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
                               "gap": g.gap, "floor": g.noise_floor, "wins": g.wins,
                               "p": float(pval), "pmin": float(pmin),
                               "t": tstat, "p_t": p_t,
-                              "ci_lo": float(d.mean() - half), "ci_hi": float(d.mean() + half),
+                              "ci_lo": ci_lo, "ci_hi": ci_hi,
                               "dz": dz, "n_req": required_seeds(dz, paired=True),
                               "seeds_favour": int((d > 0).sum())})
     # Holm's `m` must count DISTINCT hypotheses. Two tests built from byte-identical arrays

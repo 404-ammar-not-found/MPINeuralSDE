@@ -359,8 +359,7 @@ def seconds_per_run(
 
     Args:
         cfg: a ``RunConfig`` -- ``cfg.core.epochs`` is read when ``epochs`` is not given.
-            Positional and untyped because this is called through ``exp3_full``'s duck-typed
-            probe, which must not import ``core.config`` to price a plan.
+            Untyped so that this module prices a plan without importing ``core.config``.
         epochs: overrides ``cfg``.  Required when ``cfg`` is ``None``.
         basis: the machine being priced.  Swap it, do not edit it.
 

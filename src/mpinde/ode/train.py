@@ -184,7 +184,7 @@ def train(
             f"mic_num_segments = {core.mic_num_segments}; see CoreConfig.n_segments_ok"
         )
 
-    ctx = seed_everything(core.seed, device=core.device)
+    ctx = seed_everything(core.seed)
     device = torch.device(core.device)
     dtype = getattr(torch, core.dtype)
 

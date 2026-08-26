@@ -227,8 +227,8 @@ class FixedWeights(Weighting):
 #:
 #: ``1e3`` is the bound, not an optimum: a term weighted a thousand times the reference is
 #: already saturated, and beyond that the balancer is amplifying the noise of a satisfied
-#: residual.  :meth:`_GradBasedWeighting.at_ceiling` reports when it binds, because a silent
-#: clamp would replace one hidden failure with another.
+#: residual.  A bound hit is visible in the logged per-epoch trajectory as
+#: ``effective()[name] == lam_max`` (``LAMBDA_CEILING`` by default).
 LAMBDA_CEILING = 1e3
 
 
@@ -291,15 +291,6 @@ class _GradBasedWeighting(Weighting):
             self.lam.clamp_(max=self.lam_max)
         self.steps += 1
         return {name: self.lam[i] for i, name in enumerate(self.names)}
-
-    def at_ceiling(self) -> dict[str, bool]:
-        """Which weights are sitting on :attr:`lam_max`, for logging.
-
-        A clamp that is never reported is a second silent failure mode replacing the first:
-        a term pinned at the ceiling is one the balancer has stopped balancing, and §4 F7
-        asks for the *measured* weights precisely so that is visible.
-        """
-        return {n: bool(self.lam[i] >= self.lam_max) for i, n in enumerate(self.names)}
 
 
 class GradNormBalancer(_GradBasedWeighting):

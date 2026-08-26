@@ -19,34 +19,30 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
-from scipy import stats
 
-_HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("sweep_report", _HERE / "sweep_report.py")
-assert _spec is not None and _spec.loader is not None
-sweep_report = importlib.util.module_from_spec(_spec)
-sys.modules["sweep_report"] = sweep_report
-_spec.loader.exec_module(sweep_report)
-
-from mpinde.experiments.power import (  # noqa: E402
+from mpinde.experiments.power import (
     closure_interaction,
     exact_permutation_p,
+    holm,
     paired_gap,
+    paired_t_p,
     required_seeds,
 )
 
-ORDER = sweep_report.ORDER
-STRATA = sweep_report.STRATA
-# LaTeX-safe display names, in ORDER.
-DISPLAY = {"NeuralSDE": r"\base", "NeuralSDE+phys": r"\phys",
-           "NeuralSDE+MIC": r"\mic", "MPINeuralSDE": r"\mpinsde"}
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+import shipped  # noqa: E402  (scripts/ is not a package)
+import sweep_report  # noqa: E402
+
+ORDER, STRATA, TAG, TEX = (sweep_report.ORDER, sweep_report.STRATA, sweep_report.TAG,
+                           sweep_report.TEX)
+REUSABLE_CELLS = sweep_report.REUSABLE_CELLS
 
 
 def _git_sha() -> str:
@@ -84,7 +80,7 @@ def collect(arms: dict[str, list], labels: list[str]) -> tuple[list[dict], list[
             counts = {c: len(m) for c, m in smap.items()}
             pair_n = len(set(smap["NeuralSDE"]) & set(smap["MPINeuralSDE"]))
             if not data or min(counts.values()) < 2 or pair_n < 2:
-                cts = ", ".join(f"{DISPLAY[c]}~{counts[c]}" for c in ORDER)
+                cts = ", ".join(f"{TEX[c]}~{counts[c]}" for c in ORDER)
                 rec["why"] = "not run" if not data else f"incomplete: seeds {cts}"
                 rows.append(rec)
                 continue
@@ -124,10 +120,7 @@ def collect(arms: dict[str, list], labels: list[str]) -> tuple[list[dict], list[
                 # gap > SD(d), i.e. d_z > 1 == t of sqrt(n): p ~ 0.089 at n=5,
                 # 0.012 at n=10 -- it TIGHTENS as n grows). Reported so the two
                 # rules' disagreement is our analysis, not a reviewer's.
-                se = float(d.std(ddof=1) / np.sqrt(d.size)) if d.size > 1 else float("nan")
-                t_stat = float(d.mean() / se) if se > 0 else float("nan")
-                p_t = (float(2 * (1 - stats.t.cdf(abs(t_stat), df=d.size - 1)))
-                       if se > 0 else float("nan"))
+                p_t = paired_t_p(d)[1]
                 if cell == "MPINeuralSDE":
                     rec["gap"] = g.gap
                     rec["floor"] = g.noise_floor
@@ -161,7 +154,7 @@ def collect(arms: dict[str, list], labels: list[str]) -> tuple[list[dict], list[
             distinct[t["key"]] = t
     reps = list(distinct.values())
     if reps:
-        for t, adj in zip(reps, sweep_report.holm([t["p"] for t in reps]), strict=True):
+        for t, adj in zip(reps, holm([t["p"] for t in reps]), strict=True):
             t["p_holm"] = adj
         for t in family:
             t["p_holm"] = distinct[t["key"]]["p_holm"]
@@ -230,8 +223,12 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
 
 
 def render_numbers(rows: list[dict], family: list[dict], provenance: str,
-                   arms: dict[str, list] | None = None) -> str:
-    """Prose-number macros.  Every number a sentence cites comes from here."""
+                   arms: dict[str, list], extrap: Path, derived: Path) -> str:
+    """Prose-number macros.  Every number a sentence cites comes from here.
+
+    ``extrap`` holds the ``extrap.*`` run directories, ``derived`` the eval artefacts
+    (``support_occupancy.json``).
+    """
     def rec(lam: str, st: str) -> dict | None:
         for r in rows:
             if r["lam"] == lam and r["stratum"] == st and r["ok"]:
@@ -251,7 +248,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
         if not r["ok"] and r["lam"] not in missing:
             missing[r["lam"]] = r.get("why", "not run")
         elif r["ok"] and r["lam"] not in missing and len(set(r["ns"].values())) > 1:
-            cts = ", ".join(f"{DISPLAY[c]}~{r['ns'][c]}" for c in ORDER)
+            cts = ", ".join(f"{TEX[c]}~{r['ns'][c]}" for c in ORDER)
             missing[r["lam"]] = (f"unequal seed counts ({cts}); paired tests use the"
                                  " seed intersection")
     note = ("; ".join(rf"$\lambda={lam}$ {why}" for lam, why in missing.items()) + "."
@@ -263,9 +260,8 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
 
     # Measured training cost per shard (wall-clock seconds recorded in each shard row), as
     # medians per cell over the lambda=1.0 arm, which ran uncontended.
-    if arms and "1.0" in arms:
-        for c, tag in (("NeuralSDE", "Base"), ("NeuralSDE+phys", "Phys"),
-                       ("NeuralSDE+MIC", "Mic"), ("MPINeuralSDE", "Mpinsde")):
+    if "1.0" in arms:
+        for c, tag in TAG.items():
             secs = [r["seconds"] for r in arms["1.0"] if r["cell"] == c and "seconds" in r]
             if secs:
                 macro(f"Cost{tag}Min", f"{np.median(secs) / 60:.0f}")
@@ -309,7 +305,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     # The +phys cell's full-horizon summary is single-seed-leveraged (one heavy-tailed
     # failure in ten runs flips the mean's sign), so the text reports its MEDIAN paired
     # reduction and the outlier's size instead of a mean.
-    data01 = (arms or {}).get("0.01", [])
+    data01 = arms.get("0.01", [])
     if data01:
         for st, tag in (("interior", "Int"), ("exterior", "Ext")):
             base = {r["seed"]: r["strata"][st]["oos_mse"] for r in data01
@@ -346,7 +342,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     for tag, pattern in (("PhysOnly", "extrap.NeuralSDE+phys-*"),
                          ("Both", "extrap.MPINeuralSDE-*")):
         vals = []
-        for d in sorted(EXTRAP.glob(pattern)):
+        for d in sorted(extrap.glob(pattern)):
             try:
                 cfg = json.loads((d / "config.json").read_text())
                 if cfg["core"]["epochs"] != 3000 or cfg["sde"]["lambda_phys"] != 1.0:
@@ -364,7 +360,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     # Collapse guard, summarised over every 3000-epoch run directory that backs the table:
     # the F2 verdict flag and the final E||g_phi|| as a multiple of the head's floor.
     ratios, collapsed = [], 0
-    for d in sorted(EXTRAP.glob("extrap.*")):
+    for d in sorted(extrap.glob("extrap.*")):
         try:
             cfg = json.loads((d / "config.json").read_text())
             if cfg["core"]["epochs"] != 3000:
@@ -380,7 +376,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
         macro("GNormMinRatio", f"{min(ratios):.0f}")
 
     # What the exterior stratum exercises, from scripts/probe_support_occupancy.py.
-    occ_path = DERIVED / "support_occupancy.json"
+    occ_path = derived / "support_occupancy.json"
     if occ_path.exists():
         occ = json.loads(occ_path.read_text())
         macro("ExtOccupancyPct", f"{100 * occ['frac_samples_out_of_support']:.1f}\\%")
@@ -444,20 +440,20 @@ def render_perseed(arms: dict[str, list], labels: list[str], provenance: str) ->
                 f"{series[c][st].mean() * scale:.2f}$\\pm${series[c][st].std(ddof=1) * scale:.2f}"
                 for st in STRATA)
             lam = lab if i == 0 else ""
-            lines.append(f"    {lam} & {DISPLAY[c]} & {per_seed} & {agg} \\\\")
+            lines.append(f"    {lam} & {TEX[c]} & {per_seed} & {agg} \\\\")
     lines += [r"    \bottomrule", r"  \end{tabular}}", r"\end{table}", ""]
     return "\n".join(lines)
 
 
-def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
-    """Leading-window re-scoring table from ``runs/transient_*.json`` artefacts.
+def render_transient(provenance: str, derived: Path) -> tuple[str, str, dict[str, str]]:
+    """Leading-window re-scoring table from ``derived/transient_*.json`` artefacts.
 
     Each artefact holds per-(cell, seed) MSE over the leading fraction w of the horizon
     (key ``stratum@w``) plus the fraction of that window's true samples genuinely out of
     support (``stratum@w:outfrac``).  Rendered as: window, out-of-support share of the
     exterior window, and the \\mpinsde-vs-\\base relative error reduction per stratum.
     """
-    files = sorted(DERIVED.glob("transient_*.json"))
+    files = sorted(derived.glob("transient_*.json"))
     if not files:
         return "", "", {}
     blocks: dict[str, list[str]] = {}
@@ -587,14 +583,14 @@ def render_transient(provenance: str) -> tuple[str, str, dict[str, str]]:
     return main_tex, reg_tex, macros
 
 
-def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
-    """Diffusion-recovery table from ``results/derived/gnorm_lam0.01.json``.
+def render_gnorm(provenance: str, derived: Path) -> tuple[str, dict[str, str]]:
+    """Diffusion-recovery table from ``derived/gnorm_lam0.01.json``.
 
     E||g_phi||_F at the best-validation epoch (the evaluated checkpoint), over a state
     set drawn from the TRUE system's validation trajectories -- identical across cells
     at a given seed, so the comparison cannot be biased by the MIC treatment.
     """
-    path = DERIVED / "gnorm_lam0.01.json"
+    path = derived / "gnorm_lam0.01.json"
     if not path.exists():
         return "", {}
     d = json.loads(path.read_text())
@@ -634,13 +630,13 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
     for c in ORDER:
         rel = 100 * abs(means[c] - true) / true
         if c == "NeuralSDE":
-            lines.append(rf"    {DISPLAY[c]} & {means[c]:.4f} & {rel:.1f}\% & --- &"
+            lines.append(rf"    {TEX[c]} & {means[c]:.4f} & {rel:.1f}\% & --- &"
                          r", &, \\")
         else:
             t = paired[c]
             verdict = (rf"\textbf{{wins}} {t['favour']}/{t['n']}" if t["wins"]
                        else f"tie {t['favour']}/{t['n']}")
-            lines.append(rf"    {DISPLAY[c]} & {means[c]:.4f} & {rel:.1f}\% &"
+            lines.append(rf"    {TEX[c]} & {means[c]:.4f} & {rel:.1f}\% &"
                          rf" {t['d_z']:.2f} & ${fmt_p(t['p'])}$ & {verdict} \\")
     lines += [r"    \bottomrule", r"  \end{tabular}", r"\end{table}", ""]
 
@@ -660,26 +656,20 @@ def render_gnorm(provenance: str) -> tuple[str, dict[str, str]]:
     return "\n".join(lines), macros
 
 
-#: Where the per-run directories and derived artefacts (transient_*.json, gnorm_*.json,
-#: support_occupancy.json) are read from.  ``--runs-root`` overrides it; the arms are
-#: separate because they are directories of shard files, not run directories.
-RUNS = Path("runs")
-EXTRAP = RUNS
-DERIVED = RUNS
-
-
 def main(argv: list[str] | None = None) -> int:
-    global RUNS, EXTRAP, DERIVED
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", action="append", required=True, help="LABEL=DIR, repeatable")
     ap.add_argument("--reuse", type=Path, action="append", default=None)
     ap.add_argument("--out", type=Path, required=True, help="output directory (paper/generated)")
-    ap.add_argument("--runs-root", type=Path, default=RUNS,
-                    help="directory holding the extrap.* run dirs and derived json")
+    ap.add_argument("--runs-root", type=Path, default=Path("runs"),
+                    help="directory holding the extrap.* run dirs and the derived artefacts "
+                         "(transient_*.json, gnorm_*.json, support_occupancy.json); the arms "
+                         "are separate because they are directories of shard files")
     args = ap.parse_args(argv)
-    RUNS = args.runs_root
-    EXTRAP = RUNS / "extrap" if (RUNS / "extrap").is_dir() else RUNS
-    DERIVED = RUNS / "derived" if (RUNS / "derived").is_dir() else RUNS
+    # results/ keeps run dirs under extrap/ and eval artefacts under derived/; a scratch
+    # runs/ is flat.
+    extrap = shipped.subroot(args.runs_root, "extrap")
+    derived = shipped.subroot(args.runs_root, "derived")
 
     labels: list[str] = []
     arms: dict[str, list] = {}
@@ -694,14 +684,13 @@ def main(argv: list[str] | None = None) -> int:
         # from the arm's own directory: filling it from another arm would silently mix two
         # lambdas inside one column. An arm with no physics-cell rows of its own did not
         # run, and reuse must not fabricate it.
-        if not any(r["cell"] in ("NeuralSDE+phys", "MPINeuralSDE") for r in own):
+        if all(r["cell"] in REUSABLE_CELLS for r in own):
             arms[label] = []
             continue
         have = {(r["cell"], r["seed"]) for r in own}
         arms[label] = own + [
             r for r in reuse
-            if r["cell"] in ("NeuralSDE", "NeuralSDE+MIC")
-            and (r["cell"], r["seed"]) not in have
+            if r["cell"] in REUSABLE_CELLS and (r["cell"], r["seed"]) not in have
         ]
 
     rows, family = collect(arms, labels)
@@ -712,12 +701,12 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "table1.tex").write_text(render_table(rows, family, provenance))
     (args.out / "table2.tex").write_text(render_perseed(arms, labels, provenance))
-    transient_tex, transient_reg_tex, transient_macros = render_transient(provenance)
+    transient_tex, transient_reg_tex, transient_macros = render_transient(provenance, derived)
     (args.out / "transient_table.tex").write_text(transient_tex)
     (args.out / "transient_table_registered.tex").write_text(transient_reg_tex)
-    gnorm_tex, gnorm_macros = render_gnorm(provenance)
+    gnorm_tex, gnorm_macros = render_gnorm(provenance, derived)
     (args.out / "gnorm_table.tex").write_text(gnorm_tex)
-    numbers = render_numbers(rows, family, provenance, arms)
+    numbers = render_numbers(rows, family, provenance, arms, extrap, derived)
     numbers += "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n"
                        for k, v in {**transient_macros, **gnorm_macros}.items())
     (args.out / "numbers.tex").write_text(numbers)

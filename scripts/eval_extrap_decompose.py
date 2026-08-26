@@ -29,23 +29,19 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import sys
 from pathlib import Path
 
 import torch
 
-from mpinde.core.config import RunConfig
 from mpinde.core.seeding import SeedContext, split_context, split_stream
 from mpinde.sde.brownian import BrownianSpec
-from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.solvers import SDESolver
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-
-def shell_ics(lo: float, hi: float, n: int, gen: torch.Generator) -> torch.Tensor:
-    u = torch.rand((n, 2), generator=gen, dtype=torch.float64) * 2.0 - 1.0
-    u = u / u.abs().amax(dim=-1, keepdim=True).clamp_min(1e-12)
-    r = lo + (hi - lo) * torch.rand((n, 1), generator=gen, dtype=torch.float64)
-    return (u * r).float()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
+from shipped import shell_ics
 
 
 def ode_rollout(drift, z0: torch.Tensor, ts: torch.Tensor, dt: float) -> torch.Tensor:
@@ -78,26 +74,19 @@ def main(argv: list[str] | None = None) -> int:
     if edges[0] > 0.0:
         edges = [0.0, *edges]
     rows = []
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
-    for d in sorted(root.glob("extrap.*")):
+    root = shipped.subroot(args.runs_root, "extrap")
+    for d, cfg, _meta in shipped.iter_shipped_runs(root, args.filter):
         name = d.name
-        if (args.filter not in name or ".resid2" in name or ".colloc" in name
-                or not (d / "best.pt").exists()):
+        if ".resid2" in name or ".colloc" in name:
             continue
-        meta = json.loads((d / "meta.json").read_text())
-        cfg = RunConfig.from_dict(json.loads((d / "config.json").read_text()))
-        if meta.get("status") != "ok" or cfg.core.epochs != 3000:
-            continue
-        model = MPINeuralSDE.from_config(cfg)
-        model.load_state_dict(torch.load(d / "best.pt", map_location="cpu"))
-        model.eval()
+        model, _ = shipped.load_checkpoint(d, cfg)
         h = float(cfg.core.ic_high[0])
         t1 = cfg.core.t1
         n_obs = round((t1 - cfg.core.t0) / cfg.core.dt_obs) + 1
         ts = torch.linspace(cfg.core.t0, t1, n_obs)
         solver = SDESolver(method=cfg.eval.solver, dt=cfg.eval.dt_eval)
         gen = split_context("val").fork(split_stream("val", "shell_ics"))
-        ctx = SeedContext(cfg.core.seed, torch.Generator().manual_seed(cfg.core.seed))
+        ctx = SeedContext(cfg.core.seed)
         row = {"cell": cfg.method, "seed": cfg.core.seed, "lambda_phys": cfg.sde.lambda_phys,
                "run_dir": name, "box_half_width": h, "L": cfg.core.wrapper_limit,
                "shells": {}}

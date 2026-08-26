@@ -362,7 +362,7 @@ def test_the_two_stacks_launch_mic_segments_from_different_states_by_design() ->
         assert not rec.launches[k].requires_grad  # the detach is the point of the method
 
     # -- SDE arm: the rig of tests/test_sde_train.py::_rollout_rig, same reason.
-    ctx = seed_everything(0, device="cpu")
+    ctx = seed_everything(0)
     sde_system = DoubleWell2D(0.2)
     sde_solver = SDESolver(method="euler", dt=0.02)
     sde_ts = torch.linspace(0.0, 0.8, 9)

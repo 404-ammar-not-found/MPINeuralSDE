@@ -16,15 +16,17 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
 
 from mpinde.experiments.power import exact_permutation_p, paired_gap
 
-ORDER = ("NeuralSDE", "NeuralSDE+phys", "NeuralSDE+MIC", "MPINeuralSDE")
-TAG = {"NeuralSDE": "Base", "NeuralSDE+phys": "Phys", "NeuralSDE+MIC": "Mic",
-       "MPINeuralSDE": "Mpinsde"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep_report  # scripts/ is not a package
+
+ORDER, TAG = sweep_report.ORDER, sweep_report.TAG
 METRICS = {"mse_oos": ("out-of-support MSE", 100.0, "{:.2f}"),
            "mse_step1": ("one-step MSE", 1000.0, "{:.2f}"),
            "drift_err": ("drift error", 1.0, "{:.2f}"),

@@ -225,6 +225,7 @@ import torch
 from scipy.special import ive
 from torch import Tensor
 
+from mpinde.core.ic_samplers import inverse_cdf_draw
 from mpinde.core.protocols import BaseSystem
 
 __all__ = ["LangevinPendulum"]
@@ -609,10 +610,7 @@ class LangevinPendulum(BaseSystem):
         kappa = 1.0 / temperature
         grid = np.linspace(-math.pi, math.pi, n_grid, dtype=np.float64)
         w = np.exp(kappa * (np.cos(grid) - 1.0))
-        cdf = np.concatenate(([0.0], np.cumsum(0.5 * (w[1:] + w[:-1]) * np.diff(grid))))
-        cdf /= cdf[-1]
-        unif = torch.rand(n, generator=generator, dtype=torch.float64).numpy()
-        q = torch.as_tensor(np.interp(unif, cdf, grid))
+        q = inverse_cdf_draw(grid, w, n, generator)
         p = torch.randn(n, generator=generator, dtype=torch.float64) * math.sqrt(temperature)
         out = torch.stack((q, p), dim=-1)
         return out.to(dtype=self.sigma.dtype, device=self.sigma.device)

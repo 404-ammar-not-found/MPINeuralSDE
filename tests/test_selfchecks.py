@@ -78,13 +78,13 @@ _RUNNABLE: dict[str, tuple[int, list[str]]] = {
         23,
         ["-c", "from mpinde.experiments.exp1_sanity import _selfcheck; _selfcheck()"],
     ),
-    "mpinde.experiments.exp2_pilot": (65, ["-m", "mpinde.experiments.exp2_pilot"]),
+    "mpinde.experiments.exp2_pilot": (63, ["-m", "mpinde.experiments.exp2_pilot"]),
     "mpinde.experiments.exp3_full": (38, ["-m", "mpinde.experiments.exp3_full"]),
     "mpinde.experiments.grid": (35, ["-m", "mpinde.experiments.grid"]),
     "mpinde.experiments.power": (55, ["-m", "mpinde.experiments.power"]),
     "mpinde.metrics": (4, ["-c", "from mpinde.metrics import _selfcheck; _selfcheck()"]),
     "mpinde.metrics.deterministic": (10, ["-m", "mpinde.metrics.deterministic"]),
-    "mpinde.metrics.distributional": (9, ["-m", "mpinde.metrics.distributional"]),
+    "mpinde.metrics.distributional": (8, ["-m", "mpinde.metrics.distributional"]),
     "mpinde.metrics.rare_events": (11, ["-m", "mpinde.metrics.rare_events"]),
     "mpinde.sde.brownian": (5, ["-m", "mpinde.sde.brownian"]),
     "mpinde.sde.train": (16, ["-m", "mpinde.sde.train"]),
@@ -346,10 +346,10 @@ def test_no_selfcheck_draws_from_the_global_rng() -> None:
 
 
 #: Generator-passing self-check calls in the tree: all 8 are in
-#: ``metrics.distributional`` (``w2`` x3, ``mmd2`` x2, ``energy_distance`` x2, ``null_floor``
+#: ``metrics.distributional`` (``w2`` x2, ``mmd2`` x2, ``energy_distance`` x2, ``null_floor``
 #: x1) -- the only module that takes the local-generator route rather than seeding globally.
 #: A floor, not an equality, so adding an estimator call never breaks the gate.
-_GENERATOR_CALLS_FLOOR = 8
+_GENERATOR_CALLS_FLOOR = 7
 
 
 def test_the_global_rng_check_is_looking_at_something() -> None:

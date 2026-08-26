@@ -114,7 +114,7 @@ from torch import Tensor
 
 from mpinde.systems.sde.chemical_langevin import cle_residual
 
-__all__ = ["CLEConsistency", "DriftResidual", "FluctuationDissipation"]
+__all__ = ["CLEConsistency", "DriftResidual", "FluctuationDissipation", "covariance_rate"]
 
 #: Collocation points drawn per set per call, matching the published ODE implementation
 #: (§2).  Subsampling keeps the residual's cost independent of the rollout length; the
@@ -143,7 +143,7 @@ def _subsample(states: Tensor, n_sample: int | None, generator: torch.Generator 
     return flat
 
 
-def _covariance(g: Tensor) -> Tensor:
+def covariance_rate(g: Tensor) -> Tensor:
     """``g g^T``, ``(B, D, D)``, from a head output in either shape convention.
 
     ``(B, D)`` is ``noise_type="diagonal"`` -- the entries *are* the diagonal of the factor,
@@ -539,7 +539,7 @@ class FluctuationDissipation:
     def _residual(self, diffusion: Callable[[Tensor, Tensor], Tensor], states: Tensor) -> Tensor:
         flat = _subsample(states, self.n_sample, self.generator)
         t0 = torch.zeros((), dtype=flat.dtype, device=flat.device)
-        cov = _covariance(diffusion(t0, flat))
+        cov = covariance_rate(diffusion(t0, flat))
         if cov.shape[-1] != self.target.shape[-1]:
             raise ValueError(
                 f"g_phi g_phi^T is {tuple(cov.shape[-2:])} but the FDT target is "
@@ -714,7 +714,7 @@ class CLEConsistency:
     THE DRIFT RESIDUAL'S.
     ===========================================================================
 
-    ``rho^2`` reads only :func:`_covariance`'s output, so it is invariant under ``g -> g Q``
+    ``rho^2`` reads only :func:`covariance_rate`'s output, so it is invariant under ``g -> g Q``
     for every orthogonal ``Q`` -- measured ``max|rho^2(g) - rho^2(gQ)| = 2.42e-27`` (float64,
     Schlogl, random ``Q in O(4)``) while the *entrywise* ``||g - gQ||_F^2`` over the same five
     states is ``[0.15, 0.33, 5.14, 0.11, 12.06]``.  That gap is the size of the error a
@@ -815,7 +815,7 @@ class CLEConsistency:
     ) -> Tensor:
         flat = _subsample(states, self.n_sample, self.generator)
         t0 = torch.zeros((), dtype=flat.dtype, device=flat.device)
-        cov = _covariance(diffusion(t0, flat))
+        cov = covariance_rate(diffusion(t0, flat))
         return cle_residual(self.stoichiometry, drift(t0, flat), cov, self.omega).mean()
 
     def __call__(
@@ -832,7 +832,7 @@ class CLEConsistency:
             diffusion: the learned ``g_phi``, ``(t, z) -> (B, D)`` or ``(B, D, M)``.  ``M``
                 need not equal ``D`` and for Tier 3 it should not
                 (:class:`~mpinde.core.nets.RectangularDiffusion`); only ``g g^T`` is scored,
-                so the shape is absorbed by :func:`_covariance`.
+                so the shape is absorbed by :func:`covariance_rate`.
             pred_states, true_states: ``(..., D)`` collocation sets, as
                 :class:`DriftResidual`.
 

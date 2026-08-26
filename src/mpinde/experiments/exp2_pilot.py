@@ -192,7 +192,6 @@ _CELL_AXES: dict[str, tuple[str, bool]] = {
     "mic": ("none", True),
     "base": ("none", False),
 }
-_CELL_BY_METHOD: dict[str, str] = {method: cell for cell, method in CELLS.items()}
 
 #: Ledger stage of every row this module writes (§8.2, ``core.ledger.LEDGER_STAGES``).  A
 #: pilot row is never a result: it is reduced-epoch, it is scored on validation ICs, and it
@@ -248,13 +247,13 @@ ALLOWED_DIVERGENCES: frozenset[str] = frozenset(
 #: :class:`PilotSpec` fields that name a *training* setting and are therefore not the
 #: pilot's to choose: each must equal the identically-named
 #: :class:`~mpinde.core.config.CoreConfig` default, which is what the grid runs
-#: (:meth:`mpinde.experiments.grid.Cell.config` overrides none of them).  They stay as spec
-#: fields because ``scripts/run_exp2.py`` exposes them as flags; passing a different value
-#: now fails loudly at :class:`PilotSpec` construction rather than silently piloting a
+#: (:meth:`mpinde.experiments.grid.Cell.config` overrides none of them).  ``mic_batch`` is
+#: the one ``scripts/run_exp2.py`` exposes as a flag (``--mic-batch``); a different value
+#: fails loudly at :class:`PilotSpec` construction rather than silently piloting a
 #: treatment nothing else will run.  ``full_epochs`` is checked against ``CoreConfig.epochs``
 #: alongside them: it is the denominator of every cost projection in this module, so a wrong
 #: value misprices the run it is gating.
-_GRID_LOCKED: tuple[str, ...] = ("mic_batch", "t1", "dt", "dt_obs", "lr")
+_GRID_LOCKED: tuple[str, ...] = ("mic_batch", "t1", "dt", "dt_obs")
 
 #: The cell rule P1 is about.  P1 names ``collapse_verdict(...).collapsed`` **on the
 #: MPINeuralSDE cell**, not on any cell: a plain ``NeuralSDE`` losing its diffusion is a
@@ -298,7 +297,6 @@ class PilotSpec:
         n_paths: Monte-Carlo paths per validation IC, per ensemble.
         t1, dt, dt_obs: time grid.  ``dt`` is the Euler-Maruyama step; see
             :class:`~mpinde.experiments.grid.Testbed` for why the Tier-1 box is not free.
-        lr: Adam learning rate.  §4 F7: the published ODE ``3e-3`` does not transfer.
         device: torch device string.  Note ``float64`` is unavailable on MPS, so a run
             there is float32 only.
         coupling_epochs: epochs for the Tier-3 coupling probe, when it becomes runnable.
@@ -323,7 +321,6 @@ class PilotSpec:
     t1: float = 10.0
     dt: float = 1e-2
     dt_obs: float = 1e-1
-    lr: float = 1e-3
     device: str = "cpu"
     coupling_epochs: int = 200
     eval_t_long: float = 20.0
@@ -780,7 +777,7 @@ def _from_grid(cell: Cell, spec: PilotSpec, *, epochs: int, name: str, notes: st
     return cfg
 
 
-def _tier1_cfg(spec: PilotSpec, method: str, seed: int) -> RunConfig:
+def _tier1_cfg(spec: PilotSpec, cell: str, seed: int) -> RunConfig:
     """Tier-1 run config for one cell at one seed: the grid's, at pilot length.
 
     Nothing about the objective is chosen here.  ``out_wrapper="softclamp"`` (§4 F9),
@@ -789,20 +786,20 @@ def _tier1_cfg(spec: PilotSpec, method: str, seed: int) -> RunConfig:
     :meth:`mpinde.experiments.grid.Cell.config`; :func:`_from_grid` then refuses the config
     if anything outside :data:`ALLOWED_DIVERGENCES` moved.
     """
-    cell = pilot_cell(_CELL_BY_METHOD[method], seed)
+    grid_cell = pilot_cell(cell, seed)
     return _from_grid(
-        cell,
+        grid_cell,
         spec,
         epochs=spec.epochs,
-        name=f"exp2-{method}",
+        name=f"exp2-{CELLS[cell]}",
         notes=(
-            f"exp2 pilot ({STAGE}) of grid cell {cell.label}: {spec.epochs}/"
+            f"exp2 pilot ({STAGE}) of grid cell {grid_cell.label}: {spec.epochs}/"
             f"{spec.full_epochs} epochs, validation ICs only -- NOT a result (§8.3)"
         ),
     )
 
 
-def _tier3_cfg(spec: PilotSpec, method: str, seed: int, anchor: str) -> RunConfig:
+def _tier3_cfg(spec: PilotSpec, cell: str, seed: int, anchor: str) -> RunConfig:
     """Tier-3 (Brusselator CLE) config for the §3 coupling probe.  See :func:`coupling_probe`.
 
     Also the grid's, at pilot length: same ``general`` noise, same head, same IC box.  That
@@ -815,14 +812,14 @@ def _tier3_cfg(spec: PilotSpec, method: str, seed: int, anchor: str) -> RunConfi
     longer does.  Whether a zero coupling weight is what the grid means to run is a question
     for :mod:`mpinde.experiments.grid`, not something to paper over here.
     """
-    cell = pilot_cell(_CELL_BY_METHOD[method], seed, tier=3, anchor=anchor)
+    grid_cell = pilot_cell(cell, seed, tier=3, anchor=anchor)
     return _from_grid(
-        cell,
+        grid_cell,
         spec,
         epochs=spec.coupling_epochs,
         name=f"exp2-coupling-{anchor}",
         notes=(
-            f"exp2 pilot ({STAGE}) stage (c) of grid cell {cell.label}: does the "
+            f"exp2 pilot ({STAGE}) stage (c) of grid cell {grid_cell.label}: does the "
             "drift-diffusion head beat the drift residual? NOT a result (§8.3)"
         ),
     )
@@ -874,7 +871,7 @@ def _eval_ctx(spec: PilotSpec) -> SeedContext:
     claims one, which is what makes "the pilot never touches the reported ICs" a property of
     the code rather than of the reader's goodwill.
     """
-    return split_context("val", device=torch.device(spec.device))
+    return split_context("val")
 
 
 def _ensemble_score(
@@ -1039,8 +1036,8 @@ def _train_cell(
     root: str | Path,
     ledger: str | Path,
     f_phys: DynamicalSystem | None,
-) -> tuple[CellRun, Any]:
-    """Train one cell at one seed, score it, and record it.  Returns ``(CellRun, result)``.
+) -> CellRun:
+    """Train one cell at one seed, score it, and record it.
 
     ``snr_every=0`` disables the §4 F6 gradient-SNR probe: it costs ``snr_samples`` extra
     rollouts per measurement and diagnoses gradient variance, which is a full-run question.
@@ -1057,7 +1054,7 @@ def _train_cell(
     """
     method = CELLS[cell]
     grid_cell = pilot_cell(cell, seed)
-    cfg = _tier1_cfg(spec, method, seed)
+    cfg = _tier1_cfg(spec, cell, seed)
     system = DoubleWell2D(sigma=spec.sigma)
     with open_run(cfg, stage=STAGE, root=root, ledger=ledger) as run:
         status = grid_cell.impl()
@@ -1116,7 +1113,7 @@ def _train_cell(
             axis3b_mc=a3b_mc,
             axes3_status=axes3_status,
         )
-    return cell_run, result
+    return cell_run
 
 
 # ---------------------------------------------------------------------------
@@ -1248,7 +1245,7 @@ def coupling_probe(
 
     for anchor in ("drift", "drift_diffusion"):
         for seed in spec.seeds:
-            cfg = _tier3_cfg(spec, "MPINeuralSDE", seed, anchor)
+            cfg = _tier3_cfg(spec, HEADLINE_CELL, seed, anchor)
             try:
                 with open_run(cfg, stage=STAGE, root=root, ledger=ledger) as run:
                     started = time.perf_counter()
@@ -1392,9 +1389,8 @@ def _p5_cost(spec: PilotSpec, seeds_required: int | None) -> RuleOutcome:
     Seeds enter the run count: a P2 band of ``"raise"`` re-prices the grid at ``n_req`` seeds
     instead of five, which is exactly the re-pricing P2's registered consequence demands.
 
-    Three ways this returns ``unavailable`` rather than a number, all of them §8.1:
+    Two ways this returns ``unavailable`` rather than a number, both of them §8.1:
 
-    * the basis has not been measured yet (``s_per_epoch <= 0``, the ``__FILL__`` state);
     * the rate key has been renamed out from under it;
     * ``Quote.verdict`` says ``UNRESOLVED`` -- the priced band fits but ``costing`` is
       carrying one-sided unpriced terms, so "it fits" is not yet an answer.
@@ -1407,11 +1403,6 @@ def _p5_cost(spec: PilotSpec, seeds_required: int | None) -> RuleOutcome:
     basis = costing.MEASURED_CPU
     thr = f"projected cost > GBP {spec.budget_gbp:.0f} (budget against gbp_high)"
     try:
-        if basis.s_per_epoch <= 0.0 or basis.rel_uncertainty <= 0.0:
-            raise ValueError(
-                f"costing.MEASURED_CPU is not measured yet (s_per_epoch="
-                f"{basis.s_per_epoch}, rel_uncertainty={basis.rel_uncertainty})"
-            )
         per_hour = costing.runs_per_hour(basis, epochs=spec.full_epochs)
         q = costing.quote(
             n_runs, per_hour, P5_RATE,
@@ -1863,7 +1854,7 @@ def run_pilot(
 
     # -- stage (a): P1, on every seed of the headline cell (see this function's docstring).
     runs: list[CellRun] = [
-        _train_cell(spec, HEADLINE_CELL, s, root=root, ledger=ledger, f_phys=f_phys)[0]
+        _train_cell(spec, HEADLINE_CELL, s, root=root, ledger=ledger, f_phys=f_phys)
         for s in spec.seeds
     ]
     n_headline_collapsed = sum(r.collapsed for r in runs)
@@ -1875,10 +1866,9 @@ def run_pilot(
             if cell == HEADLINE_CELL:
                 continue  # trained as stage (a)
             for seed in spec.seeds:
-                run_row, _ = _train_cell(
-                    spec, cell, seed, root=root, ledger=ledger, f_phys=f_phys
+                runs.append(
+                    _train_cell(spec, cell, seed, root=root, ledger=ledger, f_phys=f_phys)
                 )
-                runs.append(run_row)
 
     by_cell = {cell: [r for r in runs if r.cell == cell] for cell in CELLS}
     for rows in by_cell.values():
@@ -1969,7 +1959,7 @@ def run_pilot(
 
     # The pilot itself is a run: §8.7 keeps it in the ledger whatever it decided.
     pilot_cfg = replace(
-        _tier1_cfg(spec, "MPINeuralSDE", spec.seeds[0]),
+        _tier1_cfg(spec, HEADLINE_CELL, spec.seeds[0]),
         name="exp2-pilot",
         method="pilot",
         notes=f"exp2 go/no-go pilot over {len(runs)} training runs",
@@ -2046,8 +2036,8 @@ def _rule_selftest() -> None:
     # 1. All six pass -> GO, and every rule was actually evaluated (none missing).
     verdict, rules = decide()
     assert set(rules) == {"P1", "P2", "P3", "P4", "P5", "P6"}, sorted(rules)
-    # P5 is the only rule that can be non-passing here: `costing.MEASURED_CPU` may not be
-    # measured yet, in which case P5 is `unavailable` and the GO is correctly withheld.
+    # P5 is the only rule that can be non-passing here: `Quote.verdict` may say UNRESOLVED,
+    # in which case P5 is `unavailable` and the GO is correctly withheld.
     assert verdict == "GO" or rules["P5"].status != "pass", (verdict, rules["P5"].detail)
     # 2. P1 fires on >= 2 collapsed HEADLINE seeds, and NOT on one, and NOT on other cells --
     #    the B4 defect: `any_collapsed` would have stopped the project on the second of these.
@@ -2085,20 +2075,15 @@ def _rule_selftest() -> None:
     v3, r3 = decide(coupling=blocked)
     assert (r3["P3"].status, v3) == ("unavailable", "CONDITIONAL"), (r3["P3"].status, v3)
     # 7. P5 prices the grid from `costing` alone and re-prices it when P2 says raise seeds.
-    #    Run count and budget are asserted unconditionally; the money is asserted only when
-    #    `costing.MEASURED_CPU` has been measured -- an unmeasured basis must give
-    #    `unavailable` and NOT a number, which is §8.1 and is asserted as the else branch.
+    #    Run count, budget and money are all asserted: `costing.MEASURED_CPU` is a measured
+    #    basis, so P5 must price the grid rather than declare itself `unavailable`.
     p5_five = _p5_cost(spec, 5)
     p5_ten = _p5_cost(spec, 10)
     assert p5_ten.measured["n_runs"] == 2 * p5_five.measured["n_runs"] == 2 * costing.FULL_GRID
     assert p5_five.measured["budget_gbp"] == BUDGET_GBP
-    if costing.MEASURED_CPU.s_per_epoch > 0.0:
-        assert p5_ten.measured["gbp_high"] > p5_five.measured["gbp_high"] > 0.0
-        assert _p5_cost(replace(spec, budget_gbp=1e-6), 5).status == "fire"
-        assert _p5_cost(replace(spec, budget_gbp=1e9), 5).status in ("pass", "unavailable")
-    else:
-        assert p5_five.status == "unavailable" and "gbp" not in p5_five.measured, p5_five
-        assert "not measured yet" in p5_five.detail, p5_five.detail
+    assert p5_ten.measured["gbp_high"] > p5_five.measured["gbp_high"] > 0.0
+    assert _p5_cost(replace(spec, budget_gbp=1e-6), 5).status == "fire"
+    assert _p5_cost(replace(spec, budget_gbp=1e9), 5).status in ("pass", "unavailable")
     # 8. An `unavailable` rule is never a pass: no combination of unavailables gives a GO.
     assert decide(coupling=blocked, axes3={})[0] != "GO"
     # 9. `_axis3_gaps`: pairing, seed-dropping, and the non-finite guards -- the plumbing P4
@@ -2117,7 +2102,7 @@ def _rule_selftest() -> None:
     assert "3a" not in _axis3_gaps(inf_mc, "phys"), "an unbounded MC error is not a datum"
     # 10. `_axes_3ab` never raises into the pilot: a model that cannot be evaluated returns a
     #     named `nan` row, because a crash twelve runs into a pilot loses the eleven before it.
-    bad = _axes_3ab(None, DoubleWell2D(), _tier1_cfg(PilotSpec(epochs=12), CELLS["both"], 0),
+    bad = _axes_3ab(None, DoubleWell2D(), _tier1_cfg(PilotSpec(epochs=12), "both", 0),
                     None, 1.0)
     assert math.isnan(bad[0]) and bad[4] != "ok" and bad[4], bad
     # 11. P6 -- closure vs additivity (2026-08-14 amendment). THE POINT OF THE RULE: P2 and
@@ -2207,7 +2192,7 @@ def _selftest(root: str | Path | None = None) -> None:  # pragma: no cover - run
     # -- B5: the pilot trains the treatment the grid will run, or it does not run.
     for key, method in CELLS.items():
         cell = pilot_cell(key, 0)
-        cfg = _tier1_cfg(spec, method, 0)
+        cfg = _tier1_cfg(spec, key, 0)
         moved = set(_config_diff(cfg, cell.config()))
         assert moved <= ALLOWED_DIVERGENCES, (key, sorted(moved - ALLOWED_DIVERGENCES))
         assert (cell.method, cfg.core.mic, cfg.core.ic_sampler) == (
@@ -2217,7 +2202,7 @@ def _selftest(root: str | Path | None = None) -> None:  # pragma: no cover - run
         ), (key, cfg.core.mic, cfg.core.ic_sampler)
         assert (_ic_sampler(cell) is None) is not cell.mic, f"{key}: MIC curriculum not wired"
 
-    base_cell, base_cfg = pilot_cell("base", 0), _tier1_cfg(spec, CELLS["base"], 0)
+    base_cell, base_cfg = pilot_cell("base", 0), _tier1_cfg(spec, "base", 0)
     tampered = replace(base_cfg, sde=replace(base_cfg.sde, weighting="fixed"))
     try:
         _assert_matches_grid(tampered, base_cell)

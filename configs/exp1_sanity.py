@@ -90,14 +90,7 @@ from dataclasses import replace
 from mpinde.core.config import CoreConfig, EvalConfig, RunConfig, SDEConfig
 from mpinde.sde.train import METHODS
 
-__all__ = ["METHODS_EXP1", "SEEDS", "SYSTEM_CIRCULATION", "SYSTEM_SIGMA", "build"]
-
-#: Tier-1 noise amplitude.  Barrier height 2V/sigma^2 = 2 -- metastable but not glassy, so
-#: axis 3a sees crossings inside ``eval.t_long`` without a rare-event sampler.
-SYSTEM_SIGMA = 0.5
-
-#: 0.0 == the gradient case, whose exact stationary entropy production rate is 0 (§6 axis 3b).
-SYSTEM_CIRCULATION = 0.0
+__all__ = ["METHODS_EXP1", "SEEDS", "build"]
 
 #: Two seeds.  **Below the §8.4 minimum of 5, deliberately and visibly**: exp 1 is a cost and
 #: wiring probe.  ``experiments.exp1_sanity`` reads this length and refuses to aggregate.

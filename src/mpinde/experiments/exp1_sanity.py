@@ -96,6 +96,7 @@ from mpinde.experiments.evaluation import (
     peak_memory_bytes,
     timed,
 )
+from mpinde.experiments.exp3_full import _eval_budget
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.sde.train import SDETrainResult, train
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
@@ -127,7 +128,7 @@ def run_one(cfg: RunConfig, *, root: str | Path = "runs",
     from mpinde.core.ledger import LEDGER_PATH
 
     device = torch.device(cfg.core.device)
-    system = DoubleWell2D(sigma=_SIGMA_OF[cfg.system], circulation=0.0)
+    system = DoubleWell2D()  # published defaults, as grid.build_system requires
     timings: dict[str, float] = {}
 
     # `stage="smoke"`, not the `"unstaged"` default: exp 1 is a wiring and cost probe at 2
@@ -177,9 +178,7 @@ def run_one(cfg: RunConfig, *, root: str | Path = "runs",
             # axis 1 alone scales as (paths) x (t1 / dt_eval), a factor 100 between exp 1
             # and the graded grid.
             "eval_budget": {
-                "n_ics": cfg.eval.n_ics, "n_paths": cfg.eval.n_paths,
-                "t1": cfg.core.t1, "dt_obs": cfg.core.dt_obs,
-                "t_long": cfg.eval.t_long, "dt_eval": cfg.eval.dt_eval,
+                **_eval_budget(cfg),
                 "n_long_paths": N_LONG_PATHS, "w2_max_samples": W2_MAX_SAMPLES,
                 "n_bootstrap_mc": N_BOOTSTRAP_MC, "axis1_chunk_paths": AXIS1_CHUNK_PATHS,
             },
@@ -191,11 +190,6 @@ def run_one(cfg: RunConfig, *, root: str | Path = "runs",
         return {"run_dir": str(run.dir), "status": "ok", "cost": cost,
                 "metrics": {k: v.as_dict() for k, v in report.results.items()},
                 "scalars": report.scalars}
-
-
-#: System parameters keyed by ``RunConfig.system``.  One entry today; a dict rather than a
-#: bare constant so adding Tier 2-4 is a data change, not a code change.
-_SIGMA_OF: dict[str, float] = {"double_well_2d": 0.5}
 
 
 # ---------------------------------------------------------------------------

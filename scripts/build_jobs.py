@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shipped  # scripts/ is not a package
 
 # Flags run_queue.sh supplies on every invocation; everything else is the job line's extra.
 STANDARD = {"--seeds": 1, "--cells": 1, "--lambda-phys": 1, "--weighting": 1,
@@ -51,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
-    root = args.runs_root / "extrap" if (args.runs_root / "extrap").is_dir() else args.runs_root
+    root = shipped.subroot(args.runs_root, "extrap")
 
     jobs: dict[str, str] = {}
     for meta in sorted(root.glob("extrap.*/meta.json")):

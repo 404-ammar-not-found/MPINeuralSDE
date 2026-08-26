@@ -209,13 +209,7 @@ _Z0_PENDULUM = ((1.0, 0.0), (2.0, 0.3), (0.4, -1.2), (-1.5, 0.6))
 _Z0_DOUBLE_WELL = ((0.6, 0.1), (-0.55, 0.2), (0.05, -0.5), (0.3, 0.45))
 
 
-@pytest.fixture(autouse=True)
-def _float64_default():
-    """Construct every system and model under float64 (see the module docstring)."""
-    previous = torch.get_default_dtype()
-    torch.set_default_dtype(torch.float64)
-    yield
-    torch.set_default_dtype(previous)
+pytestmark = pytest.mark.usefixtures("float64_default")
 
 
 # ---------------------------------------------------------------------------

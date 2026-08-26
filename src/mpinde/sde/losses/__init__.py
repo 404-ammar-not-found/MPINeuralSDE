@@ -40,7 +40,12 @@ from mpinde.sde.losses.data_ import (
     PathwiseMSE,
     gaussian_nll,
 )
-from mpinde.sde.losses.physics import CLEConsistency, DriftResidual, FluctuationDissipation
+from mpinde.sde.losses.physics import (
+    CLEConsistency,
+    DriftResidual,
+    FluctuationDissipation,
+    covariance_rate,
+)
 
 __all__ = [
     "CLEConsistency",
@@ -52,6 +57,7 @@ __all__ = [
     "LocalLinearizationNLL",
     "PathwiseMSE",
     "PointwiseContinuity",
+    "covariance_rate",
     "gaussian_nll",
     "lna_moments",
 ]

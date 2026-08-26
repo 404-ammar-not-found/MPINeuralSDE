@@ -15,9 +15,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sweep_report  # scripts/ is not a package
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,16 +37,15 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     d = json.loads(args.inp.read_text())
     per = {}
-    for cell, tag in (("NeuralSDE", "Base"), ("NeuralSDE+phys", "Phys"),
-                      ("NeuralSDE+MIC", "Mic"), ("MPINeuralSDE", "Mpinsde")):
-        want = 0.0 if cell in ("NeuralSDE", "NeuralSDE+MIC") else args.lam
+    for cell, tag in sweep_report.TAG.items():
+        want = 0.0 if cell in sweep_report.REUSABLE_CELLS else args.lam
         sel = [r for r in d["rows"] if r["cell"] == cell
                and abs(r["lambda_phys"] - want) < 1e-12]
         per[tag] = {r["seed"]: r["shells"][args.shell] for r in sel}
     m = []
     for metric, name in (("mse_ode_oos", "Ode"), ("mse_pre_entry", "Pre"),
                          ("mse_mean_oos", "Mean")):
-        for tag in ("Base", "Phys", "Mic", "Mpinsde"):
+        for tag in sweep_report.TAG.values():
             v = np.array([x[metric] for x in per[tag].values()])
             m.append((f"{args.prefix}{name}{tag}", f"{1e4 * float(v.mean()):.0f}"))
         common = sorted(set(per["Base"]) & set(per["Mpinsde"]))
@@ -52,9 +55,8 @@ def main(argv: list[str] | None = None) -> int:
         m.append((f"{args.prefix}{name}VsBaseWins", f"{int((b < a).sum())}/{len(common)}"))
     if args.shells_json is not None:
         sd = json.loads(args.shells_json.read_text())
-        for cell, tag in (("NeuralSDE", "Base"), ("NeuralSDE+phys", "Phys"),
-                          ("NeuralSDE+MIC", "Mic"), ("MPINeuralSDE", "Mpinsde")):
-            want = 0.0 if cell in ("NeuralSDE", "NeuralSDE+MIC") else args.lam
+        for cell, tag in sweep_report.TAG.items():
+            want = 0.0 if cell in sweep_report.REUSABLE_CELLS else args.lam
             v = [r["shells"][args.shell]["drift_err"] for r in sd["rows"]
                  if r["cell"] == cell and abs(r["lambda_phys"] - want) < 1e-12]
             m.append((f"{args.prefix}DriftErr{tag}", f"{float(np.mean(v)):.2f}"))
