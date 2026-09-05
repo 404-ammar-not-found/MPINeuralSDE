@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
   tag and variant ({total} total). Tags follow the run-directory naming
   (\\texttt{{ozaki.lna\\_boundary.K50}} is the consistent-likelihood experiment,
   \\texttt{{box0.5.L200}} the extrapolation experiment, \\texttt{{resid2}} an unused residual
-  variant).}}
+  variant, \\texttt{{colloc1}} the residual also collocated on $[-1,1]^2$).}}
   \\label{{tab:inventory}}
   \\begin{{tabular}}{{lrrrr}}
     \\toprule

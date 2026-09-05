@@ -82,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
         r"plain baseline, shown in red). \mpinsde{} is the only variant that never loses. "
         r"\mic{}'s four losses are exactly the four out-of-support windows: the regime "
         r"where the physics term stops it degrading. A descriptive statement about means: "
-        r"the governing interaction test (Table~\ref{tab:sweep}) is additive, so this "
+        r"the governing $2\times 2$ interaction on the held-out MSE of Table~\ref{tab:sweep} "
+        r"(the \phys{} and \mic{} means less the \mpinsde{} and \base{} means) is within its "
+        r"floor on every region at this $\lambda$ (additive), so this "
         r"separation is not itself evidence of complementarity.}",
         r"  \label{tab:robustness}",
         r"  \centering",

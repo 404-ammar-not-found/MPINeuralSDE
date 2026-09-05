@@ -370,7 +370,8 @@ of $101$ observation columns.
 The cause is the term mix. The MIC variants add the interval-wise LNA continuity term, which
 scores the same $\Delta = 0.1$ transitions under moments propagated at the solver step. That
 density is near-consistent. Its global-scale bias at the wells is a few percent
-over-estimate ($+4\%$, moments propagated by the same extended Kalman step as in training),
+over-estimate ($+4\%$, moments propagated by the same extended Kalman step as in training, the
+linearised mean and covariance recursion of Appendix~\ref{app:repro}),
 against EM's $-45\%$ and $-17\%$ per well eigendirection, or $-19\%$ for the same
 global-scale fit over $\rho_\infty$ ($\mathbb{E}_{\rho_\infty}[\text{factor}]^{1/2} = 0.81$
 above).
@@ -510,14 +511,15 @@ $O(\sigma^2)$ curvature correction $\tfrac12\operatorname{tr}(G\,\nabla^2 f)$. T
 largest where $\nabla^2 f$ is large, which is between the wells.
 
 Table~\ref{tab:shells-A-Oos} reports the extrapolation experiment's out-of-support error per
-shell, and Table~\ref{tab:shells-A-Step} its first-step error. Figure~\ref{fig:drift-extrap}
+shell, and Table~\ref{tab:shells-A-Step} its one-step error. Figure~\ref{fig:drift-extrap}
 shows the learned drift fields of that experiment's seed-0 checkpoints, and
 Figure~\ref{fig:extrap-err} their strong error at each observation time from the
 shell-$(0.75,1]$ ICs. The fields are not recovered pointwise. The RMS-relative drift error
-on $(0.75,1]$ is \DecDriftErrBase{} for the baseline and \DecDriftErrMpinsde{} for
+on $(0.75,1]$, $\sqrt{\mathbb{E}\lVert f_\theta - f\rVert^2 / \mathbb{E}\lVert f\rVert^2}$ on a uniform
+grid over the shell, is \DecDriftErrBase{} for the baseline and \DecDriftErrMpinsde{} for
 \mpinsde{}, while drift-only rollouts from the same shell ICs cut the baseline's
 out-of-support ODE error from \DecOdeBase{} to \DecOdeMpinsde{} ($\times 10^{-4}$; these are
-the relative cuts quoted in \S\ref{sec:results}), the ensemble-mean gap by
+the relative cuts quoted in \S\ref{sec:results}), the gap between the model's ensemble-mean path and the true ensemble mean by
 \DecMeanVsBaseRel{}, and the strong error before first box entry (median entry time
 \DecMedianEntry) by \DecPreVsBaseRel{}
 (\texttt{results/derived/extrap\_decompose\_box0.5.json}). The pointwise RMS-relative drift
@@ -557,7 +559,8 @@ restricted to the states the trajectories visit.
 \subsection*{The out-of-support windows, and the six axes}
 Table~\ref{tab:robustness} counts, for each variant, wins and losses against the baseline
 over twelve accuracy measures. These are the full-horizon MSE on three regions, four leading
-windows on the interior and exterior regions, and diffusion recovery. The out-of-support
+windows (the strong error over the first fraction $w$ of the horizon, $w \in \{0.02, 0.05,
+0.10, 0.25\}$) on the interior and exterior regions, and diffusion recovery. The out-of-support
 scores of every variant are compressed by the saturated drift head.
 
 Four of the re-scored metrics are not defined in the body. The diffusion error $d$ is the
@@ -716,14 +719,15 @@ bins.
 
 For the first-passage time, paths start at the well $(\tfrac14, \tfrac14)$ and the event is
 the reaction coordinate $u = x_1 + x_2$ reaching $u \le 0$, the separatrix. It is detected
-on the $\Delta$ grid with the Broadie--Glasserman--Kou continuity correction, right-censored
+on the $\Delta$ grid with the Broadie--Glasserman--Kou continuity correction \citep{broadie1997},
+right-censored
 at $t = 30$, and the mean is estimated by censored-exponential maximum likelihood. The
 truth's mean first-passage time is estimated the same way from $512$ true paths.
 
 In the extrapolation experiment, training and validation ICs are uniform on $[-0.5, 0.5]^2$,
 with the MIC sampler's log-uniform half reaching $0.5$, $L = 200$, and sup-norm shells
 replace the regions. Each shell is scored on samples whose true state is outside the small
-box, plus the first-step error after one $\Delta$ from the shell's ICs.
+box, plus the one-step error after one $\Delta$ from the shell's ICs.
 
 \paragraph{Statistics.} Per-seed statistics are the held-out MSE per region of the
 best-validation checkpoint of that seed. The sign-flip test enumerates all $2^n$ sign

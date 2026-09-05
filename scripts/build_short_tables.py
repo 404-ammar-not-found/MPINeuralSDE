@@ -87,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         recaption(full, CAP_FULL, r"\label{tab:sweep-full}"))
     oz = (p / "ozaki_table.tex").read_text()
     oz = drop_last_col(oz, "llrrrrrl", "llrrrrr")
+    oz = oz.replace(r"$N$ & region", r"data term & region")
     (p / "ozaki_table_short.tex").write_text(recaption(oz, CAP3, r"\label{tab:ozaki}"))
     print("wrote table1_short.tex table1_full_appendix.tex ozaki_table_short.tex")
     return 0

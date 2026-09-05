@@ -23,17 +23,17 @@ strong error of \citet{kloeden1992}. Shared noise makes the truth the minimiser 
 noiseless model unable to follow the kicks, so the score does not reward collapse
 (Proposition~\ref{prop:crn}).
 
-\looseness=-1 \textbf{Extrapolation experiment.} A dedicated experiment ($n=5$) makes
+\looseness=-1 \textbf{Extrapolation experiment.} A dedicated experiment ($n = 5$ seeds) makes
 extrapolation representable and unvisited. Training ICs lie in $[-0.5,0.5]^2$ and the drift
 bound is raised to $L = 200$ so the true drift on $(0.5,1]$ is representable. Held-out ICs
 are binned into shells by sup-norm radius, $(0.5,1]$ being the first outside the box. Each
-shell is scored on the strong error over out-of-box samples and on the first-step error from
-its ICs. Only 5-8\% of a shell's samples are outside the box, and the score is taken over
-these.
+shell is scored on the strong error over out-of-box samples and on the one-step error.
+Only 5-8\% of a shell's samples are outside the box, and the score uses only these.
 
 \looseness=-1 \textbf{Decision rules.} A contrast is one comparison of two variants on one
 score. Every contrast is paired by seed, each variant's seed-$k$ run against the other's
-seed-$k$ run, and the mean gap $\bar d$ must clear the floor $\max(s_d, \text{MC error})$;
+seed-$k$ run, and the mean gap $\bar d$ must clear the floor $\max(s_d, \text{MC error})$ ($s_d$ the seed spread of the gaps, MC
+the Monte Carlo error);
 when $s_d$ dominates, this is a fixed gate $d_z = \bar d/s_d > 1$ (paired $t$, $p \approx
 0.089$ at $n=5$, $0.012$ at $n=10$). A contrast clears or is within the floor, and we report
 the mean either way. Exact sign-flip $p$-values are Holm-corrected over the \FamilySize{}

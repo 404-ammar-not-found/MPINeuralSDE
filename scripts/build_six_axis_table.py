@@ -274,11 +274,15 @@ def main(argv: list[str] | None = None) -> int:
   \centering\scriptsize
   \caption{{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
   {seeds_txt}; $\lambda_{{\mathrm{{phys}}}}=\{prefix}Lam$ for the physics variants).
-  Every row is an error (lower is better; coverage is scored as distance to its
-  finite-ensemble null, \{prefix}CovFiftyNull{{}}/\{prefix}CovNinetyNull{{}} for $64$ members;
+  Every row is an error (lower is better; coverage of the nominal $50\%$ and $90\%$
+  bands, cov$_{{50}}$ and cov$_{{90}}$, is scored as distance to its finite-ensemble null, the
+  coverage a perfectly calibrated ensemble attains,
+  \{prefix}CovFiftyNull{{}}/\{prefix}CovNinetyNull{{}} for $64$ members;
   the rank index has a sampling floor of \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs
   $\times$ \{prefix}NPaths{{}} paths; $t_{{\mathrm{{long}}}} = \{prefix}TLong$ for axes 2--3;
-  exact $\rho_\infty$, true MFPT \{prefix}MfptTrue. \textbf{{Bold}}: best in the row; red:
+  exact $\rho_\infty$, true mean first-passage time (MFPT) \{prefix}MfptTrue. $W_2$:
+  2-Wasserstein distance; MMD: maximum mean discrepancy; CRPS: continuous ranked
+  probability score. \textbf{{Bold}}: best in the row; red:
   worse than \base. Last columns: \mpinsde{{}} vs \base{{}} paired by seed: relative
   reduction (bold when every seed is in favour), seeds, exact sign-flip $p$; the
   \{prefix}FamilySize-test family cannot fall below Holm $p = \{prefix}HolmMinAttainable$ at

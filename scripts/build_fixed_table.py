@@ -108,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 verdict = "--"
             macros[f"{args.prefix}{label}{STAG[st]}Closure"] = verdict
-            shown = {"Eight": "8", "ThirtyTwo": "32", "Small": "0.01", "SmallLamOne": "1 (v2)"}.get(
+            shown = {"Eight": "8", "ThirtyTwo": "32", "Small": "0.01", "SmallLamOne": "1 (v2)",
+                     "OzT": "Ozaki"}.get(
                 label, label)
             lines.append(f"    {shown} & {st} & " + " & ".join(cells) + f" & {verdict} \\\\")
         lines.append(r"    \midrule")

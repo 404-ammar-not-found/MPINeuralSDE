@@ -22,11 +22,12 @@ likelihood that cannot degenerate to an ODE, enforces continuity between shootin
 a distribution, and constrains the drift and diffusion networks so the SDE is always
 well-posed by construction. (2)~A protocol split by training support (\S\ref{sec:protocol})
 with fixed decision floors, measured out-of-support occupancy, six further axes, and an
-experiment with representable, unvisited extrapolation. (3)~Findings (\S\ref{sec:results}).
+experiment with representable (true drift within the drift bound), unvisited
+extrapolation. (3)~Findings (\S\ref{sec:results}).
 Where extrapolation is representable and unvisited, MPINSDE cuts the Neural SDE's
 out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed, level with MIC alone. It
-wins outright where MIC alone fails. On leading windows over out-of-support samples MIC
-falls below the neural SDE (\MicWinExtMin{} to \MicWinExtMax) while MPINSDE gains
+wins outright where MIC alone fails. On leading windows (the first 2\% to 25\% of the horizon) over out-of-support
+samples MIC falls below the neural SDE (\MicWinExtMin{} to \MicWinExtMax) while MPINSDE gains
 (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), and across the sweep of the physics weight
 $\lambda_{\mathrm{phys}}$ it is the one variant that never loses to it. In support it
 matches MIC. Every treated model is worse on first-passage time. (4)~A measurement of what a
