@@ -102,6 +102,8 @@ embedded in the package modules.
 
 One command regenerates every table, macro file and figure from `results/`, checks each
 against the committed file byte-for-byte (modulo the provenance stamp), and builds the PDF.
+Tables, macros and the figure provenance JSON are gated; the figure PDFs themselves are only
+reported, since their vector paths move at the last digit across CPUs (see Determinism).
 About 4 min on a laptop CPU; on a fresh clone it first bootstraps `.venv`.
 
 ```bash
@@ -115,6 +117,16 @@ bash reproduce.sh
 ```bash
 cd paper && SOURCE_DATE_EPOCH=0 latexmk -pdf main.tex     # -> paper/main.pdf, by-products in paper/build/
 ```
+
+The same in a container, with TeX Live included so the PDF is built too:
+
+```bash
+docker build -t mpinsde .
+docker run --rm -v "$PWD/paper:/app/paper" mpinsde       # runs reproduce.sh; regenerated paper/ lands on the host
+```
+
+`.github/workflows/ci.yml` runs ruff, mypy, the smoke test and a tables-only `reproduce.sh` on
+every push.
 
 ## Repository layout
 

@@ -1,0 +1,14 @@
+.venv
+runs
+logs
+paper/build
+paper/main.pdf
+**/__pycache__
+*.egg-info
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.claude
+CLAUDE.md
+RESULTS_LEDGER.md
+.DS_Store

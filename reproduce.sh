@@ -91,18 +91,21 @@ for f in table1 table2 numbers robustness_table robustness_macros pairwise_table
         echo "DIFF paper/generated/$f.tex"; fail=1
     fi
 done
-for f in fig_drift_extrap fig_extrap_mech fig_extrap_mech_b; do
-    if git show "HEAD:paper/figures/$f.pdf" 2>/dev/null | cmp -s - "paper/figures/$f.pdf"; then
-        echo "OK   paper/figures/$f.pdf (byte-identical)"
-    else
-        echo "DIFF paper/figures/$f.pdf"; fail=1
-    fi
-done
 if git show "HEAD:paper/figures/fig_extrap_mech.json" 2>/dev/null | cmp -s - "paper/figures/fig_extrap_mech.json"; then
     echo "OK   paper/figures/fig_extrap_mech.json (byte-identical)"
 else
     echo "DIFF paper/figures/fig_extrap_mech.json"; fail=1
 fi
+# Figure PDFs are compared but not gated: the plotted paths come from floating-point
+# simulation, so a different CPU/BLAS moves the vector paths at the last digit while the
+# provenance JSON (checked above, gated) and every number stay identical (README, Determinism).
+for f in fig_drift_extrap fig_extrap_mech fig_extrap_mech_b; do
+    if git show "HEAD:paper/figures/$f.pdf" 2>/dev/null | cmp -s - "paper/figures/$f.pdf"; then
+        echo "OK   paper/figures/$f.pdf (byte-identical)"
+    else
+        echo "WARN paper/figures/$f.pdf differs (float-level, platform-dependent; not a failure)"
+    fi
+done
 [ "$fail" -eq 0 ] && echo "All artefacts reproduce the committed files." \
                   || echo "Some artefacts differ from the committed files (see DIFF lines)."
 echo "(regeneration rewrites the '% generated' stamps; 'git checkout -- paper' restores them)"
