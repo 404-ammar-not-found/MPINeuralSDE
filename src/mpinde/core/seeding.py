@@ -223,7 +223,7 @@ def seed_everything(seed: int = 42) -> SeedContext:
 #: tuning decision (model selection, lambda choice, the go/no-go pilot) is made, and
 #: ``test`` is the reserved final set: one evaluation per configuration, never tuned on.
 #: The workshop paper's held-out ICs are the ``val`` split (scripts/run_extrapolation.py);
-#: ``test`` is reserved and unspent, see docs/preregistration.md §6.3.
+#: ``test`` is reserved and unspent, see the preregistration record §6.3.
 IC_SPLITS: tuple[str, ...] = ("train", "val", "test")
 
 #: Master seed of each *shared* split.  ``train`` is deliberately absent: §8.4 replicates a

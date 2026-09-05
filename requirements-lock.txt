@@ -2,6 +2,8 @@
 # (Python 3.12.13; CPU). Closure of the runtime + dev dependencies only. Install with:
 #     pip install -r requirements-lock.txt && pip install -e ".[dev]"
 # pyproject.toml carries the lower bounds; this file pins them.
+# CPU only. On Linux install the CPU torch wheel first, or PyPI resolves the CUDA build:
+#     pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 ast_serialize==0.6.0
 contourpy==1.3.3
 cycler==0.12.1

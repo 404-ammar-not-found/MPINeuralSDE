@@ -2,13 +2,13 @@
 \begin{table}[t]
   \centering\small
   \setlength{\tabcolsep}{4pt}
-  \caption{\mpinsde{} against each other cell, paired by seed: relative reduction of held-out MSE and seeds in favour; $\dagger$ = clears the preregistered floor ($d_z>1$). Full numbers: Table~\ref{tab:pairwise}.}
+  \caption{\mpinsde{} against each other variant, paired by seed: relative reduction of held-out MSE and seeds in favour; $\dagger$ = clears the preregistered floor ($d_z>1$). Full numbers: Table~\ref{tab:pairwise}.}
   \label{tab:pairwise-compact}
   \begin{tabular}{llrrrrrrr}
     \toprule
     & & \mpinsde & \multicolumn{2}{c}{vs \base} & \multicolumn{2}{c}{vs \phys} & \multicolumn{2}{c}{vs \mic} \\
     \cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
-    arm & stratum & MSE & $\Delta$ & seeds & $\Delta$ & seeds & $\Delta$ & seeds \\
+    $\lambda$ & region & MSE & $\Delta$ & seeds & $\Delta$ & seeds & $\Delta$ & seeds \\
     \midrule
     0.01 & interior & 1.134 & $\mathbf{+29\%}^\dagger$ & 10/10 & $+31\%$ & 10/10 & $-0\%$ & 7/10 \\
     0.01 & boundary & 1.047 & $\mathbf{+30\%}^\dagger$ & 10/10 & $+33\%$ & 9/10 & $-0\%$ & 5/10 \\

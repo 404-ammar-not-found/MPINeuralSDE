@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
   seeds, with the paired \mpinsde{{}} contrasts (relative reduction, seeds in favour,
   $\dagger$ = clears the preregistered floor). $\lVert f\rVert/L$: the true drift's sup-norm
   on the shell over the clamp (representability); out: share of (time $\times$ path) samples
-  whose true state is outside the training box. Physics cells at
+  whose true state is outside the training box. Physics variants at
   $\lambda_{{\mathrm{{phys}}}} = {args.lam:g}$.}}
   \label{{{args.label}}}
   \begin{{tabular}}{{lrrrrrrrr}}

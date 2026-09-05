@@ -37,7 +37,7 @@ from __future__ import annotations
 from mpinde.core.protocols import Metric, MetricResult
 from mpinde.metrics import calibration, deterministic, distributional, rare_events, thermo
 
-__all__ = ["METRICS", "Metric", "MetricResult"]
+__all__ = ["METRICS"]
 
 #: Name -> metric.  The committed set of reported metrics (§8.1); the key is the metric's
 #: only name.

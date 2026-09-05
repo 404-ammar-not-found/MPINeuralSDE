@@ -1,32 +1,45 @@
 \section{Experimental protocol}
 \label{sec:protocol}
-\textbf{Testbed and regimes.} A 2-D coupled double well $dz = -\nabla V\,dt + \sigma\,dW_t$,
-$\sigma = 0.5$, $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 + 4(x_1{-}x_2)^2\big)/4$, wells at
-$\pm(\tfrac14,\tfrac14)$, exact $\rho_\infty$, zero entropy production and exact
-fluctuation--dissipation (FDT) temperature (Appendix~\ref{app:proofs}); the mean first-passage time
-is simulated. Observations every $\Delta = 0.1$ on $t \in [0,10]$ from ICs in
-$[-1,1]^2$, $3000$ epochs. \emph{Queryable process}: $64$ new true trajectories every epoch
-from ICs the learner chooses.
+\textbf{Testbed and regimes.} The testbed is a two-dimensional double well, $dz = -\nabla
+V\,dt + \sigma\,dW_t$ with $\sigma = 0.5$ and $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
+4(x_1{-}x_2)^2\big)/4$. The state is pulled downhill on $V$ and kicked by noise of fixed
+strength $\sigma$. $V$ has two basins, with bottoms at $\pm(\tfrac14,\tfrac14)$, separated
+by a ridge through the origin. Three quantities are known exactly and grade the learned
+models (Proposition~\ref{prop:exact}). They are the long-run distribution $\rho_\infty
+\propto e^{-2V/\sigma^2}$, the entropy production, which is zero at equilibrium, and the
+fluctuation--dissipation theorem (FDT) temperature, which equals $\sigma$. The mean
+first-passage time, the average time to cross the ridge from one basin to the other, has no
+formula and is simulated. Observations are taken every $\Delta = 0.1$ on $t \in [0,10]$ from
+ICs in $[-1,1]^2$, for $3000$ epochs. The process is queryable and supplies $64$ new true
+trajectories per epoch from ICs the learner chooses.
 
-\textbf{Primary measurement.} $32$ fixed held-out ICs, never used for training or checkpoint
-selection, stratified by sup-norm radius about the box centre: interior ($(0,0.5]$ box
-half-widths) and boundary ($(0.5,1]$) are \emph{in-support}, exterior ($(1,4]$) is \emph{out of
-support}. Each IC is scored on $32$ paths under common random numbers (CRN), so the MSE is a
-strong error \citep{kloeden1992}, minimised by the truth and penalising collapse
+\looseness=-1 \textbf{Primary measurement.} The primary score is the held-out MSE on $32$
+starting points fixed in advance and never used for training or model selection. Each is
+binned by its sup-norm distance from the box centre. Interior (up to $0.5$) and boundary
+($0.5$ to $1$) lie inside the training box, exterior ($1$ to $4$) outside it. From each
+start the truth and the model are run $32$ times on the same $32$ noise sequences (common
+random numbers, CRN), and the error is the mean squared distance between matched paths, the
+strong error of \citet{kloeden1992}. Shared noise makes the truth the minimiser and a
+noiseless model unable to follow the kicks, so the score does not reward collapse
 (Proposition~\ref{prop:crn}).
 
-\looseness=-1 \textbf{Extrapolation arm.} A dedicated arm ($n=5$) makes extrapolation
-\emph{representable and unvisited}: training ICs in $[-0.5,0.5]^2$ (true paths pass radius $0.75$ in
-\ShellAOosTrainOccPastSZeroSevenFive{} of samples, never radius $1$), the clamp raised to
-$L = 200$ so the true drift on $(0.5,1]$ is representable. Each sup-norm shell of held-out ICs (absolute radius; box half-width $0.5$) is scored on the strong error counted only on samples
-whose true state lies outside the box, plus the first-step error from the shell's ICs. Shell
-occupancy is 5--8\%: unlike \S\ref{sec:results}'s stratum MSE, the score conditions on those samples.
+\looseness=-1 \textbf{Extrapolation experiment.} A dedicated experiment ($n=5$) makes
+extrapolation representable and unvisited. Training ICs lie in $[-0.5,0.5]^2$ and the drift
+bound is raised to $L = 200$ so the true drift on $(0.5,1]$ is representable. Held-out ICs
+are binned into shells by sup-norm radius, $(0.5,1]$ being the first outside the box. Each
+shell is scored on the strong error over out-of-box samples and on the first-step error from
+its ICs. Only 5-8\% of a shell's samples are outside the box, and the score is taken over
+these.
 
-\textbf{Decision rules.} Every contrast is paired by seed: the mean gap $\bar d$ must clear the floor
-$\max(s_d, \text{MC error})$ --- when $s_d$ dominates, a fixed gate $d_z = \bar d/s_d > 1$ ($p \approx 0.089$ at $n=5$, $0.012$ at
-$n=10$). A contrast \emph{clears} or is \emph{within} the floor, and we report the mean
-either way. Exact sign-flip $p$-values are Holm-corrected over the
-\FamilySize{} hypotheses of the full sweep (Table~\ref{tab:sweep-full}). The smallest attainable adjusted $p$ is
-\HolmMinAttainableAtTen{} at $n=10$ (and $1$ at $n=5$): Holm is resolution, not a gate. Floors and rules were fixed before any
-comparison. Relative gaps are signed so positive favours the treated cell. Every checkpoint is re-scored on six further axes
-(Table~\ref{tab:sixaxis}).
+\looseness=-1 \textbf{Decision rules.} A contrast is one comparison of two variants on one
+score. Every contrast is paired by seed, each variant's seed-$k$ run against the other's
+seed-$k$ run, and the mean gap $\bar d$ must clear the floor $\max(s_d, \text{MC error})$;
+when $s_d$ dominates, this is a fixed gate $d_z = \bar d/s_d > 1$ (paired $t$, $p \approx
+0.089$ at $n=5$, $0.012$ at $n=10$). A contrast clears or is within the floor, and we report
+the mean either way. Exact sign-flip $p$-values are Holm-corrected over the \FamilySize{}
+hypotheses of the full sweep (Table~\ref{tab:sweep-full}). The smallest attainable adjusted
+$p$ is \HolmMinAttainableAtTen{} (an $n=10$ contrast; $n=5$ contrasts cannot fall below
+$0.56$, Lemma~\ref{lem:pmin}), so Holm reports resolution only. Floors and rules were fixed
+before any comparison. Relative gaps are signed so positive favours the treated variant.
+Every checkpoint is re-scored on six further axes (Table~\ref{tab:sixaxis}).
+

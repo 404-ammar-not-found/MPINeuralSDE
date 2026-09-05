@@ -72,7 +72,7 @@ autocorrelated, so the effective sample size is far below ``N`` and the bootstra
 error is optimistic (thin the sample by the integrated autocorrelation time first).
 
 These metrics compare *marginals*; a path-law score (signature kernel) is not implemented,
-see docs/design-decisions.md D2.
+see the design record D2.
 """
 
 from __future__ import annotations
@@ -360,7 +360,7 @@ def log_partition_grid(
 ) -> float:
     r"""``log Z = log \int \tilde\rho`` by tensor-product midpoint quadrature.
 
-    Needed because :class:`~mpinde.core.protocols.HasStationaryLogDensity` returns
+    Needed because a system's ``stationary_log_density`` returns
     ``log rho_inf`` only up to an additive constant, while KL needs the normalised density.
     For the Tier-1 double well ``\tilde\rho = \exp(-2V/\sigma^2)`` in ``d = 2``, so a grid
     is exact to quadrature error and costs milliseconds -- far better than any sampling

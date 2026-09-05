@@ -35,7 +35,7 @@ CONVENTIONS
 ===============================================================================
 
 * ``terms`` maps a name to the **unweighted, graph-attached** value of that loss term --
-  exactly what :meth:`~mpinde.core.protocols.Loss.terms` returns.  The graph attachment is
+  exactly what a loss's ``terms()`` returns.  The graph attachment is
   load-bearing: :class:`GradNormBalancer` and :class:`NTKBalancer` differentiate each term
   separately, which detached floats cannot support.
 * Every strategy is an :class:`~torch.nn.Module`, including the ones with no parameters, so
@@ -366,7 +366,7 @@ class NTKBalancer(_GradBasedWeighting):
 
     **APPROXIMATION -- read before quoting a number from this.**  The exact
     :math:`\operatorname{tr} K_i = \sum_k \|\nabla_\theta r_i(x_k)\|^2` needs the gradient of
-    each *individual* residual :math:`r_i(x_k)`.  The :class:`~mpinde.core.protocols.Loss`
+    each *individual* residual :math:`r_i(x_k)`.  The loss ``terms()``
     contract exposes reduced scalars only, so what is computed here is
     :math:`\|\nabla_\theta L_i\|^2` -- the squared norm of the *aggregated* gradient, i.e.
     the trace of the rank-one kernel of the mean residual.  The two agree up to the

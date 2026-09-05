@@ -151,7 +151,7 @@ def continuity_residual(seg_ends: Tensor, true_starts: Tensor) -> Tensor:
 
 
 class MPINeuralODELoss:
-    """Weighted composite of the four terms; satisfies ``core.protocols.Loss``.
+    """Weighted composite of the four terms.
 
     Takes the already-computed *unweighted* terms rather than computing the rollout
     itself: the rollout differs between the single-shot and the MIC branch (that is the

@@ -12,7 +12,7 @@
 # lands in the gitignored runs/, never in results/.  Resume is free: a shard whose JSON
 # exists is skipped, so a killed queue restarts where it stopped.
 #
-# Determinism scope (docs/REPRODUCE.md §Determinism): seeds pin every random stream, so a
+# Determinism scope (README.md, Determinism): seeds pin every random stream, so a
 # rerun on the same hardware and library stack reproduces the shipped numbers; a different
 # CPU/BLAS reproduces the paper's conclusions, not bit-identical floats.
 set -euo pipefail
@@ -22,6 +22,7 @@ PY=.venv/bin/python
 if ! $PY -c "import mpinde" >/dev/null 2>&1; then
     echo "== bootstrapping .venv (first run only)"
     python3 -m venv .venv
+    $PY -m pip install --quiet torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
     $PY -m pip install --quiet -r requirements-lock.txt
     $PY -m pip install --quiet -e . --no-deps
 fi
@@ -32,7 +33,7 @@ $PY scripts/build_jobs.py --out runs/jobs_full.txt
 
 echo "== training queue (runs/queue/status.txt tracks progress; safe to kill and re-run)"
 JOBS=runs/jobs_full.txt SLOTS="${SLOTS:-7}" THREADS="${THREADS:-2}" EPOCHS="${EPOCHS:-3000}" \
-    bash scripts/run_queue.sh
+    PYTHON="$PY" bash scripts/run_queue.sh
 
 echo "== derived artefacts from the fresh checkpoints (the documented eval commands, on runs/)"
 run() { echo "== $*"; $PY "$@"; }
@@ -61,5 +62,5 @@ run scripts/sweep_report.py --arm 0.01=runs/lam0.01 --arm 0.1=runs/lam0.1 \
 
 echo
 echo "Retraining complete: runs/ now mirrors results/ (run dirs, arm shards, runs/derived/)."
-echo "Compare against the shipped artefacts with the commands in docs/REPRODUCE.md, or"
-echo "rebuild the paper from the retrained copy by pointing those commands at runs/."
+echo "Compare against the shipped artefacts with the commands in reproduce.sh, or rebuild"
+echo "the paper from the retrained copy by pointing those commands at runs/."

@@ -86,14 +86,8 @@ pip-log.txt
 # latexmk by-products of the paper build (paper/.latexmkrc routes them into paper/build/)
 paper/build/
 paper/main.pdf
-# build_workshop_table.py still emits the tables cut from the 8-page paper (macros only survive)
-paper/generated/transient_table.tex
-paper/generated/transient_table_registered.tex
-paper/generated/gnorm_table.tex
 
 # Internal working notes and planning documents. Kept locally, not published.
-# The design and the registered plan are published, restated for a reader, in
-# docs/design-decisions.md and docs/preregistration.md.
 CLAUDE.md
 AGENTS.md
 .claude/

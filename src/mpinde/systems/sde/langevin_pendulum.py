@@ -415,8 +415,8 @@ class LangevinPendulum(BaseSystem):
     def stationary_log_density(self, z: Tensor) -> Tensor:
         r""":math:`\log\rho_\infty = (\cos q - p^2/2)/T`, returned **without** ``log Z``.
 
-        Satisfies :class:`~mpinde.core.protocols.HasStationaryLogDensity`, which specifies
-        "up to an additive constant"; the constant is :meth:`log_partition` and is kept out
+        The repo-wide contract for ``stationary_log_density`` is "up to an additive
+        constant"; the constant is :meth:`log_partition` and is kept out
         for the same reason as in :class:`~mpinde.systems.sde.double_well_2d.DoubleWell2D`
         (most consumers are invariant to it, and here it is not even expensive).
 

@@ -236,8 +236,8 @@ class DoubleWell2D(BaseSystem):
     def stationary_log_density(self, z: Tensor) -> Tensor:
         r""":math:`\log\rho_\infty(z) = -2V(z)/\sigma^2 - \log Z`, returned **without** ``log Z``.
 
-        Satisfies :class:`~mpinde.core.protocols.HasStationaryLogDensity`, which specifies
-        "up to an additive constant".  The constant is :meth:`log_partition`; it is kept out
+        The repo-wide contract for ``stationary_log_density`` is "up to an additive
+        constant".  The constant is :meth:`log_partition`; it is kept out
         of this method because it costs a quadrature and almost every consumer (KL against a
         self-normalised estimate, Metropolis ratios, score matching) is invariant to it.
         Exact for **any** ``circulation`` -- that is the whole point of the construction.

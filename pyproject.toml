@@ -1,5 +1,5 @@
 [build-system]
-requires      = ["setuptools>=64", "wheel"]
+requires      = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version         = "0.1.0"
 description     = "MPINeuralODE (baseline) and MPINeuralSDE: physics-informed multiple-shooting neural differential equations."
 readme          = "README.md"
 requires-python = ">=3.10"
-license         = { text = "MIT" }
+license         = "CC-BY-4.0"
+license-files   = ["LICENSE"]
 keywords = [
     "neural-sde", "neural-ode", "physics-informed", "stochastic-differential-equations",
     "multiple-shooting", "scientific-machine-learning",
@@ -35,6 +36,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
+    "sympy>=1.12",
     "ruff>=0.5",
     "mypy>=1.8",
 ]
@@ -99,7 +101,7 @@ strict_equality        = true
 # without that noise.
 
 [[tool.mypy.overrides]]
-module = ["torchsde.*", "torchdiffeq.*", "ot.*", "scipy.*", "matplotlib.*", "sigkernel.*"]
+module = ["torchsde.*", "torchdiffeq.*", "ot.*", "scipy.*", "matplotlib.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -4,7 +4,7 @@
 #     bash reproduce.sh
 #
 # Nothing retrains: every table, macro file and figure is regenerated from results/
-# (see docs/REPRODUCE.md for the artefact-by-artefact table), each regenerated file is
+# (the commands below are the artefact-by-artefact record), each regenerated file is
 # checked byte-for-byte against the committed version (modulo the "% generated" provenance
 # stamp), and the paper is rebuilt with latexmk if available.  Runtime: about 4 minutes on
 # a laptop CPU (fig_extrap_mech dominates); the environment bootstrap on a fresh clone adds
@@ -17,11 +17,12 @@ PY=.venv/bin/python
 if ! $PY -c "import mpinde" >/dev/null 2>&1; then
     echo "== bootstrapping .venv (first run only)"
     python3 -m venv .venv
+    $PY -m pip install --quiet torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
     $PY -m pip install --quiet -r requirements-lock.txt
     $PY -m pip install --quiet -e . --no-deps
 fi
 
-# --- regenerate every artefact into paper/ (the commands of docs/REPRODUCE.md) ----------
+# --- regenerate every artefact into paper/ ---------------------------------------------
 run() { echo "== $*"; $PY "$@"; }
 
 run scripts/build_workshop_table.py \
@@ -38,7 +39,7 @@ run scripts/build_pairwise_table.py \
 run scripts/build_six_axis_table.py --in-dir results/derived/six_axis --lam 0.01 \
     --out paper/generated/six_axis_table.tex
 run scripts/build_fixed_table.py --arm OzT=results/arms/ozaki3000 --prefix OzT \
-    --label tab:ozaki --caption PLACEHOLDER --out paper/generated/ozaki_table.tex
+    --label tab:ozaki --caption "Superseded by ozaki_table_short.tex" --out paper/generated/ozaki_table.tex
 run scripts/build_extrap_shell_table.py --in results/derived/extrap_shells_box0.5.json \
     --lam 0.01 --metric mse_oos --prefix ShellAOos --label tab:shells-A-Oos \
     --variant Colloc=results/derived/extrap_shells_colloc.json --out paper/generated/shell_Oos_A.tex
@@ -57,10 +58,6 @@ run scripts/build_mfpt_signed_macros.py --in-dir results/derived/six_axis \
 run scripts/build_run_inventory.py --runs-root results --out paper/generated/run_inventory.tex
 run scripts/build_short_tables.py --paper paper/generated
 
-run scripts/fig_workshop_setup.py \
-    --mpinsde results/extrap/extrap.MPINeuralSDE-4033bdca050c-0 \
-    --baseline results/extrap/extrap.NeuralSDE-4307d3bcd30c-0 \
-    --out paper/figures/fig_setup.pdf
 run scripts/fig_drift_field.py \
     --base results/extrap/extrap.NeuralSDE.box0.5.L200-96b944cd08ee-0 \
     --phys results/extrap/extrap.NeuralSDE+phys.box0.5.L200-0c041418b0ad-0 \
@@ -94,13 +91,18 @@ for f in table1 table2 numbers robustness_table robustness_macros pairwise_table
         echo "DIFF paper/generated/$f.tex"; fail=1
     fi
 done
-for f in fig_setup fig_drift_extrap fig_extrap_mech; do
+for f in fig_drift_extrap fig_extrap_mech fig_extrap_mech_b; do
     if git show "HEAD:paper/figures/$f.pdf" 2>/dev/null | cmp -s - "paper/figures/$f.pdf"; then
         echo "OK   paper/figures/$f.pdf (byte-identical)"
     else
         echo "DIFF paper/figures/$f.pdf"; fail=1
     fi
 done
+if git show "HEAD:paper/figures/fig_extrap_mech.json" 2>/dev/null | cmp -s - "paper/figures/fig_extrap_mech.json"; then
+    echo "OK   paper/figures/fig_extrap_mech.json (byte-identical)"
+else
+    echo "DIFF paper/figures/fig_extrap_mech.json"; fail=1
+fi
 [ "$fail" -eq 0 ] && echo "All artefacts reproduce the committed files." \
                   || echo "Some artefacts differ from the committed files (see DIFF lines)."
 echo "(regeneration rewrites the '% generated' stamps; 'git checkout -- paper' restores them)"

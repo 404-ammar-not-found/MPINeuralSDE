@@ -246,7 +246,7 @@ def test_stationary_log_density_normalises_to_exactly_one(float64_module: object
     r"""``\int \exp(\log\rho_\infty - \log Z) = 1`` on ``[-\pi,\pi) \times \mathbb R``.
 
     This is the assertion that ties :meth:`stationary_log_density` and :meth:`log_partition`
-    to each other *and* to the domain.  ``HasStationaryLogDensity`` only promises a density up
+    to each other *and* to the domain.  ``stationary_log_density`` only promises a density up
     to an additive constant, so nothing else in the codebase can notice if ``log Z`` is off:
     a self-normalised KL, a score, a Metropolis ratio are all invariant to it.  What is not
     invariant is ``kl_to_log_density(..., log_z=...)``, which axis 2 reports as an **absolute**

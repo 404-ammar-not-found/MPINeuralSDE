@@ -1,14 +1,12 @@
-\section{Limitations and conclusion}
+\section{Limitations and future work}
 \label{sec:limitations}
-\looseness=-1 Compute set the design's limits: one testbed, exact drift as prior (no misspecified-prior
-arm); no external baseline (\S\ref{sec:intro}); a saturated clamp ($L = 20$) outside the
-extrapolation arm (set $L$ from $\sup\lVert f_{\mathrm{phys}}\rVert$ on the target
-region); MIC's two halves separated only by the Ozaki arm (which also moves $K$); no
-pointwise-continuity cell; $8$ exterior held-out ICs; $n=5$ on later arms; only
-$\lambda_{\mathrm{phys}}$ swept; checkpoint selection on in-support validation MSE. The
-lead over MIC is within the floor everywhere; under Ozaki every treated cell is behind the
-baseline in-support. \emph{Conclusion:} with queryable data MPINSDE wins on extrapolation
-(\ShellAOosSOneVsBaseRel{} where the drift is representable; every seed, within floor),
-matches MIC in-support (within MIC's floor out of support) and under EM never loses to the
-baseline. Structurally, $f_\theta = -\nabla U_\theta$ would make detailed balance exact, leaving
-FDT to fix one temperature (Proposition~\ref{prop:exact}).
+Compute dictated the design (Appendix~\ref{app:limits} lists each cut and the closing
+experiment). A fixed dataset cannot run MIC (\S\ref{sec:results}; Appendix~\ref{app:limits}
+proposes a substitute). Rare events are the open failure, since every treated model is worse
+on first-passage time and the MIC variants cross the barrier too fast; a candidate fix is a
+gradient drift $f_\theta = -\nabla U_\theta$ with constant scalar diffusion
+(Proposition~\ref{prop:exact}). \textbf{Conclusion.} With queryable data, \mpinsde{} leads
+on extrapolation (\ShellAOosSOneVsBaseRel{}, within floor), matches \mic{} in-support, never
+loses to the baseline on accuracy under EM (Tables~\ref{tab:sweep}
+and~\ref{tab:robustness}), but loses on first-passage time.
+

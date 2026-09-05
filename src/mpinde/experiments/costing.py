@@ -34,8 +34,8 @@ MPINDE trains a 33,666-parameter MLP on a 2-D state, stepped **sequentially** by
 Euler-Maruyama.  A single rollout is ~1000 dependent steps over tensors of a few hundred
 floats: no step can start before the last finished, and none of them fills a GPU.  The wall
 clock is set by *kernel-launch latency*, which barely differs between an L4 and an H100 --
-the predecessor repo measured A100 ~= H100 for exactly this workload, and the local probe
-reproduces the signature:
+the MPINeuralODE reference implementation reports A100 ~= H100 for exactly this workload,
+and the local probe reproduces the signature:
 
 * Apple MPS, unpacked, is **5.8x slower than one CPU core** (4.09 vs 0.709 s/epoch on the
   probe's own epoch loop).  An accelerator that loses to a single core is paying pure launch
@@ -81,7 +81,7 @@ __all__ = [
 #: GBP -> USD mid-market, **xe.com, 2026-07-27 07:03 UTC**, read 2026-07-27.
 #:
 #: One rate, cited once.  Two rates (1.3308 and 1.3357) were previously in use across this
-#: module and ``docs/cloud_plan.md``, a 0.4% inconsistency -- negligible against the
+#: module and ``the cloud-cost plan``, a 0.4% inconsistency -- negligible against the
 #: throughput uncertainty, but it made two documents disagree about the same purchase for no
 #: reason.  FX moves ~2% a month; that is an order of magnitude below the throughput band
 #: and is deliberately not modelled.
@@ -150,7 +150,8 @@ RATES: dict[str, Rate] = {
         _RUNPOD,
         "2026-07-27",
         note="8.5x the 4090-community price for ~the same launch latency. Measured A100 ~= "
-        "H100 on the predecessor workload: this row exists to be rejected, with a number.",
+        "H100 on the MPINeuralODE reference workload: this row exists to be rejected, "
+        "with a number.",
     ),
     # ---- CPU.  Not a fallback: at 1 thread per run this workload is embarrassingly parallel
     #      across cores, and it is the only device family for which a throughput has actually
@@ -323,7 +324,7 @@ MEASURED_CPU = Basis(
         "and the W2 estimate (superlinear in n) are on top of it.",
         "§9's discretisation re-check: a second evaluation per run at a finer dt_eval.",
         "Storage. RunPod bills a stopped pod's volume at $0.20/GB/mo -- DOUBLE the running "
-        "rate -- and no rate here is a storage rate. See docs/cloud_plan.md §4.3.",
+        "rate -- and no rate here is a storage rate. See the cloud-cost plan §4.3.",
         "Re-runs. §8.7 keeps diverged and NaN'd runs in the ledger; they consumed compute "
         "and their replacements consume it again.",
     ),

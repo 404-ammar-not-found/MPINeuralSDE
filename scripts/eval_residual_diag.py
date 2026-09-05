@@ -9,7 +9,8 @@ soft clamp at the pre-clamp drift magnitude, and the RMS-relative drift error pe
 lambda-weighted loss-term shares at epoch 0 and the last epoch from history.json, and a
 region-binned drift error (wells / saddle / rim) for every shipped checkpoint.
 
-    python scripts/eval_residual_diag.py --runs-root results --out results/derived/diag_residual.json
+    python scripts/eval_residual_diag.py --runs-root results \
+        --out results/derived/diag_residual.json
 """
 
 from __future__ import annotations

@@ -3,14 +3,14 @@
 #
 # The earlier per-stage launcher (one pool per lambda) serialised on a
 # barrier per lambda: the last MPINeuralSDE of one stage holds six slots empty for ~50 min
-# while it finishes. Measured shard costs are 22 / 63 / 66 / 112 min for
+# while it finishes. Measured shard costs are 30 / 63 / 91 / 111 min for
 # NeuralSDE / +phys / +MIC / MPINeuralSDE at 3000 epochs on two threads, so that barrier is
 # expensive. Here every shard is one line of one job file, ordered by scientific priority
 # first and longest-first within a priority, and a single `xargs -P` pool drains it.
 #
 #   JOBS=jobs.txt SLOTS=7 bash scripts/run_queue.sh
 #
-# Job line: <tag> <cell> <seed> <lambda_phys|-> [extra run_extrapolation.py args...]
+# Job line: <tag> <variant> <seed> <lambda_phys|-> [extra run_extrapolation.py args...]
 #   e.g. "fixed8 MPINeuralSDE 0 0.01 --fixed-data --n-traj 8"
 # Resume is by artefact: a shard whose .json exists is skipped, so re-running is free and a
 # killed queue restarts where it stopped.
@@ -34,8 +34,8 @@ run_one() {
   # worse, occupies a slot a finishable shard could use.
   # Measured on 3000 epochs / 2 threads, clean (uncontended) runs.
   case "$cell" in
-    MPINeuralSDE)   est=115;; NeuralSDE+MIC) est=70;;
-    NeuralSDE+phys) est=70;;  *)             est=25;;
+    MPINeuralSDE)   est=115;; NeuralSDE+MIC) est=95;;
+    NeuralSDE+phys) est=70;;  *)             est=35;;
   esac
   if [ -n "${DEADLINE:-}" ] && [ "$(( $(date +%s) + est*60 ))" -ge "$DEADLINE" ]; then
     echo "DEADLINE-SKIP $tag $cell s$seed (needs ${est}m, would overrun)" | tee -a runs/queue/status.txt
@@ -43,7 +43,7 @@ run_one() {
   fi
   lp=""; [ "$lam" != "-" ] && lp="--lambda-phys $lam"
   # shellcheck disable=SC2086
-  OMP_NUM_THREADS="$THREADS" MKL_NUM_THREADS="$THREADS" python3 scripts/run_extrapolation.py \
+  OMP_NUM_THREADS="$THREADS" MKL_NUM_THREADS="$THREADS" "${PYTHON:-python3}" scripts/run_extrapolation.py \
     --epochs "$EPOCHS" --seeds "$seed" --cells "$cell" $lp \
     --weighting pinned_phys --n-ics 32 --n-paths 32 $extra \
     --out "$base.json" --ledger "$out/ledgers/${slug}.s${seed}.md" \

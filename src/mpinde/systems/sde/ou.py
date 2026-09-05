@@ -339,8 +339,8 @@ class OrnsteinUhlenbeck(BaseSystem):
     def stationary_log_density(self, z: Tensor) -> Tensor:
         r""":math:`\log\rho_\infty(z) = \log\mathcal N(z;\ \mu, P)`.
 
-        Satisfies :class:`~mpinde.core.protocols.HasStationaryLogDensity`.  That protocol
-        only promises "up to an additive constant"; here the constant is known, so the return
+        The repo-wide contract for ``stationary_log_density`` only promises "up to an
+        additive constant"; here the constant is known, so the return
         value is **exactly** normalised and may be exponentiated directly.
         """
         return self._gauss_logpdf(z, self.mu, self.stationary_cov())

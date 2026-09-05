@@ -7,9 +7,8 @@ Two guarantees:
    and must reproduce the stored ``config_hash`` -- the 12-hex identity in the directory
    name.  If this fails, the paper's run directories are no longer addressable from the code.
 2. ``scripts/run_extrapolation.py`` trains the baseline and MPINSDE for a handful of epochs on a
-   short horizon into a temporary runs root, writes the shard JSON the tables are built from,
-   and ``scripts/fig_workshop_setup.py`` draws Figure 1 from those checkpoints.  Nothing under
-   ``runs/``, ``results/`` or the ledger is touched.
+   short horizon into a temporary runs root and writes the shard JSON the tables are built
+   from.  Nothing under ``runs/``, ``results/`` or the ledger is touched.
 """
 
 from __future__ import annotations
@@ -83,12 +82,6 @@ def test_pipeline_smoke(tmp_path: Path) -> None:
         for f in ("config.json", "meta.json", "metrics.json", "history.json", "best.pt"):
             assert (d / f).exists(), f"{d.name}/{f}"
         assert json.loads((d / "meta.json").read_text())["status"] == "ok"
-    fig = tmp_path / "fig_setup.pdf"
-    subprocess.run([PY, "scripts/fig_workshop_setup.py", "--mpinsde",
-                    str(run_dirs["extrap.MPINeuralSDE"]), "--baseline",
-                    str(run_dirs["extrap.NeuralSDE"]), "--t1", "2", "--out", str(fig)],
-                   cwd=ROOT, check=True, timeout=120)
-    assert fig.exists() and fig.with_suffix(".json").exists()
 
 
 @pytest.mark.skipif(not (RESULTS / "derived" / "six_axis").exists(),

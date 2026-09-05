@@ -747,7 +747,7 @@ def test_w2_recovers_the_exact_gaussian_wasserstein_distance(
 def test_log_partition_of_the_normalised_stationary_density_is_zero(rig: Rig2D) -> None:
     """``OrnsteinUhlenbeck.stationary_log_density`` is exactly normalised, so ``log Z = 0``.
 
-    ``HasStationaryLogDensity`` only promises "up to an additive constant"; OU is the one
+    ``stationary_log_density`` only promises "up to an additive constant"; OU is the one
     testbed where the constant is known, which makes it the calibration point for the
     quadrature that Tier 1 has to rely on.
     """

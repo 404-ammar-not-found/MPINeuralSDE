@@ -2,11 +2,11 @@
 \begin{table}[t]
   \centering\footnotesize
   \setlength{\tabcolsep}{3pt}
-  \caption{Direct paired contrasts of \mpinsde{} against each other cell: held-out MSE ($\times 10^{-2}$), the paired gap (rival $-$ \mpinsde), relative improvement, the preregistered floor $\max$(seed spread, MC error), whether the gap clears it ($d_z>1$), seeds in favour, exact sign-flip $p$.}
+  \caption{Direct paired contrasts of \mpinsde{} against each other variant: held-out MSE ($\times 10^{-2}$), the paired gap (rival $-$ \mpinsde), relative improvement, the preregistered floor $\max$(seed spread, MC error), whether the gap clears it ($d_z>1$), seeds in favour, exact sign-flip $p$.}
   \label{tab:pairwise}
   \begin{tabular}{llrrrrrrrlr}
     \toprule
-    $\lambda$ & stratum & rival & rival & \mpinsde & gap & rel. & floor & $d_z$ & seeds & $p$ \\
+    $\lambda$ & region & rival & rival & \mpinsde & gap & rel. & floor & $d_z$ & seeds & $p$ \\
     \midrule
     0.01 & interior & \base & 1.605 & 1.134 & \textbf{+0.471} & $+29\%$ & 0.302 & 1.56 & 10/10 & 0.002 \\
     0.01 & interior & \phys & 1.644 & 1.134 & {+0.510} & $+31\%$ & 0.614 & 0.83 & 10/10 & 0.002 \\

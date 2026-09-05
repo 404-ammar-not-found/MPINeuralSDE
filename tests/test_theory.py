@@ -2,7 +2,7 @@
 
 Each test re-derives the stated result by a route that does not share code with the
 implementation it checks (closed forms, brute-force enumeration, exact-transition sampling,
-SymPy), and pins the numbers the manuscript quotes.  See AUDIT.md.
+SymPy), and pins the numbers the manuscript quotes.  Item IDs (M1-M7) are the 2026-08-21 audit's.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -17,20 +18,21 @@ import pytest
 import sympy as sp
 import torch
 
-from mpinde.core.config import RunConfig
+from mpinde.experiments.power import holm
 from mpinde.sde.model import MPINeuralSDE
 from mpinde.systems.sde.double_well_2d import DoubleWell2D
 
-RESULTS = Path(__file__).resolve().parents[1] / "results"
+_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT / "scripts"))
+from shipped import load_checkpoint  # noqa: E402  (scripts/ is not a package)
+
+RESULTS = _ROOT / "results"
 BASELINE_RUN = RESULTS / "extrap" / "extrap.NeuralSDE-4307d3bcd30c-0"
 needs_results = pytest.mark.skipif(not BASELINE_RUN.exists(), reason="shipped results/ absent")
 
 
 def _load(run_dir: Path) -> MPINeuralSDE:
-    cfg = RunConfig.from_dict(json.loads((run_dir / "config.json").read_text()))
-    model = MPINeuralSDE.from_config(cfg)
-    model.load_state_dict(torch.load(run_dir / "best.pt", map_location="cpu"))
-    return model.double().eval()
+    return load_checkpoint(run_dir)[0].double().eval()
 
 
 # ----------------------------------------------------------------------------- M1
@@ -109,7 +111,10 @@ def test_m3_prop6iii_ou_crn_collapsed_error_exact_transitions() -> None:
 
 # ----------------------------------------------------------------------------- M4
 def test_m4_thm7_ou_leading_bias_is_minus_kappa_delta_g() -> None:
-    """Thm 7 on OU at several Delta: (Ghat - G)/(Delta G) -> -kappa; closed form + MC."""
+    """Theorem 2 (thm:embias) on OU at several Delta: (Ghat - G)/(Delta G) -> -kappa.
+
+    Closed form and Monte Carlo.
+    """
     kappa, sigma = 2.0, 0.6
     g_true = sigma**2
     rng = np.random.default_rng(4)
@@ -150,9 +155,11 @@ def _em_sigma2_ratio(system: DoubleWell2D, z0: torch.Tensor, delta: float,
 
 
 def test_m4_em_bias_on_the_double_well_at_delta_0p1() -> None:
-    """Thm 7 on the paper's double well, Delta = 0.1: stationary vs near-origin vs MIC states.
+    """Theorem 2 (thm:embias) on the paper's double well at Delta = 0.1.
 
-    Numbers recorded in AUDIT.md (M4); the assertions pin the qualitative content only:
+    Stationary vs near-origin vs MIC states.
+
+    Numbers recorded by the 2026-08-21 audit (M4); the assertions pin the qualitative content only:
     stationary states under-estimate (as the baseline's 20% does), near-origin states do not.
     """
     torch.manual_seed(0)
@@ -171,7 +178,8 @@ def test_m4_em_bias_on_the_double_well_at_delta_0p1() -> None:
     print(f"M4 double well Delta=0.1: sigma2 ratio stationary={r_stat:.3f} "
           f"near-origin={r_origin:.3f} MIC-log-half={r_miclog:.3f}")
     assert 0.6 < r_stat < 0.85        # under-estimate; paper quotes 0.72 and baseline 0.80 sigma
-    assert r_origin > 0.95            # J = diag(+4, -4) at the saddle: first-order bias cancels
+    # J has eigenvalues +8, -4 at the saddle (Tr J = 4): first-order bias is +2*Delta*sigma^2 > 0
+    assert r_origin > 0.95
     assert r_miclog > 1.0             # cubic drift growth past the wells over-inflates the residual
 
 
@@ -224,7 +232,8 @@ def _holm(p: list[float]) -> list[float]:
 
 
 def test_m6_lemma10_signflip_and_holm_minima_by_enumeration() -> None:
-    """Lemma 10: min sign-flip p = 2^{1-n} at n=5,10; Holm minima m=15 (0.0293), 42 (0.082)."""
+    """Lemma (lem:pmin): min sign-flip p = 2^{1-n} at n=5,10; Holm floors for the paper's
+    families, M=27 (0.0527 at n=10) and 42 (0.082); and the mixed-n floor of the 27-family."""
     rng = np.random.default_rng(6)
     for n in (5, 10):
         best = min(_p_signflip(np.abs(rng.normal(size=n)) + 0.1) for _ in range(20))
@@ -233,20 +242,20 @@ def test_m6_lemma10_signflip_and_holm_minima_by_enumeration() -> None:
         mixed[0] = -abs(mixed[0]) if (mixed[1:] > 0).all() else mixed[0]
         if (mixed > 0).sum() not in (0, n):
             assert _p_signflip(mixed) >= 2.0 ** (2 - n)
-    for m, n, want in ((15, 10, 0.0293), (42, 10, 0.082), (15, 5, 0.9375)):
+    for m, n, want in ((27, 10, 0.0527), (42, 10, 0.082), (27, 5, 1.0), (15, 10, 0.0293)):
         ps = [2.0 ** (1 - n)] + [1.0] * (m - 1)
         assert abs(min(_holm(ps)) - min(1.0, m * 2.0 ** (1 - n))) < 1e-12
         assert abs(min(_holm(ps)) - want) < 6e-4
+    # the paper's accuracy family mixes 18 contrasts at n=10 with 9 at n=5: an n=5 contrast
+    # ranked after the eighteen n=10 ones cannot fall below 9 * 2^-4 = 0.5625 (appendix, after
+    # the lemma), while the family-wide floor 27 * 2^-9 is attained only by an n=10 contrast.
+    adj = _holm([2.0**-9] * 18 + [2.0**-4] * 9)
+    assert abs(min(adj[:18]) - 27 * 2.0**-9) < 1e-12
+    assert abs(min(adj[18:]) - 0.5625) < 1e-12
     # the repository's holm() agrees with the independent one on random inputs
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "sweep_report", Path(__file__).resolve().parents[1] / "scripts" / "sweep_report.py")
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
     for _ in range(50):
         ps = list(rng.uniform(0, 1, size=rng.integers(1, 20)))
-        assert np.allclose(mod.holm(ps), _holm(ps))
+        assert np.allclose(holm(ps), _holm(ps))
 
 
 def test_m6_lemma9_additive_scores_give_s_zero_and_old_rule_fires() -> None:
@@ -259,7 +268,7 @@ def test_m6_lemma9_additive_scores_give_s_zero_and_old_rule_fires() -> None:
     ci = closure_interaction(both=both, phys_only=phys, mic_only=mic, baseline=base)
     # Lemma 9 holds: S = 0 (to round-off) on the scale where the score is additive (raw).
     assert abs(ci.by_scale["raw"].s) < 1e-8
-    # DEFECT E6 (AUDIT.md): the primary scale is log, on which raw-additive data reads
+    # DEFECT E6 (2026-08-21 audit): the primary scale is log, on which raw-additive data reads
     # S_log = log(0.7*0.8/0.5) = +0.113 >> floor, and the raw-scale "agreement" check is a
     # bare sign test (`v.s > 0.0`) with no floor, so a round-off S_raw = +4e-17 counts as
     # agreement and the ruling is SYNERGY on exactly additive data.  Remove this assertion
@@ -300,7 +309,9 @@ def test_m8_gerr_mechanism_stationary_average_and_lambda_ceiling() -> None:
 
     (i)  Averaging the drift-absorbed EM factor (1-e^{-2 k D})/(2 k D) over the exact
          stationary law -- Hessian eigenvalues from the closed form 2p'(u) and 4, not from
-         autograd -- predicts the baseline g_err ~ 0.21, matching the shipped six-axis mean.
+         autograd -- predicts the baseline g_err ~ 0.19, matching the shipped six-axis mean.
+         Square root last (E[factor]^{1/2}, the likelihood-optimal global scale), not the
+         mean of square roots, which Jensen puts at 0.23.
     (ii) The shipped checkpoints are spatially flat: baseline ||g_hat||/||g|| ~ 0.81 at
          wells, saddle and stationary probe alike; the MIC cells sit at ~1.
     (iii) Every MIC run's metrics.json records lambda_cont in [98, 1000] (median at the
@@ -314,8 +325,8 @@ def test_m8_gerr_mechanism_stationary_average_and_lambda_ceiling() -> None:
     kap = torch.stack((96.0 * u * u - 8.0, torch.full_like(u, 4.0)), dim=-1)  # 2p'(u), 4
     x = 2.0 * kap * delta
     factor = torch.where(x.abs() < 1e-12, torch.ones_like(x), (1.0 - torch.exp(-x)) / x)
-    predicted_gerr = float(1.0 - factor.mean(dim=-1).sqrt().mean())
-    assert abs(predicted_gerr - 0.21) < 0.01
+    predicted_gerr = float(1.0 - factor.mean().sqrt())
+    assert abs(predicted_gerr - 0.19) < 0.01
 
     shards = sorted((RESULTS / "derived" / "six_axis").glob("NeuralSDE.lam0.s*.json"))
     assert len(shards) == 10

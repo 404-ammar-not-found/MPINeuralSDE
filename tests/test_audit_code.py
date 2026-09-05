@@ -1,5 +1,5 @@
 """Audit 2026-08-21: unit tests with known answers for the evaluation / training code paths
-named in AUDIT.md (E1-E10, T1-T6).  Eval-only; nothing here trains a model.
+named by the 2026-08-21 audit (E1-E10, T1-T6).  Eval-only; nothing here trains a model.
 """
 
 from __future__ import annotations

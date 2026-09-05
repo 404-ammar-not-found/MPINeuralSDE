@@ -1248,7 +1248,7 @@ def check_admissible(run: Run, report: SixAxisReport, train_result: SDETrainResu
 
     The paper's runs never pass through this gate: ``scripts/run_extrapolation.py`` does not
     call it, and most of the paper's ``results/extrap`` runs (240 of 280) record
-    ``git.sha = "unavailable"`` by design (docs/REPRODUCE.md, Determinism).
+    ``git.sha = "unavailable"`` by design (README.md, Determinism).
 
     Args:
         run: the open run (for git provenance).

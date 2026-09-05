@@ -11,8 +11,8 @@ decides feasibility only if a run occupies a device.  It does not: the model is 
 parameters on a 2-D state -- a 33,666-parameter drift plus a 4,482-parameter diffusion head
 -- stepped **sequentially** by Euler-Maruyama for ``(t1 - t0) / dt`` steps.  Each step is a
 handful of kernel launches on tensors of a few hundred floats, so the wall clock is set by
-*launch count*, not by FLOPs -- the same signature that made A100 ~= H100 in the predecessor
-repo.
+*launch count*, not by FLOPs -- the same signature that made A100 ~= H100 in the MPINeuralODE
+reference implementation.
 
 A launch-bound workload has idle silicon during a single run, and the question this file
 answers is how much of it can be reclaimed, by which mechanism, and up to what N.  Nothing

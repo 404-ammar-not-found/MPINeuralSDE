@@ -1,82 +1,64 @@
 \section{Results}
 \label{sec:results}
+\looseness=-1 \textbf{Where extrapolation is representable and unvisited, \mpinsde{} more
+than halves the baseline's out-of-support error, level with MIC alone.} On the unvisited,
+representable shell $(0.75,1]$ of the extrapolation experiment
+(Figure~\ref{fig:extrap-mech}), \mpinsde{} cuts the baseline's out-of-support error by
+\ShellAOosSOneVsBaseRel{} and its first-step error by \ShellAStepSOneVsBaseRel{}. It is
+level with \mic{} alone, so the combination carries MIC's gain. The gain lies in the drift,
+since drift-only rollouts from the same shell ICs cut the baseline's out-of-support error by
+\DecOdeVsBaseRel{}, and before first box entry the cut is \DecPreVsBaseRel{}. The one
+full-horizon contrast clearing the floor is the non-representable shell $(1,1.5]$
+(\ShellAOosSOneFiveVsBaseRel{}; Table~\ref{tab:shells-A-Oos}). Both heads clip there and the
+treated variants clip in the better direction, so saturation widens a gap that is already
+open. The residual adds nothing here, since its collocation states never leave the box, the
+bounded head cannot follow the cubic drift beyond it, and collocation from $[-1,1]^2$ yields
+no gain over \mic{}.
 
-\begin{figure}[t]
+
+\begin{wrapfigure}{r}{0.34\linewidth}
+  \vspace{-10pt}
   \centering
   \includegraphics[width=\linewidth]{figures/fig_extrap_mech.pdf}
-  \caption{What extrapolates (extrapolation arm, seed-0 checkpoints,
-  $\lambda_{\mathrm{phys}} = 0.01$). (a)~Drift-only descent from eight unvisited ICs at
-  radius $0.9$: \mpinsde{} (dashed) follows the true flow's curved descent where the
-  baseline cuts it.
-  (b)~Strong error at each observation time of the rollout from the shell-$(0.75,1]$
-  ICs (Table~\ref{tab:shells-A-Oos}'s ICs and CRN paths): the gap is open at the first observation (median box entry dotted;
-  five-seed first-step cut \ShellAStepSOneVsBaseRel); \mic{} tracks \mpinsde{}.}
+  \caption{Noisy paths from eight unvisited ICs at radius $0.9$ (settings as
+  Figure~\ref{fig:extrap-err}). \mpinsde{} (dashed) follows the true curved descent where
+  the baseline cuts it.}
   \label{fig:extrap-mech}
-\end{figure}
-
-\looseness=-1 \textbf{Where extrapolation is representable and unvisited, \mpinsde{} more than halves
-the baseline's out-of-support error --- and the gain is the MIC treatment's.} On the unvisited, representable
-shell $(0.75,1]$ of the extrapolation arm (\S\ref{sec:protocol},
-Figure~\ref{fig:extrap-mech}) \mpinsde{} cuts the
-baseline's out-of-support error by \ShellAOosSOneVsBaseRel{} (\ShellAOosSOneVsBaseWins{}
-seeds, within the floor: $d_z = \ShellAOosSOneVsBaseDz$) and its first-step error by
-\ShellAStepSOneVsBaseRel{} (clears it). It is level
-with \mic{} alone (ahead by \ShellAOosSOneHtoHRel{}, \ShellAOosSOneHtoHWins{} seeds,
-within the floor): the combination carries MIC's gain. The gain is drift
-structure, not noise: drift-only rollouts from the same shell ICs cut the baseline's
-out-of-support error by \DecOdeVsBaseRel{} (\DecOdeVsBaseWins{} seeds), and before first box
-entry (\DecFracPre{} of out-of-support samples) the cut is \DecPreVsBaseRel{}. The treated cells learn the flow's direction field despite high
-pointwise drift error (Figure~\ref{fig:extrap-mech}a). The one full-horizon contrast clearing the floor is the
-non-representable shell $(1,1.5]$ (\ShellAOosSOneFiveVsBaseRel{}, \ShellAOosSOneFiveVsBaseWins{}
-seeds, $d_z = \ShellAOosSOneFiveVsBaseDz$ --- at the gate). Both heads clip there; the
-treated cells clip in the better direction (drift-only \DecFarOdeBase{} $\to$
-\DecFarOdeMpinsde{} $\times 10^{-4}$): saturation amplifies, not creates, the gap. The residual
-adds nothing here: its collocation states never leave the box, the bounded head cannot
-follow the cubic drift beyond it, and collocation from $[-1,1]^2$ yields no gain
-(\ShellAOosSOneCollocVsMicRel{} vs \mic, within floor).
-
-\looseness=-1 \textbf{The held-out-IC ``exterior'' stratum measures recovery, not extrapolation --- there
-too the treated cells lead, within one floor.} Only \ExtOccupancyPct{} of the stratum's samples
-are out of support, and its true drift is
-\DriftAtBoxEdge{}--\DriftAtCeiling{} against $L = \DriftClampLimit$ --- recovery under
-a saturated head. Hence the arm. On it \mpinsde{} has the lowest exterior MSE at every $\lambda$
-(\PwBaseExteriorLamSmallRel/\PwBaseExteriorLamMidRel/\PwBaseExteriorLamRegRel/\PwBaseExteriorLamLargeRel{}
-at $\lambda = 0.01/0.1/1/10$; Table~\ref{tab:sweep}, all arms
-Table~\ref{tab:sweep-full}), clearing at $\lambda = 10$
-($d_z = \PwBaseExteriorLamLargeDz$), within elsewhere, below \mic{} at every $\lambda$
-within MIC's floor. On leading windows over out-of-support
-samples (Table~\ref{tab:robustness}), \mic{} alone is worse
-than the baseline on every window (\MicWinExtMin{} to \MicWinExtMax) while \mpinsde{} gains
-(\MpinsdeWinExtMin{} to \MpinsdeWinExtMax): where \mic{} degrades, the combination stays
-ahead (the residual compensating; interaction within floor).
+  \vspace{-8pt}
+\end{wrapfigure}
+\looseness=-1 \textbf{On the held-out-IC ``exterior'' region, a recovery test, \mpinsde{} is
+the best variant at every $\lambda$ and the one variant that never loses to the baseline out
+of support.} Only \ExtOccupancyPct{} of the region's samples are out of support, and its
+true drift is \DriftAtBoxEdge{}--\DriftAtCeiling{} against the drift bound $L =
+\DriftClampLimit$, so the region measures recovery under a saturated head, which is why
+extrapolation gets its own experiment. On the region itself, \mpinsde{} has the lowest
+exterior MSE at every $\lambda$ (Table~\ref{tab:sweep}), clearing the floor at $\lambda =
+10$ and within it elsewhere, and sits below \mic{} at every $\lambda$ within MIC's floor. On
+leading windows over out-of-support samples (Table~\ref{tab:robustness}), \mic{} alone is
+worse than the baseline on every window (\MicWinExtMin{} to \MicWinExtMax) while \mpinsde{}
+gains (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), so where \mic{} degrades the combination
+stays ahead.
 
 
-\looseness=-1 \textbf{In-support the gain is \mic's, and it is a likelihood effect.} \mpinsde{} leads the baseline on the mean in all
-twelve (stratum, $\lambda$) combinations, clearing the floor in-support at
-$\lambda = 0.01$ (\IntRelReduction{}/\BndRelReduction{}, $10/10$ seeds) and $\lambda = 1$; \mic{} alone clears the same gate, level
-with \mpinsde{} (\PwMicInteriorLamSmallRel). Swapping EM for the Ozaki density
-\citep{ozaki1992} in every cell
-($n=\OzTOzTNSeeds$, MIC cells
-segment-boundary LNA, $K=50$; Table~\ref{tab:ozaki})
-removes the gain. The baseline becomes the best in-support cell (every treated
-cell behind, within floor), \mpinsde{} equals \mic{} (\OzTOzTHtoHIntRel{}/\OzTOzTHtoHBndRel), and out of support \mic{}/\mpinsde{} lead the baseline on the
-mean (\OzTOzTMicExtRel{}, \OzTOzTMpinsdeExtRel), \OzTOzTMicExtWins{} seeds each. So the MIC in-support gain of Table~\ref{tab:sweep} comes from its interval-wise LNA term, a far
-less $\Delta$-biased likelihood, not from the IC
-curriculum; consistently, the Ozaki baseline recovers $\sigma$ without MIC
-($|g-\sigma|/\sigma = \OzSigBase{}$ vs \GnormBaseRelErr{} under EM) while its held-out
-MSE degrades in every cell (Table~\ref{tab:ozaki}): a dissociation --- coefficient
-recovery and pathwise error are different instruments. Under EM the same term clears the floor across the
-distributional axes (Table~\ref{tab:sixaxis}): diffusion error \SixGerrBase{} $\to$
-\SixGerrMpinsde{} ($d_z = \SixGerrMpinsdeDz$;
-$\hat\sigma \approx 0.40$, inside Theorem~\ref{thm:embias}'s band $[0.27,0.42]$; the
-recovery is the LNA term's, balanced to $10^2$--$10^3$ times the EM weight --- not the IC
-sampler's (Appendix~\ref{app:embias}); the FDT
-residual is $1-(1-d)^2$ of the same $\hat g$), invariant-law KL \SixKlMpinsdeRed{} and
-calibration \SixCovFiftyMpinsdeRed{} --- the \SixFamilySize-test Holm family cannot
-resolve any of it (min attainable \SixHolmMinAttainable). Every treated cell is worse on first-passage time
-(\SixMfptPhys--\SixMfptMpinsde{} vs \SixMfptBase{}); the sign says why: the MIC cells
-cross too fast (\MfptSignedMic{}/\MfptSignedMpinsde{}, \MfptTooFastMpinsde{} seeds) ---
-a barrier slightly too low, exposed once $\sigma$ is right --- while the baseline's low
-$\hat\sigma$ compensates (\MfptSignedBase{}; Kramers).
+\looseness=-1 \textbf{In support, the gain is \mic's.} \mpinsde{} leads the baseline on the
+mean in all twelve (region, $\lambda$) combinations, clearing the floor in support at
+$\lambda = 0.01,1$, and \mic{} alone clears the same gate, level with \mpinsde{}. Swapping
+EM for the Ozaki density \citep{ozaki1992} in every variant (Table~\ref{tab:ozaki}) removes
+the gain. The baseline becomes the best in-support variant, \mpinsde{} equals \mic{}, and
+out of support \mic{} and \mpinsde{} beat the baseline on the mean. So the MIC in-support
+gain of Table~\ref{tab:sweep} comes from its interval-wise LNA term, a far less
+$\Delta$-biased likelihood. Consistently, the Ozaki baseline recovers $\sigma$ without MIC
+while its held-out MSE degrades in every variant. Coefficient recovery and pathwise error
+are different instruments. Under EM, the same term clears the floor on the noise,
+invariant-law and calibration rows of Table~\ref{tab:sixaxis}, with diffusion error
+\SixGerrBase{} $\to$ \SixGerrMpinsde{}, invariant-law KL \SixKlMpinsdeRed{} and calibration
+\SixCovFiftyMpinsdeRed{}, though the Holm family cannot resolve any of it
+(Appendix~\ref{app:embias} for the recovered $\hat\sigma$ and the term balance). Every
+treated variant is worse on first-passage time (Table~\ref{tab:sixaxis}), and the signed
+error $(\hat\tau-\tau)/\tau$ says why. The MIC variants escape too early (\MfptSignedMic{}
+and \MfptSignedMpinsde{}) because their barrier is too low and their noise is right, while
+the baseline's barrier is lower still but its noise is also too low, which slows escapes and
+hides the error (\MfptSignedBase).
 
 \input{sections/whereto}
+

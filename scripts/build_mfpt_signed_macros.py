@@ -6,9 +6,14 @@ Table tab:sixaxis): (model - true)/true, plus the count of seeds crossing too fa
         --json-out results/derived/mfpt_signed.json --out paper/generated/mfpt_signed_macros.tex
 """
 from __future__ import annotations
-import argparse, json, sys
+
+import argparse
+import json
+import sys
 from pathlib import Path
+
 import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sweep_report  # scripts/ is not a package
 
@@ -18,7 +23,7 @@ PATS = {"NeuralSDE": "NeuralSDE.lam0.s*.json",
         "MPINeuralSDE": "MPINeuralSDE.lam0.01.s*.json"}
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--in-dir", type=Path, default=Path("results/derived/six_axis"))
     ap.add_argument("--json-out", type=Path, required=True)
@@ -33,8 +38,8 @@ def main(argv=None):
         signed = (m - t) / t
         out[cell] = {"n": len(rows), "signed_rel_mean": float(signed.mean()),
                      "n_too_fast": int((signed < 0).sum())}
-        lines.append("\\newcommand{\\MfptSigned%s}{%+.0f\\%%}" % (tag, 100 * signed.mean()))
-        lines.append("\\newcommand{\\MfptTooFast%s}{%d/%d}" % (tag, out[cell]["n_too_fast"], len(rows)))
+        lines.append(f"\\newcommand{{\\MfptSigned{tag}}}{{{100 * signed.mean():+.0f}\\%}}")
+        lines.append(f"\\newcommand{{\\MfptTooFast{tag}}}{{{out[cell]['n_too_fast']}/{len(rows)}}}")
     args.json_out.write_text(json.dumps(
         {"metric": "signed (model-true)/true MFPT, six-axis lam0.01/lam0 checkpoints",
          "cells": out}, indent=1))

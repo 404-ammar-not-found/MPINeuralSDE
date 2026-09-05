@@ -465,7 +465,7 @@ def test_physics_and_continuity_terms_switch_on_exactly_with_the_method() -> Non
 
 
 def test_the_truth_initialised_structured_oracle_stays_at_truth_with_l1_exempted() -> None:
-    """FIXED DEFECT, inverted rather than deleted -- docs/design-decisions.md **D15** (was **O9**).
+    """FIXED DEFECT, inverted rather than deleted -- the design record **D15** (was **O9**).
 
     Was ``test_the_truth_initialised_structured_oracle_is_walked_away_from_truth_by_l1``;
     same fixture, same 40-epoch budget, opposite assertion.

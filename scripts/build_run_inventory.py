@@ -1,29 +1,37 @@
 #!/usr/bin/env python
 """Run inventory: arm x cell x seed count, scanned from the run directories themselves.
 
-    python scripts/build_run_inventory.py --runs-root results --out paper/generated/run_inventory.tex
+    python scripts/build_run_inventory.py --runs-root results \
+        --out paper/generated/run_inventory.tex
 """
 from __future__ import annotations
-import argparse, collections, json, re, sys
+
+import argparse
+import collections
+import json
+import re
+import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipped  # scripts/ is not a package
 import sweep_report
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--runs-root", type=Path, default=Path("results"))
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
-    inv = collections.Counter()
+    inv: collections.Counter[tuple[str, str]] = collections.Counter()
     total = 0
     root = shipped.subroot(args.runs_root, "extrap")
     for d in sorted(root.glob("extrap.*")):
         if not (d / "best.pt").exists():
             continue
         meta = json.loads((d / "meta.json").read_text())
-        if meta.get("status") != "ok":
+        epochs = json.loads((d / "config.json").read_text())["core"]["epochs"]
+        if meta.get("status") != "ok" or epochs != shipped.EPOCHS:
             continue
         stem = re.sub(r"-[0-9a-f]{12}-\d+$", "", d.name)          # drop hash-seed
         cell, _, arm = stem.removeprefix("extrap.").partition(".")
@@ -41,14 +49,14 @@ def main(argv=None):
 \\begin{{table}}[h]
   \\centering\\footnotesize
   \\caption{{Run inventory, scanned from the run directories: completed 3000-epoch runs per
-  arm and cell ({total} total). Arm tags follow the run-directory naming
-  (\\texttt{{ozaki.lna\\_boundary.K50}} is the consistent-likelihood arm,
-  \\texttt{{box0.5.L200}} the extrapolation arm, \\texttt{{resid2}} an unused residual
+  tag and variant ({total} total). Tags follow the run-directory naming
+  (\\texttt{{ozaki.lna\\_boundary.K50}} is the consistent-likelihood experiment,
+  \\texttt{{box0.5.L200}} the extrapolation experiment, \\texttt{{resid2}} an unused residual
   variant).}}
   \\label{{tab:inventory}}
   \\begin{{tabular}}{{lrrrr}}
     \\toprule
-    arm & \\base & \\phys & \\mic & \\mpinsde \\\\
+    tag & \\base & \\phys & \\mic & \\mpinsde \\\\
     \\midrule
 {body}
     \\bottomrule

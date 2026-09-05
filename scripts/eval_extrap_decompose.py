@@ -30,6 +30,7 @@ import argparse
 import itertools
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -44,7 +45,8 @@ import shipped  # scripts/ is not a package
 from shipped import shell_ics
 
 
-def ode_rollout(drift, z0: torch.Tensor, ts: torch.Tensor, dt: float) -> torch.Tensor:
+def ode_rollout(drift: Callable[[torch.Tensor, torch.Tensor], torch.Tensor], z0: torch.Tensor,
+                ts: torch.Tensor, dt: float) -> torch.Tensor:
     """Euler ODE rollout of `drift`, saved at ts (matches the SDE solver's grid logic)."""
     out = [z0]
     z = z0

@@ -61,13 +61,13 @@ one.  The unpaired calculation is reported alongside as the conservative fallbac
 what a reader who does not believe the pairing claim would compute, and if the two
 disagree about feasibility that disagreement is itself the finding.
 
-ONE RULE.  Which one, and why (docs/preregistration.md, 2026-07-27 amendment)
+ONE RULE.  Which one, and why (the preregistration record, 2026-07-27 amendment)
 =======================================================================
 
 Until 2026-07-27 this repository contained **two contradictory** P2 rules, and nothing said
 which bound:
 
-* docs/preregistration.md P2: ``n_req = ceil((1.96 * s_eff / Delta)^2)`` with
+* the preregistration record P2: ``n_req = ceil((1.96 * s_eff / Delta)^2)`` with
   ``s_eff^2 = s_seed^2 + s_MC^2`` -- a **CI-width** criterion;
 * this module: an **80%-power** noncentral-t inversion on ``d = Delta / s_seed``.
 
@@ -189,7 +189,6 @@ from numpy.typing import ArrayLike
 from scipy import stats
 
 __all__ = [
-    "CLOSURE_VERDICTS",
     "INTERACTION_SCALES",
     "PRIMARY_INTERACTION_SCALE",
     "SEEDS_INFEASIBLE",
@@ -243,7 +242,7 @@ _N_RANDOM_RESAMPLES = 20_000
 #: here rather than in ``exp2_pilot`` because a threshold that lives in two files is two
 #: thresholds -- which is exactly the defect the 2026-07-27 amendment records (the prereg
 #: said 15, ``exp2_pilot.SEEDS_INFEASIBLE`` said 25, and nothing in the repo said which bound).
-#: docs/preregistration.md now cites :func:`seed_band` by name so they cannot drift again.
+#: the preregistration record now cites :func:`seed_band` by name so they cannot drift again.
 SEEDS_REGISTERED = 5
 SEEDS_INFEASIBLE = 15
 
@@ -812,7 +811,8 @@ class ClosureInteraction:
     Attributes:
         primary: the :class:`InteractionStat` on :data:`PRIMARY_INTERACTION_SCALE`.
         by_scale: every scale's stat, keyed by scale name.
-        verdict: one of :data:`CLOSURE_VERDICTS`.
+        verdict: one of ``"SYNERGY"``, ``"ADDITIVE"``, ``"ANTAGONISTIC"``, ``"NULL"``,
+            ``"FLOOR_LIMITED"``.
         verdict_reason: one sentence naming the branch that produced ``verdict``.
         supports_closure: ``verdict == "SYNERGY"``.  The §6 claim, and nothing else.
     """
@@ -836,12 +836,6 @@ class ClosureInteraction:
             "primary_scale": self.primary.scale,
             "by_scale": {k: v.as_dict() for k, v in self.by_scale.items()},
         }
-
-
-#: The four outcomes of the closure test.  **All four are results**; three of them are not
-#: the one the method hoped for, and the preregistration registers ``ADDITIVE`` in advance as
-#: a real publishable finding (H0-closure), not a failure state.
-CLOSURE_VERDICTS = ("SYNERGY", "ADDITIVE", "ANTAGONISTIC", "NULL", "FLOOR_LIMITED")
 
 
 def _log_scores(name: str, values: ArrayLike) -> np.ndarray:

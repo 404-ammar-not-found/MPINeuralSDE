@@ -273,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     table = head + rf"""\begin{{table}}[t]
   \centering\scriptsize
   \caption{{Six-axis re-evaluation of the same checkpoints (mean $\pm$ s.d.\ over seeds;
-  {seeds_txt}; $\lambda_{{\mathrm{{phys}}}}=\{prefix}Lam$ for the physics cells).
+  {seeds_txt}; $\lambda_{{\mathrm{{phys}}}}=\{prefix}Lam$ for the physics variants).
   Every row is an error (lower is better; coverage is scored as distance to its
   finite-ensemble null, \{prefix}CovFiftyNull{{}}/\{prefix}CovNinetyNull{{}} for $64$ members;
   the rank index has a sampling floor of \{prefix}RankNull). \{prefix}NIcs{{}} held-out ICs

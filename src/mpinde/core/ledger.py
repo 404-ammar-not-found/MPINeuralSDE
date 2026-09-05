@@ -34,7 +34,7 @@ evaluation on the reported ICs; :func:`mpinde.core.seeding.split_context` will n
 the test split without that receipt.  The claim lives beside this ledger, in
 :data:`TEST_CLAIMS_ROOT`, because it is audit history rather than run output.  The
 workshop paper's held-out ICs are the ``val`` split; ``test`` is reserved and unspent
-(docs/preregistration.md §6.3).
+(the preregistration record §6.3).
 
 **Provenance caveat, stated once here so no reader is misled.**  ``git_dirty`` is reported
 as *true* whenever the worktree is dirty **or** git could not be interrogated at all:
@@ -459,7 +459,7 @@ def claim_test_eval(
     :func:`open_run` (module docstring): an override is a one-line edit away from turning
     "evaluate until it looks good" into a legal operation.  Releasing a claim means deleting
     the file by hand, which is visible in a diff and has to be justified in
-    docs/preregistration.md.
+    the preregistration record.
 
     What "a configuration" means here is exactly ``cfg.config_hash()``: seed included, since
     each seed replicate is its own run and gets its own single test evaluation.  Two configs

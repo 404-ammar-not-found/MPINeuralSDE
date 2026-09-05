@@ -2,8 +2,8 @@
 """Data-limited (fixed-dataset) arms: per-cell held-out MSE, each cell vs the baseline, and
 MPINSDE vs +MIC, paired by seed, plus the 2x2 interaction verdict -- one table + macros.
 
-    python scripts/build_fixed_table.py --arm Eight=results/arms/fixed8 --arm ThirtyTwo=results/arms/fixed32 \
-        --out paper/generated/fixed_table.tex
+    python scripts/build_fixed_table.py --arm OzT=results/arms/ozaki3000 --prefix OzT \
+        --label tab:ozaki --caption PLACEHOLDER --out paper/generated/ozaki_table.tex
 
 Arm labels must be letters (they become macro names: \\FixEightPhysIntRel etc.).
 """
@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     caption = args.caption or r"""The data-limited regime: one fixed dataset of $N$ trajectories
   reused every epoch
   ($\lambda_{\mathrm{phys}} = 0.01$; $n = \FixEightNSeeds$ seeds per cell). Held-out MSE
-  ($\times 10^{-2}$) per stratum (bold: best) with, for each treated cell, its relative
+  ($\times 10^{-2}$) per region (bold: best) with, for each treated variant, its relative
   reduction against \base{} and seeds in favour, paired by seed; the \mpinsde-vs-\mic{}
   contrast; $\dagger$ = the paired gap clears the preregistered floor, in either direction;
   and the registered interaction verdict."""
@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     & & \multicolumn{{4}}{{c}}{{held-out MSE ($\Delta$ vs \base, seeds in favour)}}
     & \mpinsde{{}} vs \mic & \\
     \cmidrule(lr){{3-6}}\cmidrule(lr){{7-7}}
-    $N$ & stratum & \base & \phys & \mic & \mpinsde & $\Delta$ (seeds) & closure \\
+    $N$ & region & \base & \phys & \mic & \mpinsde & $\Delta$ (seeds) & closure \\
     \midrule
 """ + "\n".join(lines) + r"""
   \end{tabular}

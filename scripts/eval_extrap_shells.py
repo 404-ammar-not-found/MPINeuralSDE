@@ -4,7 +4,7 @@
     python scripts/eval_extrap_shells.py --runs-root results --filter box0.5 \
         --shells 0.25 0.5 0.75 1.0 1.5 --out results/derived/extrap_shells_box0.5.json
     python scripts/eval_extrap_shells.py --runs-root results --filter '' \
-        --shells 0.5 1.0 1.25 1.5 2.0 --out results/derived/extrap_shells_box1.json     # shipped runs
+        --shells 0.5 1.0 1.25 1.5 2.0 --out results/derived/extrap_shells_box1.json  # shipped runs
 
 For every 3000-epoch run directory (filtered by a name substring) and every sup-norm shell
 ``(r_lo, r_hi]`` about the origin (absolute units), from ``n_ics`` ICs uniform in radius on the

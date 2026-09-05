@@ -75,7 +75,8 @@ def build_cfg(label: str, phys: str | None, mic: bool, seed: int, *, epochs: int
         notes=f"extrapolation study; anchor={phys}; mic={mic}; region={ic_region}",
         core=replace(
             CoreConfig(), seed=seed, epochs=epochs, out_wrapper="softclamp",
-            mic=mic, ic_sampler=(ic_sampler or ("mic" if mic else "uniform")), mic_num_segments=mic_segments,
+            mic=mic, ic_sampler=(ic_sampler or ("mic" if mic else "uniform")),
+            mic_num_segments=mic_segments,
             ic_low=(-ic_half_width, -ic_half_width), ic_high=(ic_half_width, ic_half_width),
             ic_region=ic_region, wrapper_limit=wrapper_limit,
             device=device, fixed_data=fixed_data,

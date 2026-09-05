@@ -102,7 +102,6 @@ error of the estimator or ``0.0`` meaning "computed in closed form, no sampling"
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -123,10 +122,8 @@ __all__ = [
     "DynamicalSystem",
     "HasHamiltonian",
     "HasPotential",
-    "HasStationaryLogDensity",
     "ICRegionName",
     "ICSamplerName",
-    "Loss",
     "Metric",
     "MetricResult",
     "NoiseType",
@@ -258,21 +255,6 @@ class HasPotential(Protocol):
         ...
 
 
-@runtime_checkable
-class HasStationaryLogDensity(Protocol):
-    """Capability marker: the invariant density is known in closed form.
-
-    Returns ``log rho_inf(z)`` **up to an additive constant** (the normalisation is
-    generally not available analytically).  Every consumer must therefore be
-    normalisation-invariant or estimate ``log Z`` itself -- KL against a self-normalised
-    estimate is fine, a raw log-density comparison is not.
-    """
-
-    def stationary_log_density(self, z: Tensor) -> Tensor:
-        """``log rho_inf(z) + const``.  ``(..., D) -> (...)``."""
-        ...
-
-
 class BaseSystem(nn.Module, ABC):
     """Concrete ABC for every system in ``mpinde/systems/``; satisfies :class:`DynamicalSystem`.
 
@@ -391,41 +373,6 @@ class Solver(Protocol):
 
 
 # ---------------------------------------------------------------------------
-# Losses
-# ---------------------------------------------------------------------------
-
-
-@runtime_checkable
-class Loss(Protocol):
-    """A scalar training objective that can report its own decomposition.
-
-    ``__call__`` returns a **0-d** tensor still attached to the autograd graph.
-
-    :meth:`terms` returns the individual, *unweighted* contributions from the most recent
-    ``__call__``, each also still attached to the graph.  They must be live tensors rather
-    than floats because §4 F7 requires per-term **gradient norms**
-    (``torch.autograd.grad(term, params, retain_graph=True)``) to diagnose the gradient
-    imbalance that makes the ODE-tuned ``lambda_phys = 10`` meaningless once the terms are
-    a log-likelihood and a kernel score rather than two MSEs.  Detaching them here would
-    delete the diagnostic.
-
-    Signatures deliberately vary (a data loss needs an ensemble, a physics residual needs
-    the system, a continuity term needs segment boundaries), so the protocol pins only the
-    return contract.
-    """
-
-    name: str
-
-    def __call__(self, *args: Any, **kwargs: Any) -> Tensor:
-        """Return the weighted scalar objective."""
-        ...
-
-    def terms(self) -> Mapping[str, Tensor]:
-        """Unweighted per-term values from the last ``__call__``, still differentiable."""
-        ...
-
-
-# ---------------------------------------------------------------------------
 # Metrics
 # ---------------------------------------------------------------------------
 
@@ -480,12 +427,12 @@ class Metric(Protocol):
     """An evaluation quantity returning a value *and* its Monte-Carlo error.
 
     Metrics are evaluation-only: they return python floats inside a :class:`MetricResult`,
-    not graph-attached tensors.  A quantity that needs to be differentiated belongs in
-    :class:`Loss`.  Signatures vary by metric family (pathwise, distributional,
+    not graph-attached tensors.  A quantity that needs to be differentiated is a
+    training loss, not a metric.  Signatures vary by metric family (pathwise, distributional,
     rare-event, thermodynamic), so the protocol pins only the return type -- which is the
     part §8.5 depends on.
 
-    **No ``name`` attribute, unlike :class:`Solver` and :class:`Loss`, and that asymmetry is
+    **No ``name`` attribute, unlike :class:`Solver`, and that asymmetry is
     the fix to a real defect rather than an oversight.**  Every metric in ``mpinde.metrics``
     is a module-level function; functions carry ``__name__`` but not ``name``, so requiring
     ``name: str`` here made ``isinstance(fn, Metric)`` ``False`` for all nineteen of them --

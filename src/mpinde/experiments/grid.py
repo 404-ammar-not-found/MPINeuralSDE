@@ -82,7 +82,7 @@ than absent.
 Pre-registration status of the level sets below
 ==============================================
 
-docs/preregistration.md §5 registers the physics and MIC axes as final, and registers the data
+the preregistration record §5 registers the physics and MIC axes as final, and registers the data
 loss axis as *"the exact enumerated level set is fixed by a dated amendment below **before**
 the first comparison run in that family"*.  **That amendment has not been written.**
 :data:`DATA_LOSSES` here is the literal six-item list of PREREGISTRATION §5 ("transition-density
@@ -103,7 +103,7 @@ Two consequences a reader must not have to discover for themselves:
    runs with different config hashes and are enumerated separately.
 
 Both points, and the ``weighting="gradnorm"`` choice recorded in :func:`Cell.config`, are
-pre-registration items: they must appear in a dated docs/preregistration.md amendment before
+pre-registration items: they must appear in a dated amendment of the preregistration record before
 the first comparison run, not after seeing a result.
 """
 
@@ -137,7 +137,7 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# The registered axes (docs/preregistration.md §5)
+# The registered axes (the preregistration record §5)
 # ---------------------------------------------------------------------------
 
 #: §4 F11 (i)-(v) as five *levels of one axis*: "none" is the absence of the anchor, and the
@@ -306,7 +306,7 @@ TESTBEDS: tuple[Testbed, ...] = (
     # Tier 3's Chemical-Langevin preset is the **Brusselator**, not Schlögl.  The §5
     # registers the tier as "Schlögl (bistable) or Brusselator (noise-induced oscillation)"
     # and leaves the choice open; it is taken here, and the measurement that takes it is in
-    # docs/preregistration.md (2026-07-29, "Tier 3's Chemical-Langevin preset").
+    # the preregistration record (2026-07-29, "Tier 3's Chemical-Langevin preset").
     #
     # Why: the §3 coupling anchor is the reason this tier exists, and at Schlögl's `D = 1` the
     # covariance is a *scalar*, so the propensity cone has no shape to constrain and the whole
@@ -385,7 +385,7 @@ def build_system(tb: Testbed) -> BaseSystem:
 
 
 # ---------------------------------------------------------------------------
-# Baselines (docs/preregistration.md §4, §6)
+# Baselines (the preregistration record §4, §6)
 # ---------------------------------------------------------------------------
 
 

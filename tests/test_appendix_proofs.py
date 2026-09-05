@@ -110,7 +110,8 @@ def test_lemma_additive_rule_fires_and_interaction_is_zero() -> None:
 def _signflip_p(d: np.ndarray) -> float:
     n = len(d)
     obs = abs(d.sum())
-    hits = sum(1 for eps in itertools.product((-1, 1), repeat=n) if abs(np.dot(eps, d)) >= obs)
+    hits = sum(1 for eps in itertools.product((-1, 1), repeat=n)
+               if abs(np.dot(eps, d)) >= obs - 1e-12)
     return hits / 2**n
 
 
@@ -122,4 +123,4 @@ def test_lemma_attainable_p_equality_condition() -> None:
              [1.0, 1.0, 0.0])
     for d in mixed:
         assert _signflip_p(np.array(d)) >= 2.0 ** (2 - len(d))
-    assert abs(15 * 2.0**-9 - 0.0293) < 5e-4 and abs(42 * 2.0**-9 - 0.082) < 5e-4
+    assert abs(27 * 2.0**-9 - 0.0527) < 5e-4 and abs(42 * 2.0**-9 - 0.082) < 5e-4

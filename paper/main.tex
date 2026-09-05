@@ -1,17 +1,24 @@
 % MPINSDE --- 4-page short paper (AI for Stochastic Dynamics @ NeurIPS 2026). Anonymous.
 %
 % Every number is generated from run artefacts: the *_macros.tex / table files are written by
-% scripts/build_*.py (see docs/REPRODUCE.md); table1_short.tex, table1_full_appendix.tex and
+% scripts/build_*.py (see reproduce.sh); table1_short.tex, table1_full_appendix.tex and
 % ozaki_table_short.tex are derived from table1.tex / ozaki_table.tex by scripts/build_short_tables.py.
 % Do not edit generated files; re-run the scripts.
 \documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib} % numeric citations; plainnat keeps the list alphabetical
 \usepackage{neurips_2026}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{hyperref}
+% colorlinks is a workaround, not a style choice: pdfTeX 1.40.29 (TeX Live 2026) segfaults on
+% this document's bordered citation-link annotations once the .aux holds \bibcite entries
+% (deterministic; hidelinks/breaklinks=false do not help, colorlinks does).
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{wrapfig}
 \usepackage{amsfonts}
 \usepackage{amsmath}
 \usepackage{amsthm}
@@ -19,12 +26,10 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
-\usepackage{todonotes}
-\presetkeys{todonotes}{inline, size=\small}{}
 \newtheorem{proposition}{Proposition}
-\newtheorem{theorem}[proposition]{Theorem}
-\newtheorem{lemma}[proposition]{Lemma}
-\newtheorem{corollary}[proposition]{Corollary}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
 \theoremstyle{definition}
 \newtheorem{assumption}{Assumption}
 \theoremstyle{remark}
@@ -34,6 +39,8 @@
 \newcommand{\phys}{{+}phys}
 \newcommand{\mic}{{+}MIC}
 \newcommand{\mpinsde}{MPINSDE}
+% Anonymised code and data mirror; inserted into the reproducibility appendix.
+\newcommand{\anonrepo}{}
 \input{generated/numbers}
 \input{generated/robustness_macros}
 \input{generated/six_axis_table_macros}
@@ -49,35 +56,41 @@
 % 4-page fit: tighter float spacing (content untouched)
 \setlength{\textfloatsep}{3pt plus 2pt minus 1pt}
 \setlength{\abovecaptionskip}{2pt}
+% appendix packing: let three top floats share a page instead of spilling to float pages
+\setcounter{topnumber}{3}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.5}
 
-\title{MPINSDE: Physics-Informed Multiple-Shooting\\Neural SDEs Beyond the Training Support}
+\title{MPINSDE: When Does Prior Knowledge\\Help a Neural SDE Extrapolate?}
 \author{Anonymous Author(s)\\Affiliation\\\texttt{email}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Neural SDEs are used as learned simulators of noisy dynamics, and structure --- a physics
-residual on the drift, a multiple-shooting curriculum --- is built in so that the
-simulator stays accurate outside its training regime. Whether it does is rarely measured: on
-a bistable double well standing in for a \emph{queryable} process (a simulator or resettable
-experiment), we show the standard held-out-initial-condition ``exterior'' stratum is only
-\ExtOccupancyPct{} out of support by sample and drift-saturated --- it measures recovery, not
-extrapolation. We present MPINSDE, a neural SDE trained with a physics residual and a
-multiple-initial-condition (MIC) multiple-shooting curriculum, each ingredient reformulated
-for noise: a transition pseudo-likelihood replaces rollout error (which provably rewards
-collapse), continuity is scored under a transition density, and the SDE is well-posed by
-construction. A dedicated arm then makes extrapolation representable and unvisited --- the
-drift head's output bound raised so the true drift is expressible out of support, training
-confined to $[-0.5,0.5]^2$. There MPINSDE cuts the plain neural SDE's out-of-support error by
-\ShellAOosSOneVsBaseRel{} on every seed (first-step clears the preregistered floor;
-full-horizon just short) and is level with MIC alone: the gain is the MIC treatment's, not
-the residual's. In-support it clears the floor on diffusion, calibration and invariant-law
-recovery, and across the physics-weight sweep under the Euler--Maruyama likelihood it is the
-one cell that never loses to the baseline. Rare events are not solved: every treated model
-crosses the barrier too fast. In its queryable regime MPINSDE is the safe default; more
-broadly, extrapolation claims made from held-out initial conditions should be read against
-the support occupancy and clamp saturation we measure.
+Neural SDEs learn a drift and a diffusion from trajectories and serve as simulators of noisy
+dynamics, but trajectory losses constrain the diffusion only weakly, and the learned
+simulator is rarely tested from initial conditions outside its training data. MPINSDE builds
+prior knowledge into a neural SDE through a physics residual on the drift and a
+multiple-initial-condition (MIC) multiple-shooting curriculum, each reformulated for noise,
+so that a transition pseudo-likelihood replaces rollout error, continuity is scored under a
+transition density, and the SDE is well-posed by construction. On a bistable double well
+standing in for a queryable process (a simulator or resettable experiment), we score
+recovery on the standard held-out-initial-condition region, of which only \ExtOccupancyPct{}
+of the samples are out of support, and extrapolation in a dedicated experiment where it is
+representable and unvisited. We show that MPINSDE reduces the plain neural SDE's
+out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed, on par with MIC alone.
+Scored by our preregistered effect-size gate, the one-step contrast passes
+(\ShellAStepSOneVsBaseRel{}, $d_z = \ShellAStepSOneVsBaseDz$) and the full-rollout contrast
+narrowly misses ($d_z = \ShellAOosSOneVsBaseDz$). The residual matters where MIC alone
+fails. On leading windows over out-of-support samples MIC falls below the baseline
+(\MicWinExtMin{} to \MicWinExtMax) while MPINSDE gains (\MpinsdeWinExtMin{} to
+\MpinsdeWinExtMax), and across the physics-weight sweep under Euler--Maruyama it is the only
+method that never loses to the baseline. In support it improves upon the baseline on
+diffusion, calibration and invariant-law recovery, passing the gate on each. Rare events
+remain unsolved. Every treated model underestimates the mean first-passage time, and the two
+MIC variants escape the well too early (\MfptSignedMic{} and \MfptSignedMpinsde{} against
+\MfptSignedBase{} for the baseline). In its queryable regime, MPINSDE is the safe default.
 \end{abstract}
 
 \input{sections/intro}
@@ -90,8 +103,19 @@ the support occupancy and clamp saturation we measure.
 \bibliography{refs}
 
 \newpage
+% Appendix floats: the generated tables hard-code [t]; here they may also sit at the bottom,
+% in place or on float pages, so table-heavy sections pack instead of leaving half-blank pages.
+\setlength{\textfloatsep}{18pt plus 2pt minus 4pt} % body used 3pt for the 4-page fit
+\makeatletter
+\renewenvironment{table}[1][htbp]{\@float{table}[htbp]}{\end@float}
+\makeatother
 \input{appendix}
-\section{The full physics-weight sweep}
-\label{app:sweepfull}
-\input{generated/table1_full_appendix}
+\FloatBarrier
+
+\section{Acknowledgements}
+\label{app:ack}
+Claude Opus 5 and Claude Fable 5 (Anthropic) assisted with the grammar and wording of this
+manuscript and with some of the programming. The authors take full responsibility for the
+content, the code and the results.
 \end{document}
+
