@@ -6,64 +6,44 @@
 [![torchdiffeq](https://img.shields.io/badge/torchdiffeq-0.2.5-555555)](requirements-lock.txt)
 [![NumPy](https://img.shields.io/badge/NumPy-2.5-013243?logo=numpy&logoColor=white)](requirements-lock.txt)
 [![SciPy](https://img.shields.io/badge/SciPy-1.18-8CAAE6?logo=scipy&logoColor=white)](requirements-lock.txt)
-[![NeurIPS 2026](https://img.shields.io/badge/NeurIPS%202026-workshop%20submission-8A2BE2)](paper/main.tex)
+[![NeurIPS 2026](https://img.shields.io/badge/NeurIPS%202026-workshop%20submission-8A2BE2)](paper/main.pdf)
 [![License: CC BY 4.0](https://img.shields.io/badge/license-CC%20BY%204.0-green)](LICENSE)
 
-Anonymous code and data release for the NeurIPS 2026 workshop submission (AI for Stochastic
-Dynamics) *MPINSDE: When Does Prior Knowledge Help a Neural SDE Extrapolate?*
+Anonymous code and data release for the NeurIPS 2026 AI for Stochastic Dynamics workshop
+submission. The paper is [`paper/main.pdf`](paper/main.pdf); every number in it is
+regenerated from `results/` by one command.
 
-MPINSDE learns an Itô SDE `dz = f_θ(z) dt + g_φ(z) dW_t` from trajectories and builds prior
-knowledge into it in two ways, each reformulated for noise:
+## Abstract
 
-- **A physics residual on the drift.** The gap `f_θ − f_phys` between the learned drift and
-  the known one, penalised at collocation states. Its weight `λ_phys` has no natural scale
-  against a likelihood, so it is swept over three decades.
-- **A multiple-initial-condition (MIC) multiple-shooting curriculum.** Training initial
-  conditions (ICs) are resampled every epoch from a queryable process (a slow simulator or a
-  resettable experiment), each trajectory is split into shooting segments, and continuity
-  between segments is scored under a linear-noise-approximation transition density instead
-  of stitched pointwise.
+Neural SDEs learn a drift and a diffusion from trajectories and serve as simulators of noisy
+dynamics, but trajectory losses constrain the diffusion only weakly, and the learned
+simulator is rarely tested from initial conditions outside its training data. MPINSDE builds
+prior knowledge into a neural SDE through a physics residual on the drift and a
+multiple-initial-condition (MIC) multiple-shooting curriculum, each reformulated for noise,
+so that a transition pseudo-likelihood replaces rollout error, continuity is scored under a
+transition density, and the SDE is well-posed by construction. On a bistable double well
+standing in for a queryable process (a simulator or resettable experiment), we score recovery
+on the standard held-out-initial-condition region, of which only 2.2% of the samples are out
+of support, and extrapolation in a dedicated experiment where it is representable and
+unvisited. We show that MPINSDE reduces the plain neural SDE's out-of-support error by +58%
+on every seed, on par with MIC alone. Scored by our preregistered effect-size gate, the
+one-step contrast passes (+84%, d_z = 1.12) and the full-rollout contrast narrowly misses
+(d_z = 0.91). The residual matters where MIC alone fails. On leading windows over
+out-of-support samples MIC falls below the baseline (-6.1% to -1.6%) while MPINSDE gains
+(8.8% to 14.5%), and across the physics-weight sweep under Euler--Maruyama it is the only
+method that never loses to the baseline. In support it improves upon the baseline on
+diffusion, calibration and invariant-law recovery, passing the gate on each. Rare events
+remain unsolved. Every treated model underestimates the mean first-passage time, and the two
+MIC variants escape the well too early (-14% and -15% against -5% for the baseline). In its
+queryable regime, MPINSDE is the safe default.
 
-Three design choices make this an SDE method rather than an ODE method with noise added. The
-data term is the Euler--Maruyama transition pseudo-likelihood, not rollout error (rollout MSE
-is minimised by a model with no noise). Continuity is scored as a distribution for the same
-reason. The drift is bounded and the diffusion is softplus-positive, so the SDE has a unique
-strong solution at every parameter value.
-
-The four variants of the 2×2 ablation are **NeuralSDE** (neither), **+phys**, **+MIC** and
-**MPINSDE** (both). Every number in the paper is regenerated from `results/` by one command.
-
-## What the paper finds
-
-The testbed is a two-dimensional double well `dz = −∇V dt + σ dW` with `σ = 0.5`, observed
-every `Δ = 0.1` on `t ∈ [0, 10]`. Models are scored on held-out ICs by the strong error
-under common random numbers (truth and model driven by the same Brownian paths).
-
-- **Extrapolation, where it is representable and unvisited.** In a dedicated experiment
-  (training ICs in `[−0.5, 0.5]²`, drift bound raised so the true drift outside is
-  representable), MPINSDE cuts the baseline's out-of-support error by 58% on every seed and
-  its first-step error by 84%. It is level with +MIC alone, so the combination carries MIC's
-  gain. Under the preregistered effect-size gate the first-step contrast passes
-  (`d_z = 1.12`) and the full-rollout contrast narrowly misses (`d_z = 0.91`).
-- **Where MIC alone fails, the residual matters.** On leading windows over out-of-support
-  samples, +MIC falls below the baseline (−6.1% to −1.6%) while MPINSDE gains (8.8% to
-  14.5%). Across the `λ_phys` sweep under Euler--Maruyama it is the only variant that never
-  loses to the baseline.
-- **In support the gain is MIC's.** Diffusion recovery, calibration and invariant-law
-  recovery all improve over the baseline (diffusion error 0.20 → 0.013) and pass the gate.
-  Swapping the Euler--Maruyama density for the Ozaki density removes the gain, which locates
-  it in the interval-wise LNA continuity term.
-- **Rare events remain unsolved.** Every treated model underestimates the mean first-passage
-  time. The MIC variants escape the well too early (−14% and −15% against −5% for the
-  baseline) because their barrier is too low while their noise is right.
-- **What a held-out-IC "extrapolation" score actually tests.** On the standard held-out
-  exterior region only 2.2% of samples are out of the training support. The state returns to
-  the wells within about one observation interval, so that region measures recovery, not
-  extrapolation. This is why extrapolation gets its own experiment.
+The four variants of the 2×2 ablation are **NeuralSDE** (neither; the baseline), **+phys**
+(residual only), **+MIC** (curriculum and continuity) and **MPINSDE** (both). The code stores
+them under the labels `NeuralSDE`, `NeuralSDE+phys`, `NeuralSDE+MIC` and `MPINeuralSDE`.
 
 ## Installation
 
-Python ≥ 3.10 (developed and locked on 3.12.13). CPU only; nothing here needs a GPU.
+Python ≥ 3.10 (developed and locked on 3.12). CPU only; nothing here needs a GPU.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -76,7 +56,7 @@ pip install -e ".[dev]"                  # the package + pytest/ruff/mypy
 shipped results were produced with (torch 2.13.0, torchsde 0.2.6, torchdiffeq 0.2.5,
 numpy 2.5.1, scipy 1.18.0, POT 0.9.7, matplotlib 3.11.1).
 
-## Quickstart: the smoke test (about 25 s on a laptop CPU)
+## Smoke test (about 25 s on a laptop CPU)
 
 ```bash
 pytest tests/test_smoke_pipeline.py -q
@@ -90,7 +70,7 @@ same training step by hand:
 ```bash
 python scripts/run_extrapolation.py --epochs 6 --seeds 0 --cells NeuralSDE MPINeuralSDE --t1 2 \
     --n-ics 4 --n-paths 4 --weighting pinned_phys --lambda-phys 0.01 \
-    --runs-root /tmp/smoke/runs --ledger /tmp/smoke/LEDGER.md --out /tmp/smoke/shard.json
+    --runs-root /tmp/smoke/runs --out /tmp/smoke/shard.json
 ```
 
 The full suite (`pytest tests`, 507 tests, about 5 min) includes two correctness gates (exact
@@ -152,7 +132,7 @@ scripts/       verb taxonomy
 results/     IMMUTABLE: what the paper reads (see below); about 337 MB, 2327 tracked files
 runs/        raw outputs of new runs (gitignored)
 paper/       LaTeX source: hand-written prose (main.tex, appendix.tex, sections/); every number-bearing
-             .tex file is generated into paper/generated/; latexmk by-products go to paper/build/
+             .tex file is generated into paper/generated/; latexmk by-products go to paper/build/; main.pdf is the submission
 tests/       25 modules; tests/test_smoke_pipeline.py is the reviewer smoke test
 ```
 
@@ -166,17 +146,17 @@ nothing else is added.
   `meta.json`, `metrics.json`, `best.pt`, `grad_snr.json` and `g_norm_trajectory.json`. The
   per-epoch `history.json` is tracked for 240 of them; the 40 Ozaki runs' curves are not.
   Variant and seed are in the name; `λ_phys` and the system are in `config.json`. The paper's
-  run inventory counts the 250 runs trained for the full 3000 epochs.
+  run inventory (Table 10) counts the 250 runs trained for the full 3000 epochs.
 - `results/arms/<tag>/<variant, '+' -> '_'>.s<seed>.json` are the 280 sweep shards across 19
   arm tags: the `λ_phys` sweep (`conv3000` = 1.0, `lam0.01`, `lam0.1`, `lam10`, `lam10r2`),
   the fixed-dataset arms (`fixed8`, `fixed32`), residual v2 (`resid2*`), the small-box
   extrapolation experiment (`extrapS`, `extrapSlam1r2`, `extrapScolloc*`) and the
   consistent-likelihood Ozaki arms (`ozaki*`). `ozaki3000/` also carries `ledgers/`, 40
-  per-run Markdown ledgers read by nothing. The two λ-independent variants (NeuralSDE,
-  +MIC) are trained once and reused across arms by `(variant, seed)` via `--reuse`. Seed
-  counts: `conv3000` 4 variants × seeds 0–4; `lam0.01` MPINSDE and +phys seeds 0–9 with
-  NeuralSDE and +MIC seeds 5–9 (0–4 reused); `lam0.1` the two physics variants at n = 10;
-  `lam10` + `lam10r2` MPINSDE n = 10 and +phys n = 5.
+  per-run text ledgers read by nothing. The two λ-independent variants (NeuralSDE, +MIC) are
+  trained once and reused across arms by `(variant, seed)` via `--reuse`. Seed counts:
+  `conv3000` 4 variants × seeds 0–4; `lam0.01` MPINSDE and +phys seeds 0–9 with NeuralSDE
+  and +MIC seeds 5–9 (0–4 reused); `lam0.1` the two physics variants at n = 10; `lam10` +
+  `lam10r2` MPINSDE n = 10 and +phys n = 5.
 - `results/derived/` holds the eval-only artefacts computed from the checkpoints:
   `transient_<tag>.json` (leading windows), `gnorm_lam0.01.json` (diffusion recovery),
   `support_occupancy.json`, `drift_recovery.json`, `diag_residual.json`,
@@ -214,9 +194,7 @@ python scripts/sweep_report.py --arm 0.01=runs/lam0.01 --arm 1.0=runs/conv3000 -
 ```
 
 `-` means the default `λ_phys = 1.0`. Each shard is one process (`OMP_NUM_THREADS=2`). A
-3000-epoch run takes 30 min (NeuralSDE) to 111 min (MPINSDE) on one CPU node. The code stores
-the variants under the labels `NeuralSDE`, `NeuralSDE+phys`, `NeuralSDE+MIC` and
-`MPINeuralSDE`.
+3000-epoch run takes 30 min (NeuralSDE) to 111 min (MPINSDE) on one CPU node.
 
 ## Determinism
 
@@ -238,7 +216,7 @@ the variants under the labels `NeuralSDE`, `NeuralSDE+phys`, `NeuralSDE+MIC` and
 - The test suite pins its own RNG with `MPINDE_TEST_SEED` (default 0) and fails if a
   filtered default selection is ever reintroduced.
 
-## Known limitations
+## Limitations
 
 - **One testbed, exact prior.** Only the double well was run at paper grade, with the exact
   drift as the physics prior. Other testbeds and external baselines (latent SDEs, SDE-GANs,
@@ -256,8 +234,7 @@ the variants under the labels `NeuralSDE`, `NeuralSDE+phys`, `NeuralSDE+MIC` and
 - **Fixed datasets cannot run MIC** as shipped, since the curriculum needs fresh
   trajectories from chosen ICs.
 
-## License
+## License and citation
 
 Creative Commons Attribution 4.0 International (CC BY 4.0), see [LICENSE](LICENSE). Anonymised
-for review; `CITATION.cff` will carry the authors in
-the camera-ready version.
+for double-blind review; `CITATION.cff` will carry the authors in the camera-ready version.
