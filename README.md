@@ -10,8 +10,9 @@
 [![License: CC BY 4.0](https://img.shields.io/badge/license-CC%20BY%204.0-green)](LICENSE)
 
 Anonymous code and data release for the NeurIPS 2026 AI for Stochastic Dynamics workshop
-submission. The paper is [`paper/main.pdf`](paper/main.pdf); every number in it is
-regenerated from `results/` by one command.
+submission, mirrored for review at <https://anonymous.4open.science/r/MPINSDE>. The paper is
+[`paper/main.pdf`](paper/main.pdf); every number in it is regenerated from `results/` by one
+command.
 
 ## Abstract
 
