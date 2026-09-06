@@ -85,7 +85,6 @@ pip-log.txt
 !paper/generated/*.tex
 # latexmk by-products of the paper build (paper/.latexmkrc routes them into paper/build/)
 paper/build/
-paper/main.pdf
 
 # Internal working notes and planning documents. Kept locally, not published.
 CLAUDE.md
