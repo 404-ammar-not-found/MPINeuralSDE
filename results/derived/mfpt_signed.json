@@ -1,0 +1,25 @@
+{
+ "metric": "signed (model-true)/true MFPT, six-axis lam0.01/lam0 checkpoints",
+ "cells": {
+  "NeuralSDE": {
+   "n": 10,
+   "signed_rel_mean": -0.04831830370514271,
+   "n_too_fast": 7
+  },
+  "NeuralSDE+phys": {
+   "n": 10,
+   "signed_rel_mean": -0.044460179764778146,
+   "n_too_fast": 5
+  },
+  "NeuralSDE+MIC": {
+   "n": 10,
+   "signed_rel_mean": -0.14253135626463803,
+   "n_too_fast": 9
+  },
+  "MPINeuralSDE": {
+   "n": 10,
+   "signed_rel_mean": -0.15492943145419072,
+   "n_too_fast": 10
+  }
+ }
+}

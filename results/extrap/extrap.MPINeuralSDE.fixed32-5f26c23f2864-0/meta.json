@@ -1,0 +1,41 @@
+{
+  "argv": [
+    "scripts/run_extrapolation.py",
+    "--epochs",
+    "3000",
+    "--seeds",
+    "0",
+    "--cells",
+    "MPINeuralSDE",
+    "--lambda-phys",
+    "0.01",
+    "--weighting",
+    "pinned_phys",
+    "--n-ics",
+    "32",
+    "--n-paths",
+    "32",
+    "--fixed-data",
+    "--n-traj",
+    "32",
+    "--out",
+    "runs/fixed32/MPINeuralSDE.s0.json",
+    "--ledger",
+    "runs/fixed32/ledgers/MPINeuralSDE.s0.md"
+  ],
+  "config_hash": "5f26c23f2864ce865d7c0eecbf51f83afd7e3238106e9a6518074c84e9d2c770",
+  "finished_utc": "2026-08-20T22:51:36Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [],
+    "root": "",
+    "sha": "unavailable"
+  },
+  "method": "MPINeuralSDE",
+  "name": "extrap.MPINeuralSDE.fixed32",
+  "seed": 0,
+  "stage": "smoke",
+  "started_utc": "2026-08-20T19:06:44Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}

@@ -1,0 +1,356 @@
+{
+  "what": "E||g_phi(z)||_F at the BEST-VALIDATION epoch, over the fixed g_norm_states set drawn from the TRUE system's validation trajectories",
+  "true_norm": 0.7071067811865476,
+  "sigma": 0.5,
+  "state_dim": 2,
+  "tag": "lam0.01",
+  "reuse_tag": "conv3000",
+  "common_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "estimator_note": "g_norm_best is the evaluated checkpoint's value; g_norm_final is end-of-training and describes a model never evaluated",
+  "per_run": {
+    "NeuralSDE": {
+      "0": {
+        "g_norm_best": 0.5687432289123535,
+        "g_norm_final": 0.5625901222229004,
+        "best_epoch": 531.0,
+        "best_val_mse": 0.0095876669511199,
+        "n_logged": 3000.0
+      },
+      "1": {
+        "g_norm_best": 0.5619768500328064,
+        "g_norm_final": 0.5632945895195007,
+        "best_epoch": 812.0,
+        "best_val_mse": 0.00803918857127428,
+        "n_logged": 3000.0
+      },
+      "2": {
+        "g_norm_best": 0.5668367147445679,
+        "g_norm_final": 0.5665555000305176,
+        "best_epoch": 2401.0,
+        "best_val_mse": 0.01491623930633068,
+        "n_logged": 3000.0
+      },
+      "3": {
+        "g_norm_best": 0.5636765956878662,
+        "g_norm_final": 0.5636038780212402,
+        "best_epoch": 2103.0,
+        "best_val_mse": 0.011338281445205212,
+        "n_logged": 3000.0
+      },
+      "4": {
+        "g_norm_best": 0.5676204562187195,
+        "g_norm_final": 0.5630531907081604,
+        "best_epoch": 434.0,
+        "best_val_mse": 0.008983821608126163,
+        "n_logged": 3000.0
+      },
+      "5": {
+        "g_norm_best": 0.5650852918624878,
+        "g_norm_final": 0.5633764863014221,
+        "best_epoch": 1229.0,
+        "best_val_mse": 0.009643816389143467,
+        "n_logged": 3000.0
+      },
+      "6": {
+        "g_norm_best": 0.5632731914520264,
+        "g_norm_final": 0.5638002157211304,
+        "best_epoch": 2399.0,
+        "best_val_mse": 0.020709551870822906,
+        "n_logged": 3000.0
+      },
+      "7": {
+        "g_norm_best": 0.5626967549324036,
+        "g_norm_final": 0.5624703168869019,
+        "best_epoch": 1022.0,
+        "best_val_mse": 0.011929106898605824,
+        "n_logged": 3000.0
+      },
+      "8": {
+        "g_norm_best": 0.5651646852493286,
+        "g_norm_final": 0.5655660033226013,
+        "best_epoch": 2341.0,
+        "best_val_mse": 0.012417162768542767,
+        "n_logged": 3000.0
+      },
+      "9": {
+        "g_norm_best": 0.5633406639099121,
+        "g_norm_final": 0.5630828738212585,
+        "best_epoch": 1570.0,
+        "best_val_mse": 0.008018989115953445,
+        "n_logged": 3000.0
+      }
+    },
+    "NeuralSDE+phys": {
+      "0": {
+        "g_norm_best": 0.5642538666725159,
+        "g_norm_final": 0.5630154013633728,
+        "best_epoch": 926.0,
+        "best_val_mse": 0.009642678312957287,
+        "n_logged": 3000.0
+      },
+      "1": {
+        "g_norm_best": 0.5672764778137207,
+        "g_norm_final": 0.5637363791465759,
+        "best_epoch": 665.0,
+        "best_val_mse": 0.008136184886097908,
+        "n_logged": 3000.0
+      },
+      "2": {
+        "g_norm_best": 0.5667241811752319,
+        "g_norm_final": 0.5640870332717896,
+        "best_epoch": 1888.0,
+        "best_val_mse": 0.008333423174917698,
+        "n_logged": 3000.0
+      },
+      "3": {
+        "g_norm_best": 0.5622922778129578,
+        "g_norm_final": 0.5633503794670105,
+        "best_epoch": 1809.0,
+        "best_val_mse": 0.01232809480279684,
+        "n_logged": 3000.0
+      },
+      "4": {
+        "g_norm_best": 0.5608729720115662,
+        "g_norm_final": 0.5632137060165405,
+        "best_epoch": 795.0,
+        "best_val_mse": 0.01042134128510952,
+        "n_logged": 3000.0
+      },
+      "5": {
+        "g_norm_best": 0.5682575702667236,
+        "g_norm_final": 0.5638391971588135,
+        "best_epoch": 648.0,
+        "best_val_mse": 0.009105394594371319,
+        "n_logged": 3000.0
+      },
+      "6": {
+        "g_norm_best": 0.6172165274620056,
+        "g_norm_final": 0.5951594710350037,
+        "best_epoch": 24.0,
+        "best_val_mse": 0.037038207054138184,
+        "n_logged": 3000.0
+      },
+      "7": {
+        "g_norm_best": 0.5685480833053589,
+        "g_norm_final": 0.5628474354743958,
+        "best_epoch": 1245.0,
+        "best_val_mse": 0.01062559150159359,
+        "n_logged": 3000.0
+      },
+      "8": {
+        "g_norm_best": 0.5685611963272095,
+        "g_norm_final": 0.5686867237091064,
+        "best_epoch": 2353.0,
+        "best_val_mse": 0.015345698222517967,
+        "n_logged": 3000.0
+      },
+      "9": {
+        "g_norm_best": 0.5666191577911377,
+        "g_norm_final": 0.5636742115020752,
+        "best_epoch": 1333.0,
+        "best_val_mse": 0.007630048785358667,
+        "n_logged": 3000.0
+      }
+    },
+    "NeuralSDE+MIC": {
+      "0": {
+        "g_norm_best": 0.707484245300293,
+        "g_norm_final": 0.705680251121521,
+        "best_epoch": 243.0,
+        "best_val_mse": 0.006376096047461033,
+        "n_logged": 3000.0
+      },
+      "1": {
+        "g_norm_best": 0.7034101486206055,
+        "g_norm_final": 0.7059712409973145,
+        "best_epoch": 320.0,
+        "best_val_mse": 0.004816844128072262,
+        "n_logged": 3000.0
+      },
+      "2": {
+        "g_norm_best": 0.6600723266601562,
+        "g_norm_final": 0.7062097787857056,
+        "best_epoch": 427.0,
+        "best_val_mse": 0.005431671626865864,
+        "n_logged": 3000.0
+      },
+      "3": {
+        "g_norm_best": 0.7011873722076416,
+        "g_norm_final": 0.7059267163276672,
+        "best_epoch": 247.0,
+        "best_val_mse": 0.006238069850951433,
+        "n_logged": 3000.0
+      },
+      "4": {
+        "g_norm_best": 0.7020794749259949,
+        "g_norm_final": 0.7058252096176147,
+        "best_epoch": 334.0,
+        "best_val_mse": 0.006707348860800266,
+        "n_logged": 3000.0
+      },
+      "5": {
+        "g_norm_best": 0.6647695302963257,
+        "g_norm_final": 0.706392228603363,
+        "best_epoch": 336.0,
+        "best_val_mse": 0.009102671407163143,
+        "n_logged": 3000.0
+      },
+      "6": {
+        "g_norm_best": 0.7052065134048462,
+        "g_norm_final": 0.7046666145324707,
+        "best_epoch": 1834.0,
+        "best_val_mse": 0.015384744852781296,
+        "n_logged": 3000.0
+      },
+      "7": {
+        "g_norm_best": 0.6750378608703613,
+        "g_norm_final": 0.7057571411132812,
+        "best_epoch": 193.0,
+        "best_val_mse": 0.004341011866927147,
+        "n_logged": 3000.0
+      },
+      "8": {
+        "g_norm_best": 0.6774746179580688,
+        "g_norm_final": 0.7048946619033813,
+        "best_epoch": 1442.0,
+        "best_val_mse": 0.00802890956401825,
+        "n_logged": 3000.0
+      },
+      "9": {
+        "g_norm_best": 0.7032290101051331,
+        "g_norm_final": 0.7048838138580322,
+        "best_epoch": 1206.0,
+        "best_val_mse": 0.004627692978829145,
+        "n_logged": 3000.0
+      }
+    },
+    "MPINeuralSDE": {
+      "0": {
+        "g_norm_best": 0.6994861960411072,
+        "g_norm_final": 0.7056558728218079,
+        "best_epoch": 308.0,
+        "best_val_mse": 0.005748225841671228,
+        "n_logged": 3000.0
+      },
+      "1": {
+        "g_norm_best": 0.7049155831336975,
+        "g_norm_final": 0.7059857249259949,
+        "best_epoch": 736.0,
+        "best_val_mse": 0.004524692893028259,
+        "n_logged": 3000.0
+      },
+      "2": {
+        "g_norm_best": 0.7024611234664917,
+        "g_norm_final": 0.7062278985977173,
+        "best_epoch": 940.0,
+        "best_val_mse": 0.006721136625856161,
+        "n_logged": 3000.0
+      },
+      "3": {
+        "g_norm_best": 0.6992596387863159,
+        "g_norm_final": 0.7059175372123718,
+        "best_epoch": 291.0,
+        "best_val_mse": 0.007167558651417494,
+        "n_logged": 3000.0
+      },
+      "4": {
+        "g_norm_best": 0.704095721244812,
+        "g_norm_final": 0.7057865262031555,
+        "best_epoch": 402.0,
+        "best_val_mse": 0.006363946478813887,
+        "n_logged": 3000.0
+      },
+      "5": {
+        "g_norm_best": 0.7028201818466187,
+        "g_norm_final": 0.7064306735992432,
+        "best_epoch": 538.0,
+        "best_val_mse": 0.005928189493715763,
+        "n_logged": 3000.0
+      },
+      "6": {
+        "g_norm_best": 0.7027008533477783,
+        "g_norm_final": 0.7054075002670288,
+        "best_epoch": 1806.0,
+        "best_val_mse": 0.011380358599126339,
+        "n_logged": 3000.0
+      },
+      "7": {
+        "g_norm_best": 0.6674778461456299,
+        "g_norm_final": 0.705804169178009,
+        "best_epoch": 190.0,
+        "best_val_mse": 0.004862498492002487,
+        "n_logged": 3000.0
+      },
+      "8": {
+        "g_norm_best": 0.6944530010223389,
+        "g_norm_final": 0.7055211663246155,
+        "best_epoch": 1664.0,
+        "best_val_mse": 0.008106621913611889,
+        "n_logged": 3000.0
+      },
+      "9": {
+        "g_norm_best": 0.7088332176208496,
+        "g_norm_final": 0.705386221408844,
+        "best_epoch": 685.0,
+        "best_val_mse": 0.004514776170253754,
+        "n_logged": 3000.0
+      }
+    }
+  },
+  "paired_vs_baseline": [
+    {
+      "cell": "NeuralSDE+phys",
+      "gap": 0.006220787763595581,
+      "floor": 0.017272925732896984,
+      "wins": false,
+      "d_z": 0.36014673251027995,
+      "t": 1.1388839665998953,
+      "p": 0.28415707142785607,
+      "favour": 6,
+      "n": 10
+    },
+    {
+      "cell": "NeuralSDE+MIC",
+      "gap": 0.12507817391194637,
+      "floor": 0.018750327482127266,
+      "wins": true,
+      "d_z": 6.6707194330963215,
+      "t": 21.094667040531572,
+      "p": 5.6720059760095864e-09,
+      "favour": 10,
+      "n": 10
+    },
+    {
+      "cell": "MPINeuralSDE",
+      "gap": 0.13346360567845636,
+      "floor": 0.010969116615032899,
+      "wins": true,
+      "d_z": 12.167215498060058,
+      "t": 38.476113755969806,
+      "p": 2.6876945113940565e-11,
+      "favour": 10,
+      "n": 10
+    }
+  ],
+  "head_to_head_mpinsde_vs_mic": {
+    "gap": 0.00838543176651001,
+    "floor": 0.018136347625994313,
+    "wins": false,
+    "d_z": 0.46235504189892174,
+    "t": 1.4620950200631753,
+    "p": 0.17773644076817097,
+    "favour": 6,
+    "n": 10
+  }
+}

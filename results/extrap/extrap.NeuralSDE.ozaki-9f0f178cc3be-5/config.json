@@ -1,0 +1,100 @@
+{
+  "core": {
+    "device": "cpu",
+    "dt": 0.01,
+    "dt_obs": 0.1,
+    "dtype": "float32",
+    "epochs": 3000,
+    "fixed_data": false,
+    "grad_clip": 10.0,
+    "hidden": 128,
+    "ic_high": [
+      1.0,
+      1.0
+    ],
+    "ic_low": [
+      -1.0,
+      -1.0
+    ],
+    "ic_region": "full",
+    "ic_sampler": "uniform",
+    "layers": 4,
+    "lr": 0.001,
+    "lr_schedule": "cosine",
+    "mic": false,
+    "mic_batch": 64,
+    "mic_num_segments": 4,
+    "out_wrapper": "softclamp",
+    "seed": 5,
+    "softclamp_leak": 0.01,
+    "state_dim": 2,
+    "t0": 0.0,
+    "t1": 10.0,
+    "wrapper_limit": 20.0
+  },
+  "eval": {
+    "atol": 1e-07,
+    "brownian_stream": "eval",
+    "ci_level": 0.95,
+    "dt_eval": 0.001,
+    "n_bootstrap": 1000,
+    "n_ics": 32,
+    "n_paths": 32,
+    "rtol": 1e-06,
+    "seeds": [
+      5
+    ],
+    "solver": "euler",
+    "t_long": 30.0
+  },
+  "method": "NeuralSDE",
+  "name": "extrap.NeuralSDE.ozaki",
+  "notes": "extrapolation study; anchor=None; mic=False; region=full",
+  "ode": {
+    "adjoint": false,
+    "atol": 1e-08,
+    "lambda_cont": 1.0,
+    "lambda_phys": 10.0,
+    "lambda_reg": 1e-05,
+    "rtol": 1e-08,
+    "solver": "dopri5"
+  },
+  "sde": {
+    "adaptive": false,
+    "antithetic": false,
+    "atol": 1e-05,
+    "brownian_stream": "train",
+    "continuity_loss": "lna",
+    "crn": true,
+    "data_loss": "ozaki",
+    "diffusion_head": "diagonal",
+    "g0": 0.1,
+    "g_hidden": 64,
+    "g_layers": 3,
+    "g_min": 0.001,
+    "g_noise_dim": null,
+    "lambda_cont": 1.0,
+    "lambda_diff_coupling": 0.0,
+    "lambda_phys": 0.0,
+    "lambda_reg": 1e-05,
+    "levy_area_approximation": "none",
+    "n_paths": 32,
+    "noise_type": "diagonal",
+    "physics_anchor": "drift",
+    "physics_colloc_half_width": 0.0,
+    "physics_floor": 3.0,
+    "physics_mask": 0.0,
+    "physics_norm": "none",
+    "physics_support_bandwidth": 0.0,
+    "pinned_terms": [
+      "reg",
+      "phys"
+    ],
+    "rtol": 0.0001,
+    "sde_type": "ito",
+    "solver": "euler",
+    "weighting": "gradnorm",
+    "zero_diffusion": false
+  },
+  "system": "double_well_2d"
+}

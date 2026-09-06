@@ -1,0 +1,789 @@
+\appendix
+
+\section{Proofs}
+\label{app:proofs}
+
+\textbf{Notation.} $\lVert\cdot\rVert$ is the Euclidean norm on vectors and the Frobenius
+norm on matrices, and $\lVert\cdot\rVert_{\mathrm{op}}$ is the operator norm. The $\ell_1$
+and $\ell_\infty$ norms appear only in the entrywise bound of Lemma~\ref{lem:lip}(iii).
+$(\Omega,\mathcal{F},(\mathcal{F}_t),\mathbb{P})$ is a filtered probability space carrying a
+$d$-dimensional $(\mathcal{F}_t)$-Brownian motion $W$, so $\mathcal{F}_0$ is independent of
+$W$. The SDE state is written $X$ here and $z$ in the body. Every result is stated for the
+architecture that was trained (\S\ref{sec:method}). The drift is $f_\theta = \Phi_L \circ
+h_\theta$, where $h_\theta$ is a fully connected $\tanh$ network and $\Phi_L(u) =
+L\tanh(u/L) + \epsilon u$ is applied componentwise with $L = 20$ and $\epsilon = 0.01$. The
+diffusion is the diagonal head $g_\phi(x) = \mathrm{diag}\big(g_{\min} +
+\mathrm{softplus}(A\,k_\phi(x) + b)\big)$, where $k_\phi: \mathbb{R}^d \to [-1,1]^{w}$ is a
+$\tanh$ network whose last layer is a $\tanh$, $A \in \mathbb{R}^{d\times w}$, $b \in
+\mathbb{R}^d$ and $g_{\min} > 0$.
+
+\subsection{Well-posedness by architecture}
+
+\begin{lemma}[Lipschitz and growth constants of the coefficient networks]
+\label{lem:lip}
+Let $h(x) = W_n \tanh(W_{n-1} \cdots \tanh(W_1 x + c_1) \cdots + c_{n-1}) + c_n$ with
+$\tanh$ applied componentwise. Then
+\begin{enumerate}
+\item[(i)] $h$ is globally Lipschitz with $\mathrm{Lip}(h) \le \prod_{i=1}^n \lVert
+W_i\rVert_{\mathrm{op}}$, and has linear growth, $\lVert h(x)\rVert \le C_h(1 + \lVert
+x\rVert)$ for a constant $C_h < \infty$ set by the weights and biases;
+\item[(ii)] $\Phi_L$ is globally Lipschitz with constant $1+\epsilon$ and $|\Phi_L(u)_i| \le
+L + \epsilon|u_i|$ for each $i$, so $\lVert\Phi_L(u)\rVert \le L\sqrt{d} + \epsilon\lVert
+u\rVert$. Hence $f_\theta = \Phi_L\circ h_\theta$ is globally Lipschitz with
+$\mathrm{Lip}(f_\theta) \le (1+\epsilon)\prod_i \lVert W_i\rVert_{\mathrm{op}}$ and has
+linear growth;
+\item[(iii)] with $R := \max_i (\lVert A_{i\cdot}\rVert_1 + |b_i|)$, every diagonal entry of
+$g_\phi$ satisfies $g_{\min} < \underline{g} := g_{\min} + \mathrm{softplus}(-R) \le
+(g_\phi)_{ii}(x) \le g_{\min} + \mathrm{softplus}(R) =: \bar g$ for all $x$, and $g_\phi$ is
+globally Lipschitz with $\mathrm{Lip}(g_\phi) \le \lVert A\rVert_{\mathrm{op}} \prod_j
+\lVert W^{(k)}_j\rVert_{\mathrm{op}}$, the product running over the linear layers of
+$k_\phi$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) The Lipschitz bound is the product of layer operator norms for a network with
+$1$-Lipschitz activations \citep{szegedy2014,virmaux2018}. The growth bound is $\lVert
+h(x)\rVert \le \mathrm{Lip}(h)\lVert x\rVert + \lVert h(0)\rVert$. (ii) $\Phi_L'(u) =
+\mathrm{sech}^2(u/L) + \epsilon \in (\epsilon, 1+\epsilon]$ componentwise, so $\Phi_L$ is
+$(1+\epsilon)$-Lipschitz by the mean value theorem. $|L\tanh(u/L)| \le L$ gives the growth
+bound. The claims for $f_\theta$ follow from (i). (iii) The last layer of $k_\phi$ is a
+$\tanh$, so $k_\phi(x) \in [-1,1]^{w}$, and H\"older's inequality on the unit $\ell_\infty$
+ball gives $|(A k_\phi(x) + b)_i| \le \lVert A_{i\cdot} \rVert_1 + |b_i| \le R$. Softplus is
+increasing, which gives the two-sided bound, and strictly positive, so $\underline{g} >
+g_{\min}$ and $g_{\min}$ itself is never attained. Softplus is $1$-Lipschitz because $0 <
+\mathrm{softplus}' = \mathrm{sigmoid} < 1$, the map $x \mapsto \mathrm{diag}(x)$ preserves
+the Frobenius norm, and $k_\phi = \tanh\circ h'$ with $h'$ of the form in (i), so
+$\mathrm{Lip}(k_\phi) \le \prod_j \lVert W^{(k)}_j\rVert_{\mathrm{op}}$.
+\end{proof}
+
+\begin{theorem}[Strong well-posedness at every parameter value]
+\label{thm:wellposed}
+For every $(\theta,\phi)$ and every $\mathcal{F}_0$-measurable $X_0$ with $\mathbb{E}\lVert
+X_0\rVert^2 < \infty$, the SDE $dX_t = f_\theta(X_t)\,dt + g_\phi(X_t)\, dW_t$ has a unique
+$t$-continuous strong solution on $[0,\infty)$, adapted to the filtration of $(X_0, W)$,
+with $\mathbb{E}\int_0^T \lVert X_t\rVert^2\,dt < \infty$ for every $T$. In particular the
+solution does not explode in finite time. The constants $\mathrm{Lip}(g_\phi)$ and $\bar g$
+of Lemma~\ref{lem:lip} are computed from the weights alone, and the implementation exposes
+them as \texttt{diffusion\_certificate}. $\underline{g}$ is a function of the same $R$, and
+$\mathrm{Lip}(f_\theta)$ is bounded by $(1+\epsilon)$ times the product of layer norms of
+Lemma~\ref{lem:lip}. None is sampled.
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:lip}, $C_1 = (1+\epsilon)\prod_i\lVert W_i\rVert_{\mathrm{op}} + \lVert
+A\rVert_{\mathrm{op}}\prod_j\lVert W^{(k)}_j\rVert_{\mathrm{op}}$ and $C_2 = \max\{L\sqrt d
++ \epsilon\lVert h_\theta(0)\rVert + \sqrt d\,\bar g,\ \epsilon\prod_i\lVert
+W_i\rVert_{\mathrm{op}}\}$ satisfy $\lVert f_\theta(x) - f_\theta(y)\rVert + \lVert
+g_\phi(x) - g_\phi(y)\rVert \le C_1\lVert x - y\rVert$ and $\lVert f_\theta(x)\rVert +
+\lVert g_\phi(x)\rVert \le C_2(1 + \lVert x\rVert)$ for all $x, y$. The bounded $g_\phi$ has
+linear growth trivially. These are the global Lipschitz and linear-growth hypotheses of the
+It\^o existence and uniqueness theorem (\citealp[Thm.~5.2.1]{oksendal2003}; see also
+\citealp[\S5.2]{karatzas1991}), which gives a unique strong solution with the stated moment
+bound on every $[0,T]$. The solution exists on $[0,T]$ for every $T$, so it does not
+explode. No hypothesis involves the numerical values of the weights, so the conclusion holds
+at every reachable parameter value, with the constants of Lemma~\ref{lem:lip}.
+\end{proof}
+
+\subsection{Pathwise squared error is minimised by a model with no noise}
+
+\begin{proposition}[general form of Proposition~\ref{prop:factor2}]
+\label{prop:collapse-general}
+Let $X$ be an $\mathbb{R}^d$-valued random variable with $\mathbb{E}\lVert X\rVert^2 <
+\infty$, mean $\mu$ and total variance $\mathcal{V} = \mathbb{E}\lVert X - \mu\rVert^2$. Let
+$\hat X$ be any $\mathbb{R}^d$-valued random variable independent of $X$ with
+$\mathbb{E}\lVert \hat X\rVert^2 < \infty$, mean $\hat\mu$ and total variance
+$\hat{\mathcal{V}}$. Then
+\[
+  \mathbb{E}\lVert X - \hat X\rVert^2 \;=\; \mathcal{V} + \hat{\mathcal{V}} + \lVert \mu - \hat\mu\rVert^2 .
+\]
+So $\inf_{\hat X \perp X}\mathbb{E}\lVert X - \hat X\rVert^2 = \mathcal{V}$, attained if and
+only if $\hat X = \mu$ almost surely, and an independent draw from the law of $X$ attains
+$2\mathcal{V}$.
+\end{proposition}
+
+\begin{proof}
+The identity is the bias--variance decomposition of the expected squared error
+\citep[\S7.3]{hastie2009} with the independent random variable $\hat X$ as the predictor.
+Expand the square; the cross term vanishes by independence and centring. The infimum and its
+equality case read off the identity. An independent $\hat X \sim X$ has $\hat{\mathcal{V}} =
+\mathcal{V}$ and $\hat\mu = \mu$.
+\end{proof}
+
+\begin{proposition}[pathwise squared error is minimised by collapse]
+\label{prop:factor2}
+Let $X, \hat X$ be independent draws from the same law with mean $\mu$ and total variance
+$\mathcal{V}$. Then $\mathbb{E}\lVert X - \hat X\rVert^2 = 2\mathcal{V}$, while the
+deterministic predictor $\mu$ attains $\mathcal{V}$.
+\end{proposition}
+
+\begin{proof}[Proof of Proposition~\ref{prop:factor2}]
+The case $\hat X \sim X$ of Proposition~\ref{prop:collapse-general}.
+\end{proof}
+
+\begin{corollary}[rollout MSE and pointwise shooting continuity reward collapse]
+\label{cor:collapse}
+Let the target be a trajectory $(X_{t_k})_k$ of an SDE with a unique strong solution,
+started from $X_0$ and driven by $W$, and let the model produce a trajectory $(\hat
+X_{t_k})_k$ from the same $X_0$, driven by a Brownian motion $\hat W$, with $X_0$, $W$,
+$\hat W$ independent and $\mathbb{E}\lVert X_0\rVert^2$, $\mathbb{E}\lVert X_{t_k}\rVert^2$,
+$\mathbb{E}\lVert \hat X_{t_k}\rVert^2$ all finite. Then for each $k$, among all such
+models, the squared error $\mathbb{E}\lVert X_{t_k} - \hat X_{t_k}\rVert^2$ is minimised by
+the model with $\hat X_{t_k} = \mathbb{E}[X_{t_k} \mid X_0]$, which is deterministic given
+the initial condition. A model that reproduces the conditional law of $X_{t_k}$ given $X_0$
+pays twice the minimum. The same holds for a shooting-continuity penalty that scores a
+segment endpoint against one observed state.
+\end{corollary}
+
+\begin{proof}
+Sharing $X_0$ makes $X_{t_k}$ and $\hat X_{t_k}$ dependent, so
+Proposition~\ref{prop:collapse-general} does not apply unconditionally. It applies
+conditionally. $X_{t_k}$ is a measurable function of $(X_0, W)$ and $\hat X_{t_k}$ of $(X_0,
+\hat W)$, so given $X_0 = x_0$ the two are independent, and
+Proposition~\ref{prop:collapse-general} under the conditional law gives
+$\mathbb{E}\big[\lVert X_{t_k} - \hat X_{t_k}\rVert^2 \mid X_0 = x_0\big] = \mathcal{V}(x_0)
++ \hat{\mathcal{V}}(x_0) + \lVert \mu(x_0) - \hat\mu(x_0)\rVert^2$, with $\mu(x_0) =
+\mathbb{E}[X_{t_k} \mid X_0 = x_0]$ and $\mathcal{V}(x_0)$ the conditional total variance.
+Integrating over the law of $X_0$, the error is minimised by $\hat X_{t_k} = \mu(X_0)$ at
+the value $\mathbb{E}\,\mathcal{V}(X_0)$, and a model with the same conditional law pays
+$2\,\mathbb{E}\,\mathcal{V}(X_0)$. A deterministic $X_0$ recovers
+Proposition~\ref{prop:collapse-general} as stated. For the continuity penalty, condition on
+the segment's start state, take $X$ the observed state at the segment boundary and $\hat X$
+the segment endpoint.
+\end{proof}
+
+\begin{remark*}
+The EM pseudo-likelihood of \S\ref{sec:method} has no such optimum. Its Gaussian negative
+log-density diverges as $g_\phi \to 0$ at any fixed drift unless every observed increment
+equals $f_\theta\Delta$ exactly, which has probability zero under a non-degenerate truth. So
+$g_\phi \to 0$ is never a minimiser, and this is the sense in which the body calls the data
+term collapse-free. Jointly over $(\theta, \phi)$ on one fixed finite sample, a drift that
+interpolates every increment would send the Gaussian log-density to $-\infty$ as $g \to 0$.
+The architecture's $g_{\min} > 0$ and the per-epoch resampling of the training ICs rule that
+out.
+\end{remark*}
+
+\subsection{Under common random numbers the truth minimises the strong error and collapse is penalised}
+\label{app:crn}
+
+\begin{proposition}[common-random-numbers (CRN) strong error]
+\label{prop:crn}
+Let $f, g$ and $\hat f, \hat g$ be locally Lipschitz with unique non-exploding strong
+solutions. Globally Lipschitz coefficients suffice, and so does the one-sided Lipschitz
+condition the true double-well drift satisfies (Appendix~\ref{app:limits}). Let $X$ solve
+$dX = f(X)\,dt + g(X)\,dW$ and $\hat X$ solve $d\hat X = \hat f(\hat X)\,dt + \hat g(\hat
+X)\,dW$ with the same Brownian motion $W$ and the same initial condition $x_0$, where $x_0$
+is $\mathcal{F}_0$-measurable with $\mathbb{E}\lVert x_0\rVert^2 < \infty$ and $\sup_{t \le
+T}\mathbb{E}\lVert X_t\rVert^2 < \infty$. Both moment conditions hold under either
+sufficient condition above. Let $e_t = X_t - \hat X_t$ be the common-random-numbers error on
+$[0,T]$, that is the strong error of $\hat X$ against $X$ \citep[Ch.~9]{kloeden1992}.
+\begin{enumerate}
+\item[(i)] If $(\hat f, \hat g) = (f, g)$, then $e \equiv 0$ almost surely.
+\item[(ii)] If $\hat g \equiv 0$, a collapsed model with any drift $\hat f$, and
+$\mathbb{P}\big(\int_0^T \lVert g(X_s)\rVert^2\,ds > 0\big) > 0$, then $\mathbb{P}(\sup_{t
+\le T}\lVert e_t\rVert > 0) > 0$ and $\int_0^T \mathbb{E}\lVert e_t\rVert^2\,dt > 0$. For a
+deterministic $x_0$, moreover, $\mathbb{E}\lVert e_t\rVert^2 = \mathrm{tr}\,
+\mathrm{Var}(X_t) + \lVert \mathbb{E}X_t - \hat X_t\rVert^2 \ge
+\mathrm{tr}\,\mathrm{Var}(X_t)$ for every $t$, so the collapsed model pays at least the full
+variance of the truth.
+\item[(iii)] (Ornstein--Uhlenbeck, OU) For $f(x) = -\kappa x$ with $\kappa > 0$, $g \equiv
+\sigma > 0$ on $\mathbb{R}$ and the partially collapsed model $\hat f = f$, $\hat g \equiv
+\hat\sigma \in [0,\sigma)$, one has $\mathbb{E}\,e_t^2 = (\sigma - \hat\sigma)^2(1 -
+e^{-2\kappa t})/(2\kappa)$. This increases in $t$ to $(1 -
+\hat\sigma/\sigma)^2\,\mathcal{V}$, with $\mathcal{V} = \sigma^2/(2\kappa)$ the stationary
+variance, and increases in the deficit $\sigma - \hat\sigma$. $\hat\sigma = 0$ is the
+collapsed model.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) Pathwise uniqueness holds (\citealp[Thm.~5.2.1]{oksendal2003} under global Lipschitz
+coefficients, \citealp[Thm.~2.3.5]{mao1997} under the one-sided condition), so two solutions
+driven by the same $W$ from the same initial condition are indistinguishable.
+
+(ii) Subtracting the two equations,
+\[
+  e_t = \int_0^t \big(f(X_s) - \hat f(\hat X_s)\big)\,ds + M_t, \qquad
+  M_t := \int_0^t g(X_s)\,dW_s .
+\]
+Each component $M^i$ is a continuous local martingale, with $\sum_i\langle M^i\rangle_t =
+\int_0^t \lVert g(X_s)\rVert^2\,ds$ in Frobenius norm \citep[\S3.2]{karatzas1991}. Suppose
+$e \equiv 0$ a.s.\ on $[0,T]$. Then $M_t = -\int_0^t (f(X_s) - \hat f(\hat X_s))\,ds$ is a
+continuous process of finite variation on $[0,T]$, because the integrand is continuous in
+$s$ and so bounded on $[0,T]$ pathwise. A continuous local martingale of finite variation
+equals its initial value \citep[\S1.5]{karatzas1991}, so $M \equiv 0$ componentwise, hence
+$\sum_i\langle M^i\rangle_T = 0$ a.s., that is $\int_0^T \lVert g(X_s)\rVert^2\,ds = 0$
+a.s., which contradicts the hypothesis. Therefore $\mathbb{P}(\sup_t\lVert e_t\rVert > 0) >
+0$. Since $e$ is continuous, $\{\sup_t \lVert e_t\rVert > 0\} = \{\int_0^T \lVert
+e_t\rVert^2\,dt > 0\}$, and a non-negative random variable that is positive with positive
+probability has positive expectation. By Tonelli, $\int_0^T\mathbb{E}\lVert e_t\rVert^2\,dt
+= \mathbb{E}\int_0^T \lVert e_t\rVert^2\,dt > 0$.
+
+For the last claim, a model with $\hat g \equiv 0$ and deterministic $x_0$ is a
+deterministic function of $t$, so $\hat X_t$ is a constant and $\mathbb{E}\lVert X_t - \hat
+X_t\rVert^2$ is the second moment of $X_t$ about that constant, the bias--variance
+decomposition again \citep[\S7.3]{hastie2009}.
+
+(iii) Here $de_t = -\kappa e_t\,dt + (\sigma - \hat\sigma)\,dW_t$ with $e_0 = 0$, so $e$ is
+itself an OU process started at $0$ with noise amplitude $\sigma - \hat\sigma$, and
+$\mathbb{E}e_t^2 = (\sigma - \hat\sigma)^2(1 - e^{-2\kappa t})/(2\kappa)$ is its variance
+\citep[\S5.6]{karatzas1991}, \citep[\S4.4]{pavliotis2014}.
+\end{proof}
+
+\begin{remark*}
+Propositions~\ref{prop:collapse-general} and~\ref{prop:crn} do not conflict. The first
+concerns a predictor independent of the target, such as a model rollout with its own noise
+or a training objective against observed data. The second concerns a model driven by the
+same Brownian path. Against an independent draw, the deterministic mean is optimal and a
+same-law draw pays $2\mathcal{V}$. Under common random numbers, the true coefficients attain
+zero error, a collapsed model pays a strictly positive error, and in the OU case with the
+true drift the error grows with the diffusion deficit, to $(1 -
+\hat\sigma/\sigma)^2\mathcal{V}$ as $t \to \infty$.
+
+The baseline's under-estimated diffusion is therefore one cause of its worse CRN error in
+\S\ref{sec:results}. With a learned drift on a nonlinear system the drift error contributes
+too, and the proposition does not separate the two.
+\end{remark*}
+
+\subsection{The Euler--Maruyama pseudo-likelihood is $O(\Delta)$-biased in the diffusion}
+\label{app:embias}
+
+\begin{assumption}
+\label{ass:em}
+$dX = f(X)\,dt + g\,dW$ on $\mathbb{R}^d$ with $g \in \mathbb{R}^{d\times m}$ constant and
+$W$ $m$-dimensional, $G := gg^\top$ nonsingular, and $f \in C^4(\mathbb{R}^d;\mathbb{R}^d)$
+with bounded derivatives of orders one to four; $J := \nabla f$.
+\end{assumption}
+
+The Euler--Maruyama (EM) transition pseudo-likelihood of \S\ref{sec:method} scores the
+increment $Y := X_{t+\Delta} - X_t - f(X_t)\Delta$ under $\mathcal{N}(0, G\Delta)$. With the
+drift known, its conditional maximum over nonsingular $G$ is the moment estimator $\hat G(x)
+:= \mathbb{E}[Y Y^\top \mid X_t = x]/\Delta$. For a diagonal head this is the diagonal of
+$\hat G$, and for the objective averaged over states $x \sim \rho$ it is
+$\mathbb{E}_\rho[\hat G(X)]$ entrywise.
+
+\begin{theorem}[diffusion bias of the EM pseudo-likelihood at the true drift]
+\label{thm:embias}
+Under Assumption~\ref{ass:em}, for every $x$,
+\[
+  \hat G(x) \;=\; G + \tfrac{\Delta}{2}\big(J(x)\,G + G\,J(x)^\top\big) + O(\Delta^{2}),
+\]
+where the constant in $O(\cdot)$ depends on $d$, $\lVert G\rVert$, $\lVert f(0)\rVert$ and
+the derivative bounds in Assumption~\ref{ass:em}, and polynomially on $\lVert x\rVert$, so
+the bound is locally uniform in $x$. In particular, for a contracting linear drift $f(x) =
+-\kappa x$, the leading bias is $-\kappa\Delta\,G$. The recovered diffusion matrix $G$ is
+then too small by a fraction $\kappa\Delta$ at first order, and the amplitude $\sigma$ by
+$\kappa\Delta/2$.
+\end{theorem}
+
+\begin{proof}
+Take $t = 0$, $X_0 = x$, and let $\mathcal{L} = f\cdot\nabla +
+\tfrac12\mathrm{Tr}(G\nabla^2)$ be the generator. Under Assumption~\ref{ass:em}, the
+solution has moments of all orders \citep[Thm.~5.2.9 and Problem~5.3.15]{karatzas1991}. For
+$\varphi \in C^{6}$ with derivatives of polynomial growth, It\^o's formula and Dynkin's
+formula iterated three times give $\mathbb{E}_x\varphi(X_\Delta) = \varphi(x) +
+\Delta\,\mathcal{L}\varphi(x) + \tfrac{\Delta^2}{2}\mathcal{L}^2\varphi(x) +
+\int_0^\Delta\!\int_0^s\!\int_0^u \mathbb{E}_x\mathcal{L}^3\varphi(X_v)\,dv\,du\,ds$. For
+the two test functions below, $\mathcal{L}^3\varphi$ involves derivatives of $f$ up to order
+four, which are bounded, so the remainder is $O(\Delta^3)$ with a constant polynomial in
+$\lVert x\rVert$. This is the multivariate form of \citep[Lemma~1]{florens1989}, stated
+there for scalar diffusions; the general statement is \citep[Lemma~1.10]{sorensen2012}.
+Apply it to $\varphi_1(y) = y - x$ and $\varphi_2(y) = (y-x)(y-x)^\top$, for which
+$\mathcal{L}\varphi_1(x) = f(x)$, $\mathcal{L}\varphi_2(x) = G$ and
+$\mathcal{L}^2\varphi_2(x) = 2f(x)f(x)^\top + J(x)G + GJ(x)^\top$. Substituting into
+$\mathbb{E}[YY^\top] = \mathbb{E}_x\varphi_2(X_\Delta) -
+\Delta\big(\mathbb{E}_x\varphi_1(X_\Delta) f(x)^\top +
+f(x)\,\mathbb{E}_x\varphi_1(X_\Delta)^\top\big) + \Delta^2 f(x)f(x)^\top$, the $ff^\top$
+terms cancel, leaving $G\Delta + \tfrac{\Delta^2}{2}(JG + GJ^\top)(x) + O(\Delta^{3})$.
+Divide by $\Delta$. For $f(x) = -\kappa x$, $J = -\kappa I$.
+\end{proof}
+
+\begin{remark*}
+When the learned drift absorbs the one-step conditional mean, the EM-optimal diffusion on
+linearised well dynamics is the exact OU variance factor $\hat G/G = (1 -
+e^{-2\kappa\Delta})/(2\kappa\Delta)$ per eigendirection \citep[\S4.4]{pavliotis2014}. At the
+well curvatures $\kappa = 16, 4$ (Appendix~\ref{app:exact}) and $\Delta = 0.1$, this gives
+$\hat\sigma/\sigma \in [0.55, 0.83]$, so $\hat\sigma \in [0.27, 0.41]$.
+
+The premise matters at this $\Delta$. With the drift held at the truth, as in
+Theorem~\ref{thm:embias}, the Euler mean misfit $(e^{-\kappa\Delta} - 1 +
+\kappa\Delta)^2\,\mathbb{E}(x - x_*)^2/\Delta$ is added to $\hat G$. Averaged over the
+linearised well's stationary law, where $\mathbb{E}(x-x_*)^2 = \sigma^2/2\kappa$, the factor
+becomes $\hat G/G = 0.50$ and $0.69$, so $\hat\sigma/\sigma \approx 0.71$ in the stiff
+direction rather than $0.55$. The two regimes agree only to $O(\Delta^3)$ in $\hat G$, which
+is not small at $\kappa\Delta = 1.6$. The band is therefore a statement about the joint fit,
+in which the flexible drift absorbs the mean misfit.
+
+The measured EM-baseline recovery $\sigma(1 - \SixGerrBase) \approx 0.40$ lies inside the
+band. It is within $0.02$ of the linearised $\rho_\infty$-averaged prediction
+$\sigma\,\mathbb{E}_{\rho_\infty}[\text{factor}]^{1/2} = 0.40$ of the remark on the MIC
+variants below, and of the exact $\rho_\infty$-averaged drift-absorbed conditional variance
+of the true SDE, $\hat\sigma = 0.39$ by Monte Carlo. Theorem~\ref{thm:embias} is confirmed
+in sign and in size.
+\end{remark*}
+
+\begin{remark*}
+A state-dependent $g$ adds the generator term $\tfrac{\Delta}{2}\mathcal{L}G$ at the same
+order. The double well's cubic drift has unbounded derivatives, so the bounded-derivative
+hypothesis fails. But the drift is dissipative, $x \cdot f(x) = -(16u^4 - 4u^2 + 2v^2) \le C
+- c\lVert x\rVert^2$ in the coordinates $u = x_1 + x_2$ and $v = x_1 - x_2$, so It\^o's
+formula on $\lVert X_t\rVert^{2p}$ and Gr\"onwall give $\mathbb{E}_x\lVert X_s\rVert^q \le
+C(1 + \lVert x\rVert^q)$, and the expansion with its polynomial-in-$\lVert x\rVert$ constant
+holds for every $x$. The Hessian $\nabla^2 V$ has eigenvalues $4$ and $96u^2 - 8$, so
+$-\nabla V$ is also one-sided Lipschitz with constant $8$.
+
+The first-order value is not accurate at the paper's $\Delta = 0.1$. The eigenvalues of
+$-\nabla^2 V$ at the wells are $-16$ and $-4$, so $\kappa\Delta \in \{1.6, 0.4\}$ there, and
+the linearised exact factor $(1 - e^{-2\kappa\Delta})/(2\kappa\Delta)$ is $0.30$ and $0.69$
+rather than $1 - \kappa\Delta$. The regime is not asymptotic. This is why a recovered
+$\sigma$ is reported with the bias stated and never corrected by $\kappa\Delta$.
+\end{remark*}
+
+\begin{remark*}[why the MIC variants escape the bias]
+Axis 5 probes $\hat g$ on the model's long-run law after burn-in, which concentrates at the
+wells, so the bias acts exactly where it is measured. Averaging the linearised exact factor
+over $\rho_\infty$, with $\kappa$ running over the two local eigenvalues $96u^2 - 8$ and $4$
+of $\nabla^2 V(x)$, predicts a baseline error of $1 -
+\mathbb{E}_{\rho_\infty}\big[(1-e^{-2\kappa\Delta})/(2\kappa\Delta)\big]^{1/2} \approx
+0.19$. Near the saddle the linearisation is expanding, $\kappa < 0$, and the factor is taken
+in its analytic continuation, where it exceeds $1$. The exact $\rho_\infty$-averaged
+conditional variance of the true SDE gives $0.22$, and \SixGerrBase{} is measured.
+
+The average runs over both eigendirections and over $\rho_\infty$, and the square root is
+taken last. A single diagonal scale fitted by Gaussian likelihood matches the arithmetic
+mean of the conditional second moments, and because the well's eigenbasis sits at $45^\circ$
+to the model's diagonal parametrisation, both diagonal entries receive that mean.
+
+The shipped checkpoints are spatially flat. For the baseline, $\lVert\hat g\rVert/\lVert
+g\rVert = 0.80$ at wells, saddle and stationary probe alike, with seed range $0.80$--$0.81$.
+For the MIC variants the median is $0.99$ with range $0.94$--$1.00$. The within-run spread
+is below $10^{-3}$ on every main-sweep run and below $3\times 10^{-3}$ on every
+$\lambda$-setting run (\texttt{results/derived/drift\_recovery.json}); the fixed-IC
+experiments are not flat. So each variant fits one global scale, set by whichever likelihood
+dominates.
+
+The cause is not the IC curriculum. The law of training transition states is statistically
+the same under uniform and MIC initial conditions ($\mathbb{E}[\text{factor}]^{1/2} = 0.81$
+both ways), because relaxation is $O(1)$ against $t_1 = 10$ and an initial condition is one
+of $101$ observation columns.
+
+The cause is the term mix. The MIC variants add the interval-wise LNA continuity term, which
+scores the same $\Delta = 0.1$ transitions under moments propagated at the solver step. That
+density is near-consistent. Its global-scale bias at the wells is a few percent
+over-estimate ($+4\%$, moments propagated by the same extended Kalman step as in training, the
+linearised mean and covariance recursion of Appendix~\ref{app:repro}),
+against EM's $-45\%$ and $-17\%$ per well eigendirection, or $-19\%$ for the same
+global-scale fit over $\rho_\infty$ ($\mathbb{E}_{\rho_\infty}[\text{factor}]^{1/2} = 0.81$
+above).
+
+The gradient-norm balancer drives $\lambda_{\mathrm{cont}}$ to $10^2$--$10^3$ against
+$\lambda_{\mathrm{data}} = 1$. Final values are $702$--$1000$ with median $975$ over the
+$45$ EM-likelihood MIC runs of the $\lambda$ settings, and $98$--$1000$ over all $155$ MIC
+runs once the Ozaki experiment and the $20$ half-length Ozaki pilots outside
+Table~\ref{tab:inventory} are included; $72$ of the $155$ sit at the $10^3$ ceiling (every
+run's \texttt{metrics.json}). The diffusion scale is therefore set by the near-consistent
+likelihood, with EM outweighed by at least two orders of magnitude, and the weighted optimum
+sits at $\hat\sigma/\sigma \approx 1$, where the checkpoints are.
+
+This is the axis-5 face of the Ozaki split of Table~\ref{tab:ozaki}. A consistent transition
+density recovers $\sigma$ whichever single term supplies it, there the data term and here
+the curriculum's continuity term. When the Ozaki data term and the segment-boundary LNA
+compete in the same objective, the MIC variants of Table~\ref{tab:ozaki} sit at $|\hat g -
+\sigma|/\sigma = \OzSigMic{}$.
+\end{remark*}
+
+\subsection{The exact references supplied by the double well}
+\label{app:exact}
+
+\begin{proposition}[stationary law, detailed balance, entropy production, FDT]
+\label{prop:exact}
+Let $dX = -\nabla V(X)\,dt + \sigma\,dW$ on $\mathbb{R}^d$ with $V$ a smooth confining
+potential, meaning $V \to \infty$ as $\lVert x\rVert \to \infty$ and $e^{-\beta V} \in L^1$
+for every $\beta > 0$ \citep[\S4.5]{pavliotis2014}, $\sigma > 0$ constant, and $\mathcal{Z}
+:= \int e^{-2V/\sigma^2}\,dx$. Then
+\begin{enumerate}
+\item[(i)] $\rho_\infty(x) := \mathcal{Z}^{-1} e^{-2V(x)/\sigma^2}$ is a stationary density.
+It solves the stationary Fokker--Planck equation $\nabla\!\cdot\! J[\rho] = 0$ with $J[\rho]
+:= -\nabla V\,\rho - \tfrac{\sigma^2}{2}\nabla\rho$ \citep[\S4.1]{pavliotis2014}, and it is
+the unique invariant probability measure, hence the long-run law;
+\item[(ii)] the stationary probability current vanishes identically, $J[\rho_\infty] \equiv
+0$, which is detailed balance \citep[\S4.6]{pavliotis2014}, so the stationary entropy
+production rate $\dot S := \int J[\rho_\infty]^\top D^{-1} J[\rho_\infty]/\rho_\infty\,dx$,
+with $D = \tfrac{\sigma^2}{2} I$ \citep{seifert2012}, is zero;
+\item[(iii)] the drift is the gradient of a potential, so its Jacobian $-\nabla^2 V$ is
+symmetric and the curl of the true drift, the antisymmetric part of the Jacobian, is zero;
+\item[(iv)] in the overdamped-Langevin parametrisation $dX = -\gamma^{-1}\nabla V\,dt +
+\sqrt{2 k_B T \gamma^{-1}}\,dW$ with $\gamma = 1$, the fluctuation--dissipation relation
+$gg^\top = 2k_BT\gamma^{-1} I$ \citep{kubo1966} holds exactly at $k_B T = \sigma^2/2$, so
+the FDT residual of the true diffusion at that temperature is $0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i)--(ii) are the Gibbs stationarity and detailed balance of a gradient diffusion
+\citep[\S4.6]{pavliotis2014}. $\nabla\rho_\infty = -\tfrac{2}{\sigma^2}\nabla
+V\,\rho_\infty$ makes $J[\rho_\infty]$ vanish pointwise, and the entropy production
+functional $\int J^\top D^{-1}J/\rho$ \citep{seifert2012} vanishes with it. For uniqueness
+and ergodicity, the symmetric diffusion with finite reference measure $e^{-2V/\sigma^2}\,dx$
+is non-explosive by the volume-growth criterion of \citet[Thm.~4]{sturm1994}, and with
+$\sigma > 0$ constant and $\nabla V$ smooth the process is strong Feller and irreducible, so
+$\rho_\infty$ is the unique invariant probability measure and the long-run law
+\citep[\S4.5]{pavliotis2014} and \citet{khasminskii2012}. For the double well, $V$ is
+moreover a Lyapunov function, $\mathcal{L}V \le c(1 + V)$, and $\rho_\infty$ satisfies a
+Poincar\'e inequality, being a product of a quartic-well law in $u$ and a Gaussian in $v$,
+so convergence is exponential. (iii) Schwarz's theorem. (iv) With $\gamma = 1$, $gg^\top =
+\sigma^2 I = 2k_BT\,I$ if and only if $k_BT = \sigma^2/2$.
+\end{proof}
+
+The paper's double well, $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 + 4(x_1{-}x_2)^2\big)/4$, is
+$C^\infty$ and grows at least quadratically in every direction, and quartically except along
+$x_1 = -x_2$. So it is confining, and Proposition~\ref{prop:exact} supplies the exact
+$\rho_\infty$, the zero entropy-production target, the zero-curl target and the FDT
+temperature used as references in Table~\ref{tab:sixaxis}. The mean first-passage time is
+simulated from the true SDE, since it has no closed form. The critical points are the wells
+$\pm(\tfrac14,\tfrac14)$, where $V = 0$ and $\nabla^2 V =
+\big(\begin{smallmatrix}10&6\\6&10\end{smallmatrix}\big)$ has eigenvalues $16$ and $4$, so
+$\lVert\nabla^2 V\rVert_F = \sqrt{272}$, and the saddle at the origin, where $V = \tfrac14$
+and the eigenvalues are $-8$ and $4$.
+
+\subsection{Attainable $p$-values under the sign-flip test}
+
+\begin{lemma}[smallest attainable sign-flip and Holm-adjusted $p$]
+\label{lem:pmin}
+Let $d_1, \dots, d_n$ be paired per-seed differences, not all zero, and let the two-sided
+sign-flip permutation $p$-value be $p = 2^{-n}\,\#\{\varepsilon \in \{\pm 1\}^n : |\sum_i
+\varepsilon_i d_i| \ge |\sum_i d_i|\}$. Then $p \ge 2^{1-n}$, with equality if and only if
+every $d_i$ is non-zero and all $d_i$ share a sign. So over a family of $M$ hypotheses each
+tested at $n$ seeds, the smallest Holm-adjusted $p$ is $\min(1, M\,2^{1-n})$.
+\end{lemma}
+
+\begin{proof}
+A permutation test with $N$ equally likely relabellings cannot attain a $p$ below $1/N$
+\citep{nichols2002}. Here $N = 2^n$, and the vectors $\varepsilon$ and $-\varepsilon$ are
+always counted together, so $p \ge 2^{1-n}$, with equality if and only if no third vector
+ties. A zero $d_j$, or a $d_j$ whose sign opposes that of $\sum_i d_i$ (any $d_j$ if the sum
+is zero), produces a tie by flipping $\varepsilon_j$ alone. Conversely, if every $d_i$ is
+non-zero with a common sign, then $|\sum_i \varepsilon_i d_i| < \sum_i |d_i| = |\sum_i d_i|$
+for every $\varepsilon \ne \pm(1,\dots,1)$. Holm's step-down \citep{holm1979} multiplies the
+smallest of $M$ $p$-values by $M$, so its floor is $\min(1, M\,2^{1-n})$.
+\end{proof}
+
+The lemma concerns resolution only. The test is valid because the null law of each $d_i$ is
+symmetric about zero, which exchangeability of the two variants within a seed pair supplies.
+For the paper's families this gives the numbers quoted in \S\ref{sec:protocol} and
+\S\ref{sec:results}, namely $2^{1-5} = 0.0625$ at $n=5$ and $2^{1-10} \approx 0.00195$ at
+$n=10$ for a single contrast. The lemma's Holm floor assumes every hypothesis is tested at
+the same $n$. The \FamilySize-hypothesis accuracy family mixes eighteen contrasts at $n=10$
+with nine at $n=5$, so its family-wide floor $\FamilySize \times 2^{-9} \approx
+\HolmMinAttainableAtTen$ is attainable only by an $n=10$ contrast. An $n=5$ contrast, ranked
+after the eighteen $n=10$ ones, cannot fall below $9 \times 2^{-4} = 0.5625$;
+Table~\ref{tab:sweep-full}'s $0.879$ at $\lambda = 1$ is such a value. For the
+\SixFamilySize-test six-axis family, all at $n=10$, the floor is $42 \times 2^{-9} \approx
+\SixHolmMinAttainable$.
+
+\section{Per-seed results and supporting tables}
+\label{app:perseed}
+
+Every column of Table~\ref{tab:pairwise}, including the two mean columns, is computed on the
+seed intersection of \mpinsde{} with the rival, so a variant's mean can differ between rows.
+Table~\ref{tab:sweep} summarises the main sweep at the two $\lambda$ settings where the
+\mpinsde{}-vs-\base{} contrast has $n=10$, namely $\lambda = 0.01$ and $10$; the $\lambda =
+10$ \phys{} column has $n=5$. Table~\ref{tab:perseed} reports every seed behind the
+populated $\lambda$ settings of Table~\ref{tab:sweep-full}. No seed was excluded from any
+aggregate, so losing seeds stay visible. Its $\lambda = 0.1$ exterior row shows that the
+residual's failure is bimodal rather than gradual. \phys{} matches the baseline on half the
+seeds and is about $3\times$ worse on the rest. This is consistent with the gradient
+competition between unbalanced loss terms described by \citet{wang2021}, here a fixed-weight
+squared residual against a likelihood. $\lambda_{\mathrm{cont}}$ is gradient-balanced each
+epoch in the MIC variants and $\lambda_{\mathrm{phys}}$ is not.
+
+Table~\ref{tab:pairwise-compact} lists the paired contrasts of \mpinsde{} against each other
+variant that \S\ref{sec:results} quotes, with the relative reduction, the seeds in favour
+and a dagger where $d_z > 1$. $d_z$ itself is in Table~\ref{tab:pairwise}.
+
+Table~\ref{tab:ozaki} covers the consistent-likelihood (Ozaki) experiment. Its checkpoints
+recover $\sigma$ on a grid over the training box to $|g-\sigma|/\sigma = \OzSigBase{}$ for
+the baseline and \OzSigMpinsde{} for \mpinsde{}
+(\texttt{results/derived/ozaki\_sigma\_recovery.json}), even as held-out MSE degrades in
+every variant relative to EM. A candidate cause is that the implemented local-linearisation
+mean is the sub-stepped macroscopic path $\dot m = f_\theta(m)$, which omits the
+$O(\sigma^2)$ curvature correction $\tfrac12\operatorname{tr}(G\,\nabla^2 f)$. That bias is
+largest where $\nabla^2 f$ is large, which is between the wells.
+
+Table~\ref{tab:shells-A-Oos} reports the extrapolation experiment's out-of-support error per
+shell, and Table~\ref{tab:shells-A-Step} its one-step error. Figure~\ref{fig:drift-extrap}
+shows the learned drift fields of that experiment's seed-0 checkpoints, and
+Figure~\ref{fig:extrap-err} their strong error at each observation time from the
+shell-$(0.75,1]$ ICs. The fields are not recovered pointwise. The RMS-relative drift error
+on $(0.75,1]$, $\sqrt{\mathbb{E}\lVert f_\theta - f\rVert^2 / \mathbb{E}\lVert f\rVert^2}$ on a uniform
+grid over the shell, is \DecDriftErrBase{} for the baseline and \DecDriftErrMpinsde{} for
+\mpinsde{}, while drift-only rollouts from the same shell ICs cut the baseline's
+out-of-support ODE error by \DecOdeVsBaseRel{} (the cut quoted in \S\ref{sec:results}), the gap between the model's ensemble-mean path and the true ensemble mean by
+\DecMeanVsBaseRel{}, and the strong error before first box entry (median entry time
+\DecMedianEntry) by \DecPreVsBaseRel{}
+(\texttt{results/derived/extrap\_decompose\_box0.5.json}). The pointwise RMS-relative drift
+error is a uniform-grid quantity dominated by the shell's large-$\lVert f\rVert$ states,
+since $\lVert f\rVert > 20$ contributes $98\%$ of $\mathbb{E}\lVert f\rVert^2$ on
+$(0.75,1]$, so it stays high even where the flow is recovered. We did not measure the error
+restricted to the states the trajectories visit.
+
+\input{generated/table1_short}
+\input{generated/table2}
+\input{generated/ozaki_table_short}
+\input{generated/shell_Oos_A}
+\input{generated/shell_Step_A}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_drift_extrap.pdf}
+  \caption{Learned drift fields of the extrapolation experiment's seed-0 checkpoints
+  ($\lambda_{\mathrm{phys}} = 0.01$ for the physics variants) on $[-1.5,1.5]^2$, streamlines
+  coloured by $\lVert f_\theta\rVert$ on a common scale. Dashed square: the training-IC box
+  $[-0.5,0.5]^2$. Stars: the true wells. Dotted: the true separatrix. No variant recovers the
+  true field far from the box.}
+  \label{fig:drift-extrap}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{figures/fig_extrap_mech_b.pdf}
+  \caption{Strong error at each observation time from the shell-$(0.75,1]$ ICs of
+  Table~\ref{tab:shells-A-Oos} (extrapolation experiment, seed-0 checkpoints,
+  $\lambda_{\mathrm{phys}} = 0.01$). The gap is open at the first observation (median box
+  entry dotted), and \mic{} tracks \mpinsde{}.}
+  \label{fig:extrap-err}
+\end{figure}
+\input{generated/pairwise_compact}
+\input{generated/pairwise_table}
+
+\FloatBarrier
+\subsection*{The out-of-support windows, and the six axes}
+Table~\ref{tab:robustness} counts, for each variant, wins and losses against the baseline
+over twelve accuracy measures. These are the full-horizon MSE on three regions, four leading
+windows (the strong error over the first fraction $w$ of the horizon, $w \in \{0.02, 0.05,
+0.10, 0.25\}$) on the interior and exterior regions, and diffusion recovery. The out-of-support
+scores of every variant are compressed by the saturated drift head.
+
+Four of the re-scored metrics are not defined in the body. The diffusion error $d$ is the
+mean per-state relative error $\lVert g_\phi - \sigma I\rVert / \lVert \sigma I\rVert$ on
+stationary samples. The FDT residual is the relative violation of $g g^\top = 2 k_B T
+\gamma^{-1}$ (Einstein/Kubo) at the exact $k_B T = \sigma^2/2$. For a uniform under-estimate
+$\hat g < \sigma$ it equals $1 - (1-d)^2$ of the same $\hat g$ per state, and it reproduces
+the reported values to $10^{-4}$, so it and the diffusion error are one measurement stated
+twice (six of the \SixFamilySize{} tests, two rows across three variants). Rank
+non-uniformity is the deviation of a $16$-bin rank histogram from uniform, with $200$
+bootstrap draws.
+
+The detailed-balance residual is the RMS antisymmetric part of $\partial(D_\phi^{-1}
+f_\theta)$ under the sampling measure, the density-free potential condition, with $D_\phi =
+\tfrac12\mathbb{E}[g_{\phi,ii}^2]$ averaged over the $d$ diagonal entries. This is the
+model's own diffusion scale rather than the true $\sigma^2/2$. The true drift's symmetric
+part sets the scale, $\lVert\nabla^2 V\rVert_F / D_\phi = \sqrt{272}/D_\phi$ at the wells,
+which at the baseline's $D_\phi \approx 0.080$ is about $207$, so the baseline's
+$\SixDbBase$ is about $1\%$ in relative terms. $D_\phi$ is $0.080$ for the EM-biased
+variants and about $0.12$ for the MIC variants, so the column is not on a common scale
+across variants. In the $D$-free units of the RMS curl of $f_\theta$ itself, no treated
+variant beats the baseline on variant means. \phys{} is worse by about $1.1\times$, \mic{}
+by about $2.3\times$ and \mpinsde{} by about $1.3\times$; per seed, \phys{} and \mpinsde{}
+are worse on $5/10$ and \mic{} on $8/10$. The \mpinsde{} entry's nominal lead is an effect
+of its larger $D_\phi$, and the paper claims nothing on this axis.
+
+Table~\ref{tab:sixaxis} is the six-axis re-scoring of the same checkpoints on the measures
+the literature uses, namely weak error, invariant law, first-passage time, calibration,
+coefficient recovery and physics consistency. Each is scored against the double well's
+reference, exact where a closed form exists (Proposition~\ref{prop:exact}) and simulated for
+the terminal law, calibration and mean first-passage time.
+\input{generated/robustness_table}
+\input{generated/six_axis_table}
+
+\FloatBarrier
+\section{Reproducibility and implementation details}
+\label{app:repro}
+Every table and every macro-quoted number in this paper is generated into the manuscript by
+script from run artefacts, namely each run's \texttt{config.json}, seed, git revision and
+raw metric files. Code, configuration files and the artefact-to-table generators are
+released as an anonymised repository\ifx\anonrepo\empty\else{} at \url{\anonrepo}\fi. What
+follows is everything a reimplementation needs. ``All variants'' means the four variants of
+the $2{\times}2$ at every $\lambda$ setting and in every named experiment, unless one is
+singled out. The code stores the four variants under the labels \texttt{NeuralSDE},
+\texttt{NeuralSDE+phys}, \texttt{NeuralSDE+MIC} and \texttt{MPINeuralSDE}, and run
+directories and the shard tags under \texttt{results/} use these names.
+Table~\ref{tab:inventory} lists the completed runs per tag and variant.
+\input{generated/run_inventory}
+
+\paragraph{Architecture.} The SDE is It\^o with $d = m = 2$, so the noise dimension equals
+the state dimension, and both networks take $z$ only, with no time input. The drift is four
+\texttt{Linear} layers $2 \to 128 \to 128 \to 128 \to 2$ with $\tanh$ after each hidden
+layer, followed componentwise by $\Phi_L(r) = L\tanh(r/L) + 0.01\,r$ on the raw output $r$,
+with $L = 20$ ($L = 200$ in the extrapolation experiment). The diffusion is a separate
+network with trunk \texttt{Linear}$(2,64)$--$\tanh$--\texttt{Linear}$(64,64)$--$\tanh$ and
+head \texttt{Linear}$(64,2)$, giving $g_\phi(z) = \mathrm{diag}\big(g_{\min} +
+\mathrm{softplus}(\mathrm{head})\big)$ with $g_{\min} = 10^{-3}$. There are $38{,}148$
+trainable parameters in total. Every layer of both networks has Xavier-normal weights and
+zero biases, except the diffusion head's last \texttt{Linear}, whose weight is zero and
+whose bias is $\mathrm{softplus}^{-1}(0.1 - g_{\min})$, so that $g_\phi \equiv 0.1$ at
+initialisation. Precision is \texttt{float32}.
+
+\paragraph{Data generation.} The truth $dz = -\nabla V\,dt + \sigma\,dW$ with $\sigma = 0.5$
+is simulated by Euler--Maruyama at $dt = 10^{-2}$ on $t \in [0, 10]$ and recorded every $10$
+steps, giving $101$ observations at $\Delta = 0.1$. One epoch is one optimiser step on one
+batch of $64$ initial conditions (ICs), each with one true trajectory, and a run is $3000$
+epochs. In the queryable regime the $64$ ICs are redrawn every epoch in every variant.
+\base{} and \phys{} draw them uniformly on the training box $[-1,1]^2$. \mic{} and
+\mpinsde{} draw $32$ uniformly on the box and $32$ from the signed log-uniform sampler, in
+which each coordinate's magnitude is log-uniform on $[10^{-3}, 1]$, that is up to the box
+half-width ($0.5$ in the extrapolation experiment), with an independent random sign. Every
+Brownian path is drawn from a named, seeded stream, and the training, validation and
+evaluation streams are disjoint by construction. The ``$32$ paths per IC'' below are the
+model's rollout paths, not extra targets.
+
+\paragraph{Losses.} $\mathcal{L}_{\mathrm{data}}$ is the mean, over the batch's $64 \times
+100$ consecutive observation pairs, of the full Gaussian negative log-density of $z_{k+1}$
+under $\mathcal{N}(z_k + f_\theta(z_k)\Delta,\ g_\phi g_\phi^\top(z_k)\,\Delta)$ with
+$\Delta = 0.1$, in nats per transition. $\lVert\theta\rVert_1$ is the sum of absolute values
+of every trainable parameter of both networks, with $\lambda_{\mathrm{reg}} = 10^{-5}$.
+
+$\mathcal{L}_{\mathrm{phys}}$ is, for each collocation state, the mean over the $2$
+components of $(f_\theta - f_{\mathrm{phys}})^2$, averaged over states. The pred set is
+every observation-time state of the model's own rollout from the batch ICs, with $32$ paths
+per IC, Euler--Maruyama at $dt = 10^{-2}$, driven by the same Brownian increments as the
+target. The true set is every observed state of the batch. The two halves are averaged. In
+the MIC variants, that rollout is split into $K = 4$ segments of $25$ observation intervals,
+each segment started from the true state at its first boundary and never from the model's
+own endpoint.
+
+$\mathcal{L}_{\mathrm{cont}}$ (MIC variants only) is computed for every observation
+interval. The LNA moments of the model's transition started at the true $z_k$ are propagated
+with $10$ sub-steps of $\delta = 10^{-2}$ by $m \leftarrow m + f_\theta(m)\delta$ and $P
+\leftarrow \Phi P \Phi^\top + g_\phi g_\phi^\top(m)\,\delta$, with $\Phi = I +
+\delta\,J_{f_\theta}(m)$ from the autograd Jacobian and $P_0 = 0$. The term is the mean
+Gaussian negative log-density of the true $z_{k+1}$ under $\mathcal{N}(m, P)$.
+
+$\lambda_{\mathrm{phys}}$ and $\lambda_{\mathrm{reg}}$ are fixed. $\lambda_{\mathrm{cont}}$
+is gradient-norm balanced \citep{wang2021}. Every epoch, $\hat\lambda = \max_\theta
+\lvert\nabla_\theta \mathcal{L}_{\mathrm{data}}\rvert / \overline{\lvert\nabla_\theta
+\mathcal{L}_{\mathrm{cont}}\rvert}$, with the max over parameters in the numerator and the
+mean in the denominator, smoothed by an exponential moving average with rate $0.1$. The data
+term's weight is pinned at $1$.
+
+In the Ozaki experiment the data term is the local-linearisation transition density, whose
+mean and covariance are the LNA moments of $\mathcal{L}_{\mathrm{cont}}$ above (mean $\dot m
+= f_\theta(m)$, $P \leftarrow \Phi P \Phi^\top + g_\phi g_\phi^\top(m)\,\delta$, $\Phi = I +
+\delta\,J_{f_\theta}(m)$) propagated from $z_k$ in $10$ sub-steps of $\delta = 10^{-2}$, so
+the drift is linearised inside the interval rather than frozen at its left endpoint. The MIC
+variants there score the LNA continuity only at the $K = 50$ segment boundaries (segment
+length $0.2$) instead of every interval.
+
+\paragraph{Optimisation, selection, stopping.} Adam with $\beta = (0.9, 0.999)$, $\epsilon =
+10^{-8}$ and no weight decay, learning rate $10^{-3}$, cosine annealing to $0$ over the
+$3000$ epochs, global gradient-norm clip $10$.
+
+There is no early stopping, and every run trains for the full schedule. The reported
+checkpoint is the one with the lowest validation error, evaluated every epoch as the
+pathwise common-random-numbers MSE on $32$ validation ICs uniform over the training box.
+These are drawn once per run from their own stream, with one Brownian path per IC shared by
+model and truth, disjoint from the held-out set. An epoch whose loss or gradient is
+non-finite is rejected and the parameters rolled back to the last finite state. The collapse
+guard logs $\mathbb{E}\lVert g_\phi\rVert$ every epoch and would disqualify a run whose norm
+decays monotonically to the representable floor. It fired on none of the \NCollapseRuns{}
+runs, and the final norms are at least $\GNormMinRatio\times$ the floor.
+
+Seeds are $0, \dots, n-1$. The seed sets the weight initialisation, the IC draws and the
+training, validation and evaluation Brownian streams.
+
+Every run was executed on an NVIDIA A100 node without using the GPU. The training and
+evaluation code ran on the node's CPU (\texttt{device=cpu}, \texttt{float32}, two threads
+per run, no GPU kernels). A $3000$-epoch run takes \CostBaseMin{} min for
+\base{} and \CostMpinsdeMin{} min for \mpinsde{}.
+
+\paragraph{Held-out evaluation.} The held-out set is $32$ ICs, drawn once from their own
+stream and shared by every variant and seed, with $12$ interior, $12$ boundary and $8$
+exterior ICs (shares $3/8$, $3/8$, $1/4$). Each is uniform in sup-norm radius within its
+band about the box centre, with a uniformly random direction. The exterior band is $(1, 4]$
+box half-widths, $4$ being the radius to which the reference integrator returned finite,
+uncensored paths at its step.
+
+Model and truth are integrated from each IC by Euler--Maruyama at $dt = 10^{-3}$ on $[0,
+10]$ with the same Brownian increments, $32$ paths per IC and $128$ for the six axes. The
+strong error is the mean over paths, the $101$ observation times and the $2$ components of
+the squared error, a per-component average; tables show it $\times 10^{2}$. Its Monte-Carlo
+error is the standard error over the IC $\times$ path ensemble. The seed floor $s_d$ is the
+sample standard deviation ($n-1$) of the per-seed differences, and a contrast's floor is
+$\max(s_d, \text{MC error of the difference})$. The out-of-support occupancy counts, over
+the exterior region's true paths, the fraction of (observation time $\times$ path) samples
+whose state lies outside the training box.
+
+The six axes (Table~\ref{tab:sixaxis}) use $128$ paths per IC, a long horizon
+$t_{\mathrm{long}} = 30$ with $512$ paths for the invariant law and the first-passage time,
+and calibration on the first $64$ ensemble members, in-support ICs only, with $16$ rank
+bins.
+
+For the first-passage time, paths start at the well $(\tfrac14, \tfrac14)$ and the event is
+the reaction coordinate $u = x_1 + x_2$ reaching $u \le 0$, the separatrix. It is detected
+on the $\Delta$ grid with the Broadie--Glasserman--Kou continuity correction \citep{broadie1997},
+right-censored
+at $t = 30$, and the mean is estimated by censored-exponential maximum likelihood. The
+truth's mean first-passage time is estimated the same way from $512$ true paths.
+
+In the extrapolation experiment, training and validation ICs are uniform on $[-0.5, 0.5]^2$,
+with the MIC sampler's log-uniform half reaching $0.5$, $L = 200$, and sup-norm shells
+replace the regions. Each shell is scored on samples whose true state is outside the small
+box, plus the one-step error after one $\Delta$ from the shell's ICs.
+
+\paragraph{Statistics.} Per-seed statistics are the held-out MSE per region of the
+best-validation checkpoint of that seed. The sign-flip test enumerates all $2^n$ sign
+assignments of the per-seed differences, two-sided. Holm is applied once over the $27$
+hypotheses of Table~\ref{tab:sweep-full}, which are four $\lambda$ settings $\times$ three
+regions $\times$ three variants against the baseline, less the nine repeats of the
+$\lambda$-independent \mic{} contrast, and separately over the $42$ six-axis tests.
+
+\FloatBarrier
+\section{The full physics-weight sweep}
+\label{app:sweepfull}
+Table~\ref{tab:sweep-full} lists the held-out MSE of every variant at every
+$\lambda_{\mathrm{phys}}$ of the main sweep, with the \mpinsde{} contrast against the
+baseline paired by seed. The per-$\lambda$ figures quoted in \S\ref{sec:results} are its
+rows.
+\input{generated/table1_full_appendix}
+\FloatBarrier
+
+\section{Limitations and future work, in full}
+\label{app:limits}
+The compute budget dictated the design, and each cut names the experiment that would undo
+it. There is one testbed, with the exact drift as prior. A misspecified or partial
+$f_{\mathrm{phys}}$ would show how much prior the recipe needs and when it hurts.
+Higher-dimensional systems with non-diagonal noise would test whether the recipe scales.
+There is no external baseline (\S\ref{sec:intro}). Latent SDEs, SDE-GANs
+\citep{li2020,kidger2021gan} and diffusion surrogates belong in the next sweep.
+
+The drift bound $L = 20$ is saturated outside the extrapolation experiment. Future runs
+should set $L$ from $\sup\lVert f_{\mathrm{phys}}\rVert$ on the target region, or let the
+bound grow with the state. The bound is one choice of head among several. The true drift
+$-\nabla V$ is not globally Lipschitz but is one-sided Lipschitz, $\langle x - y, f(x) -
+f(y)\rangle \le 8\lVert x - y\rVert^2$, and dissipative (Appendix~\ref{app:embias}), and a
+strong solution exists and is unique under local Lipschitz continuity plus such a
+monotonicity condition \citep[Thm.~2.3.5]{mao1997}. A head of the form $f_\theta = -\alpha z
++ \Phi_L(h_\theta(z))$ with $\alpha > 0$ keeps the global Lipschitz argument of
+Theorem~\ref{thm:wellposed} and adds dissipativity. A gradient head $f_\theta = -\nabla
+U_\theta$, with $U_\theta$ a network plus a confining polynomial part $P$ (where $P \to
+\infty$, $e^{-\beta P} \in L^1$, and $x \cdot \nabla P(x) \ge -K(1 + \lVert x\rVert^2)$, as
+the double well's $V$ has), represents the cubic growth exactly. Paired with a constant
+scalar diffusion it makes detailed balance exact (Proposition~\ref{prop:exact}, whose
+hypotheses $U_\theta$ then satisfies because the network part is bounded; with the
+state-dependent diagonal head of Lemma~\ref{lem:lip}(iii) the stationary current need not
+vanish), and it is well-posed by the monotone theorem. The price is that its Lipschitz
+constant is local rather than global, unlike the certificate of Theorem~\ref{thm:wellposed}.
+
+MIC's two halves are separated only by the Ozaki experiment, which also moves $K$, and there
+is no pointwise-continuity variant. Both are single added variants. The Ozaki experiment
+recovers $\sigma$ but loses pathwise accuracy. The natural next variant is a data term that
+does both, either a higher-order density or Ozaki on the diffusion and EM on the drift.
+
+There are $8$ exterior held-out ICs and $n=5$ on later $\lambda$ settings, only
+$\lambda_{\mathrm{phys}}$ is swept, and checkpoints are selected on in-support validation
+MSE. More seeds and ICs would tighten floors that the lead over MIC currently sits within
+everywhere.
+
+Two limits are not budget. The fixed-dataset regime needs a substitute for MIC's fresh
+trajectories, for example resampling ICs from the data and scoring continuity against bridge
+samples. The rare-event failure of \S\ref{sec:limitations} is untouched by every cut above,
+and whether the gradient head corrects the barrier height is untested.
+

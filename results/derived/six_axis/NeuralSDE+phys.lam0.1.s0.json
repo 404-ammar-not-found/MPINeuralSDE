@@ -1,0 +1,298 @@
+{
+  "cell": "NeuralSDE+phys",
+  "seed": 0,
+  "lambda_phys": 0.1,
+  "run_dir": "extrap.NeuralSDE+phys-954ecfcedffa-0",
+  "epochs": 3000,
+  "budget": {
+    "n_ics": 32,
+    "n_paths": 128,
+    "dt_eval": 0.001,
+    "t_long": 30.0,
+    "solver": "euler"
+  },
+  "results": {
+    "oos_mse": {
+      "value": 0.009762190282344818,
+      "mc_stderr": 0.00035744381602853537,
+      "n_samples": 3072,
+      "ci95": 0.0007005770059124902,
+      "axis": "1"
+    },
+    "rel_mse": {
+      "value": 0.13708976897214598,
+      "mc_stderr": 0.005019558618807862,
+      "n_samples": 3072,
+      "ci95": 0.009838154111151028,
+      "axis": "1"
+    },
+    "w2": {
+      "value": 0.06921922684924263,
+      "mc_stderr": 0.012745902617159837,
+      "n_samples": 512,
+      "ci95": 0.024981510080088098,
+      "axis": "1"
+    },
+    "mmd2": {
+      "value": 0.004251932249103474,
+      "mc_stderr": 0.001128369390435105,
+      "n_samples": 2048,
+      "ci95": 0.0022115633665102203,
+      "axis": "1"
+    },
+    "oos_mse_interior": {
+      "value": 0.01000810693949461,
+      "mc_stderr": 0.0005079136462882161,
+      "n_samples": 1536,
+      "ci95": 0.0009954924539813197,
+      "axis": "1"
+    },
+    "rel_mse_interior": {
+      "value": 0.14594440625417823,
+      "mc_stderr": 0.0074067112296972845,
+      "n_samples": 1536,
+      "ci95": 0.014516887254095053,
+      "axis": "1"
+    },
+    "w2_interior": {
+      "value": 0.0962737477770445,
+      "mc_stderr": 0.018447888378463447,
+      "n_samples": 512,
+      "ci95": 0.036157196812603376,
+      "axis": "1"
+    },
+    "mmd2_interior": {
+      "value": 0.005088461231377517,
+      "mc_stderr": 0.001970664037266236,
+      "n_samples": 1536,
+      "ci95": 0.0038624305386701216,
+      "axis": "1"
+    },
+    "oos_mse_boundary": {
+      "value": 0.009516274556517601,
+      "mc_stderr": 0.0005031656473875046,
+      "n_samples": 1536,
+      "ci95": 0.0009861865471372893,
+      "axis": "1"
+    },
+    "rel_mse_boundary": {
+      "value": 0.12886714461334728,
+      "mc_stderr": 0.006813750664939891,
+      "n_samples": 1536,
+      "ci95": 0.013354705902918032,
+      "axis": "1"
+    },
+    "w2_boundary": {
+      "value": 0.06715483227118059,
+      "mc_stderr": 0.012761285373625145,
+      "n_samples": 512,
+      "ci95": 0.02501165972874305,
+      "axis": "1"
+    },
+    "mmd2_boundary": {
+      "value": 0.004463244996638416,
+      "mc_stderr": 0.0014001419502519762,
+      "n_samples": 1536,
+      "ci95": 0.0027442277957375454,
+      "axis": "1"
+    },
+    "oos_mse_exterior": {
+      "value": 0.048814740031957626,
+      "mc_stderr": 0.0020446591079235077,
+      "n_samples": 1024,
+      "ci95": 0.00400745821219187,
+      "axis": "1"
+    },
+    "rel_mse_exterior": {
+      "value": 0.32401819400911336,
+      "mc_stderr": 0.01357185852995319,
+      "n_samples": 1024,
+      "ci95": 0.026600353921980974,
+      "axis": "1"
+    },
+    "w2_exterior": {
+      "value": 0.07612954922886736,
+      "mc_stderr": 0.019419715008578635,
+      "n_samples": 512,
+      "ci95": 0.038061942006846074,
+      "axis": "1"
+    },
+    "mmd2_exterior": {
+      "value": 0.005728110867774472,
+      "mc_stderr": 0.00251171624868025,
+      "n_samples": 1024,
+      "ci95": 0.00492287338679734,
+      "axis": "1"
+    },
+    "kl_rho_inf": {
+      "value": 0.08112933870918582,
+      "mc_stderr": 0.008156368616183166,
+      "n_samples": 4096,
+      "ci95": 0.015986188732351806,
+      "axis": "2"
+    },
+    "w2_rho_inf": {
+      "value": 0.07377322559427832,
+      "mc_stderr": 0.016272494799534656,
+      "n_samples": 512,
+      "ci95": 0.03189350374570325,
+      "axis": "2"
+    },
+    "mfpt_model": {
+      "value": 2.2375000090833055,
+      "mc_stderr": 0.09888446433298544,
+      "n_samples": 512,
+      "ci95": 0.193809988723187,
+      "axis": "3a"
+    },
+    "mfpt_true": {
+      "value": 2.1691406308236765,
+      "mc_stderr": 0.09586337808766794,
+      "n_samples": 512,
+      "ci95": 0.18788876848817537,
+      "axis": "3a"
+    },
+    "mfpt_rel_err": {
+      "value": 0.03151449808658624,
+      "mc_stderr": 0.06446965613041164,
+      "n_samples": 512,
+      "ci95": 0.12635820411128873,
+      "axis": "3a"
+    },
+    "entropy_production_rate": {
+      "value": 0.016723414829186822,
+      "mc_stderr": 0.006766227124653529,
+      "n_samples": 512,
+      "ci95": 0.013261561475538924,
+      "axis": "3b"
+    },
+    "entropy_production_abs_err": {
+      "value": 0.016723414829186822,
+      "mc_stderr": 0.006766227124653529,
+      "n_samples": 512,
+      "ci95": 0.013261561475538924,
+      "axis": "3b"
+    },
+    "detailed_balance_residual": {
+      "value": 3.160251779288427,
+      "mc_stderr": 0.023439860460461183,
+      "n_samples": 4096,
+      "ci95": 0.045941282305148365,
+      "axis": "3b"
+    },
+    "crps": {
+      "value": 0.15303122997283936,
+      "mc_stderr": 0.002152141882106662,
+      "n_samples": 1536,
+      "ci95": 0.0042181205785493045,
+      "axis": "4"
+    },
+    "coverage_50": {
+      "value": 0.40234375,
+      "mc_stderr": 0.012512058164129652,
+      "n_samples": 1536,
+      "ci95": 0.024523183374164467,
+      "axis": "4"
+    },
+    "coverage_90": {
+      "value": 0.7975260416666666,
+      "mc_stderr": 0.010253246898409441,
+      "n_samples": 1536,
+      "ci95": 0.02009599464547952,
+      "axis": "4"
+    },
+    "rank_uniformity": {
+      "value": 0.23958333333333331,
+      "mc_stderr": 0.024270749894211664,
+      "n_samples": 1536,
+      "ci95": 0.047569795670434185,
+      "axis": "4"
+    },
+    "g_err": {
+      "value": 0.17244688400023733,
+      "mc_stderr": 4.036853021248069e-05,
+      "n_samples": 4096,
+      "ci95": 7.91208653252792e-05,
+      "axis": "5"
+    },
+    "fdt_residual": {
+      "value": 0.315142396990268,
+      "mc_stderr": 6.680056484587027e-05,
+      "n_samples": 4096,
+      "ci95": 0.00013092670124483814,
+      "axis": "5"
+    },
+    "n_params": {
+      "value": 38148.0,
+      "mc_stderr": 0.0,
+      "n_samples": 1,
+      "ci95": 0.0,
+      "axis": "6"
+    },
+    "nfe": {
+      "value": 10001.0,
+      "mc_stderr": 0.0,
+      "n_samples": 1,
+      "ci95": 0.0,
+      "axis": "6"
+    }
+  },
+  "scalars": {
+    "axis1_nonfinite_frac": 0.0,
+    "axis1_interior_nonfinite_frac": 0.0,
+    "axis1_interior_n_paths": 1536,
+    "axis1_boundary_nonfinite_frac": 0.0,
+    "axis1_boundary_n_paths": 1536,
+    "axis1_exterior_nonfinite_frac": 0.0,
+    "axis1_exterior_n_paths": 1024,
+    "axis1_n_paths_total": 4096,
+    "axis1_n_chunks": 1,
+    "axis1_w2_capped_at": 512,
+    "axis1_mmd_capped_at": 2048,
+    "axis1_stratum_interior_lo_boxwidths": 0.0,
+    "axis1_stratum_interior_hi_boxwidths": 0.5,
+    "axis1_stratum_boundary_lo_boxwidths": 0.5,
+    "axis1_stratum_boundary_hi_boxwidths": 1.0,
+    "axis1_stratum_exterior_lo_boxwidths": 1.0,
+    "axis1_stratum_exterior_hi_boxwidths": 4.0,
+    "axis2_diverged": 0,
+    "axis2_stationary_samples": 77312,
+    "axis2_log_partition_abs_error": 8.239254990652932e-10,
+    "axis3a_events_model": 512,
+    "axis3a_events_true": 512,
+    "axis3a_horizon": 30.0,
+    "axis3b_model_D_is_constant_approximation": 1,
+    "axis3b_model_D": 0.08560962229967117,
+    "axis3b_true_D": 0.125,
+    "axis3b_target": 0.0,
+    "axis4_n_ics_in_box": 24,
+    "axis4_cases": 768,
+    "f2_collapsed": 0,
+    "g_norm_head": 0.6060543483495713,
+    "g_norm_tail": 0.5701979396740595,
+    "g_norm_floor": 0.0014142135623730952,
+    "g_norm_tail_over_floor": 403.19082976212536,
+    "f2_fall": 0.035856408675511764,
+    "f2_fall_stderr": 0.0008088263567187433,
+    "f2_rho": -0.5288554623172735,
+    "f2_rho_stderr": 0.018260462247539938,
+    "f2_half_lives": 0.08819655777608298,
+    "g_norm_final": 0.5701284408569336,
+    "g_norm_trajectory_len": 3000,
+    "nfe_diffusion_axis1": 10001,
+    "nfe_solver_steps_axis1": 10000,
+    "wall_clock_train_s": 0.0
+  },
+  "timings_s": {
+    "axis1_metrics_s": 12.443471958045848,
+    "axis1_s": 70.06637024995871,
+    "axis2_s": 30.587558542029,
+    "axis3a_s": 33.01683049998246,
+    "axis3b_s": 0.08770475001074374,
+    "axis4_s": 0.007811542018316686,
+    "axis5_s": 0.0026911249151453376,
+    "axis6_s": 4.3332925997674465e-05,
+    "eval_total_s": 133.76901004184037
+  },
+  "eval_wall_s": 133.7692581670126
+}

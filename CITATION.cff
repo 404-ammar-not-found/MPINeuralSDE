@@ -1,0 +1,10 @@
+# Anonymised for double-blind review. The camera-ready version will carry the authors.
+cff-version: 1.2.0
+message: "If you use this software, please cite the accompanying workshop paper."
+title: "MPINSDE: When Does Prior Knowledge Help a Neural SDE Extrapolate?"
+authors:
+  - name: "Anonymous Author(s)"
+version: 0.1.0
+type: software
+date-released: 2026-09-05
+license: CC-BY-4.0

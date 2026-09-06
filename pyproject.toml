@@ -1,0 +1,129 @@
+[build-system]
+requires      = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name            = "mpinde"
+version         = "0.1.0"
+description     = "MPINeuralODE (baseline) and MPINeuralSDE: physics-informed multiple-shooting neural differential equations."
+readme          = "README.md"
+requires-python = ">=3.10"
+license         = "CC-BY-4.0"
+license-files   = ["LICENSE"]
+keywords = [
+    "neural-sde", "neural-ode", "physics-informed", "stochastic-differential-equations",
+    "multiple-shooting", "scientific-machine-learning",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+# Lower bounds only. Nothing is pinned above the versions this repo is developed against
+# (torch 2.13.0, torchsde 0.2.6, torchdiffeq 0.2.5, POT 0.9.7, scipy 1.18.0, numpy 2.5.1).
+dependencies = [
+    "numpy>=1.24",
+    "torch>=2.0",
+    "torchsde>=0.2.6",
+    "torchdiffeq>=0.2.3",
+    "scipy>=1.10",
+    "POT>=0.9",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "sympy>=1.12",
+    "ruff>=0.5",
+    "mypy>=1.8",
+]
+# Signature-kernel scoring rule (Issa et al., NeurIPS 2023) -- v1, declared here so the
+# dependency decision is recorded, deliberately NOT installed in v0.  `signatory` is
+# unmaintained and does not build against modern torch; do not add it.
+sig = [
+    "sigkernel",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# PEP 561: without this marker mypy treats an installed `mpinde` as untyped and
+# silently skips every annotation in it, so the core/protocols.py contract would be
+# unenforceable from any module outside `src/` (experiment scripts, notebooks).
+[tool.setuptools.package-data]
+mpinde = ["py.typed"]
+
+[tool.ruff]
+line-length    = 100
+target-version = "py310"
+src            = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "N",        # pep8-naming
+    "ANN",      # type annotations -- "type hints throughout" is a specification requirement
+    "RUF",
+]
+ignore = [
+    "ANN401",  # typing.Any is deliberate in the Protocol signatures (core/protocols.py)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+
+[tool.mypy]
+# The package supports >=3.10, but numpy 2.5's own stubs use PEP 695 `type` statements and
+# mypy refuses to parse them under python_version < 3.12. Type checking therefore runs at
+# 3.12; ruff's `target-version = "py310"` above is what keeps the *syntax* 3.10-compatible.
+python_version         = "3.12"
+files                  = ["src"]
+disallow_untyped_defs  = true
+disallow_incomplete_defs = true
+check_untyped_defs     = true
+no_implicit_optional   = true
+warn_redundant_casts   = true
+warn_unused_ignores    = true
+warn_unreachable       = true
+strict_equality        = true
+# `strict = true` is deliberately not used: it enables `warn_return_any`, and torch types
+# `nn.Module.__call__` as returning `Any`, so every `return self.net(x)` in the repo would
+# need a silencing annotation. The flags above give the checks that catch real bugs
+# without that noise.
+
+[[tool.mypy.overrides]]
+module = ["torchsde.*", "torchdiffeq.*", "ot.*", "scipy.*", "matplotlib.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths  = ["tests"]
+# NO `-m` FILTER HERE, EVER. Until v0.7 this read `-m 'not slow'`, which made the
+# default invocation a proper *subset* of the gate: `pytest tests` ran 257 of 258 tests and
+# every "the suite is green" in this repo's history was a claim about 257. Measured
+# 2026-07-27: default 257 passed, 1 deselected in 66.93 s; full 258 passed in 101.87 s. The
+# whole hole cost 34.9 s, which is not worth a second selection anyone has to remember to
+# name -- the same class as `-p no:randomly` and the old MPINDE_TEST_SEED, a mechanism
+# nobody checked. One selection now: `pytest tests` IS the gate.
+# `tests/test_selfchecks.py::test_the_default_selection_is_the_whole_suite` fails if a
+# filter comes back by any route (marker, keyword, conftest hook, narrowed testpaths).
+addopts    = "-q --strict-markers"
+markers = [
+    # Still declared and still applied: it is honest information that
+    # metrics.distributional's self-check costs 34 s. It is now an opt-*out* a developer
+    # types deliberately (`pytest tests -m 'not slow'`) while iterating, never the default.
+    "slow: takes more than a few seconds; excluded only by an explicit -m 'not slow'",
+]
+# UserWarning is an error too, since 0.6. torchsde reports an out-of-span Brownian query
+# as a UserWarning and then *clamps* it -- a query past t1 returns an increment of exactly
+# zero -- so this class of defect was invisible to the gate while RuntimeWarning alone was
+# promoted. Do not relax this to silence a warning; fix what emits it.
+filterwarnings = ["error::RuntimeWarning", "error::UserWarning"]

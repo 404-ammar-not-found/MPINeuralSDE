@@ -1,0 +1,49 @@
+{
+  "best_val_mse": 0.01260013971477747,
+  "brownian_stream": "train:<epoch>",
+  "brownian_val": "entropy=1526144183,antithetic=False",
+  "extrap_boundary": {
+    "n_paths": 384,
+    "n_samples": 384,
+    "nonfinite_frac": 0.0,
+    "oos_mse": 0.017302991822361946,
+    "oos_mse_mc": 0.00141945481300354,
+    "rel_mse": 0.23377352989336941,
+    "rel_mse_mc": 0.019177664896156327
+  },
+  "extrap_exterior": {
+    "n_paths": 256,
+    "n_samples": 256,
+    "nonfinite_frac": 0.0,
+    "oos_mse": 0.08421555906534195,
+    "oos_mse_mc": 0.006843646988272667,
+    "rel_mse": 0.5586050741985673,
+    "rel_mse_mc": 0.04539417527055612
+  },
+  "extrap_interior": {
+    "n_paths": 384,
+    "n_samples": 384,
+    "nonfinite_frac": 0.0,
+    "oos_mse": 0.01766284741461277,
+    "oos_mse_mc": 0.0013175527565181255,
+    "rel_mse": 0.2587976978829829,
+    "rel_mse_mc": 0.019304908742167278
+  },
+  "f2_collapsed": 0,
+  "f2_fall": 0.030760420759518903,
+  "f2_fall_stderr": 0.0011408316248251395,
+  "f2_half_lives": 0.0795589013996421,
+  "f2_rho": -0.8426170460685607,
+  "f2_rho_stderr": 0.018260462247539938,
+  "g_norm_final": 0.5439730882644653,
+  "g_norm_floor": 0.0014142135623730952,
+  "g_norm_head": 0.5747351640462875,
+  "g_norm_tail": 0.5439747432867686,
+  "g_norm_tail_over_floor": 384.64822977228545,
+  "lambda_data": 1.0,
+  "lambda_phys": 0.01,
+  "lambda_reg": 1e-05,
+  "method": "NeuralSDE+phys",
+  "n_nonfinite_skipped": 0,
+  "n_params": 38148
+}

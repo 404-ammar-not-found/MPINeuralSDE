@@ -1,0 +1,39 @@
+{
+  "argv": [
+    "scripts/run_extrapolation.py",
+    "--epochs",
+    "3000",
+    "--seeds",
+    "4",
+    "--cells",
+    "NeuralSDE+MIC",
+    "--weighting",
+    "pinned_phys",
+    "--n-ics",
+    "32",
+    "--n-paths",
+    "32",
+    "--fixed-data",
+    "--n-traj",
+    "32",
+    "--out",
+    "runs/fixed32/NeuralSDE_MIC.s4.json",
+    "--ledger",
+    "runs/fixed32/ledgers/NeuralSDE_MIC.s4.md"
+  ],
+  "config_hash": "01e118ed4fdbd16537a3ab26d41ad119900fbad7c7e1d7c9d5ade2feae4a63a3",
+  "finished_utc": "2026-08-20T22:24:02Z",
+  "git": {
+    "dirty": true,
+    "dirty_files": [],
+    "root": "",
+    "sha": "unavailable"
+  },
+  "method": "NeuralSDE+MIC",
+  "name": "extrap.NeuralSDE+MIC.fixed32",
+  "seed": 4,
+  "stage": "smoke",
+  "started_utc": "2026-08-20T20:25:58Z",
+  "status": "ok",
+  "system": "double_well_2d"
+}

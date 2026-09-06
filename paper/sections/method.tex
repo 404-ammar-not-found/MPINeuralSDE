@@ -1,0 +1,88 @@
+\section{Method}
+\label{sec:method}
+MPINSDE learns the It\^o SDE $dz = f_\theta(z)\,dt + g_\phi(z)\,dW_t$, minimising
+$\mathcal{L} = \mathcal{L}_{\mathrm{data}} +
+\lambda_{\mathrm{phys}}\mathcal{L}_{\mathrm{phys}} +
+\lambda_{\mathrm{cont}}\mathcal{L}_{\mathrm{cont}} +
+\lambda_{\mathrm{reg}}\lVert\theta\rVert_1$. We test four variants in \S\ref{sec:results},
+\base{} (neither; the baseline), \phys{} (residual only), \mic{} (curriculum and
+continuity), \mpinsde{} (both). Figure~\ref{fig:method} is the recipe.
+
+\begin{figure}[!h]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=stealth, scale=0.90, transform shape,
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.8pt},
+  dat/.style={box, fill=blue!7},
+  mic/.style={box, fill=orange!15},
+  phy/.style={box, fill=green!11},
+  wire/.style={->, semithick, black!60}]
+  \node[box] (proc) {queryable process\\[-1pt]\scriptsize simulator or resettable experiment};
+  \node[mic, below=1.0mm of proc] (curr) {MIC curriculum\\[-1pt]\scriptsize training ICs resampled every epoch};
+  \node[box, below=1.0mm of curr] (prior) {known drift $f_{\mathrm{phys}}$};
+  \node[box, right=8mm of curr] (model) {$dz = f_\theta\,dt + g_\phi\,dW_t$\\[-1pt]\scriptsize bounded drift, softplus diffusion:\\[-2pt]\scriptsize well-posed at every $(\theta,\phi)$};
+  \node[dat, right=8mm of model, yshift=8.5mm] (data) {EM transition pseudo-likelihood\\[-1pt]\scriptsize not rollout MSE: collapse (Cor.~\ref{cor:collapse})};
+  \node[mic, below=1.0mm of data] (cont) {LNA continuity per observation interval\\[-1pt]\scriptsize not pointwise stitching (same collapse)};
+  \node[phy, below=1.0mm of cont] (res) {$\lambda_{\mathrm{phys}}\,$physics residual on $f_\theta$\\[-1pt]\scriptsize swept over three decades};
+  \draw[wire] (curr) -- node[left, font=\scriptsize, black!60, align=center] {} (proc);
+  \draw[wire] (proc.east) to[out=0, in=150] node[sloped, above=2.5pt, pos=0.55, font=\scriptsize, black!60] {fresh true paths} (model.north west);
+  \draw[wire] (curr) -- (model);
+  \draw[wire] (prior.east) to[out=0, in=210] (model.south west);
+  \draw[wire] (model.east) to[out=0, in=180] (data.west);
+  \draw[wire] (model.east) to[out=0, in=180] (cont.west);
+  \draw[wire] (model.east) to[out=0, in=180] (res.west);
+\end{tikzpicture}
+\caption{The \mpinsde{} recipe. Orange: MIC treatment; green: physics treatment; switching
+each off yields the four variants of \S\ref{sec:results}. Data and continuity are transition densities.}
+\label{fig:method}
+\end{figure}
+
+\looseness=-1 \textbf{Model.} Both coefficient networks are $\tanh$ multilayer perceptrons
+(MLPs) with outputs shaped so the SDE is well-posed. The drift $f_\theta$ has a smoothly
+capped output, the drift bound $L$, by having its final layer mapped through $u \mapsto
+L\tanh(u/L) + 0.01\,u$, levels off near $\pm L$, and keeps a small linear slope so it never
+goes flat. The diffusion $g_\phi$ is diagonal, each entry $g_{\min} +
+\mathrm{softplus}(\cdot)$, where $\mathrm{softplus}(u) = \log(1 + e^{u})$ is a smooth,
+always-positive function and, because its input is bounded, bounded above. Both
+coefficients are therefore globally Lipschitz and the drift has linear growth, so the SDE
+has a unique strong solution at every $(\theta,\phi)$ \citep{oksendal2003,karatzas1991}
+(Theorem~\ref{thm:wellposed}). The cost is the drift bound itself (Lemma~\ref{lem:lip}(ii)),
+so wherever the true drift exceeds it (far from the origin, where the true drift $-\nabla V$ of \S\ref{sec:protocol}
+grows as $|z|^3$) the model is wrong by construction.
+
+\looseness=-1 \textbf{Loss term.} Pathwise squared error, the mean squared distance between
+a simulated path and the observed one, is the wrong loss term for an SDE. It is minimised by
+a model with no noise, which we call collapse (Corollary \ref{cor:collapse} and Proposition~\ref{prop:factor2},
+Appendix~\ref{app:proofs}). The data are observations $z_0, z_1, \dots$ of the true process
+at a fixed interval $\Delta$. Instead of simulating a path, we score each observed step $z_k
+\to z_{k+1}$ by how probable it is under the model. One Euler--Maruyama (EM) step of the
+model from $z_k$ lands at a Gaussian, $\mathcal{N}(z_k + f_\theta(z_k)\Delta,\ g_\phi
+g_\phi^\top(z_k)\Delta)$, and the loss is the negative log-density of $z_{k+1}$ under that
+Gaussian, summed over all consecutive pairs. This is the EM transition pseudo-likelihood
+\citep{kloeden1992,florens1989}. The Gaussian is a one-step approximation to the true transition
+density, hence pseudo. When the true drift pulls states
+together, the EM Gaussian is too narrow, so the fitted noise amplitude is under-estimated by
+an amount proportional to $\Delta$ (Theorem~\ref{thm:embias}, evaluated at the true drift;
+classical treatments and corrections are in
+\citealp{florens1989,pedersen1995,aitsahalia2002}). We state this bias next to every noise
+amplitude we report.
+
+\looseness=-1 \textbf{Physics residual.} The residual is the difference between the learned
+drift and the known one, $f_\theta(z) - f_{\mathrm{phys}}(z)$, where $f_{\mathrm{phys}} =
+-\nabla V$ (\S\ref{sec:protocol}). The physics loss is its mean square over collocation states, the points where
+the residual is evaluated, half from the model's rollout and half from the data,
+$\mathcal{L}_{\mathrm{phys}} = \tfrac12[\mathrm{MSE}(f_\theta,
+f_{\mathrm{phys}})|_{\mathrm{pred}} + \mathrm{MSE}(f_\theta,
+f_{\mathrm{phys}})|_{\mathrm{true}}]$. A squared residual and the EM transition
+pseudo-likelihood have unrelated units, so no default weight exists and
+$\lambda_{\mathrm{phys}}$ (hereafter $\lambda$) is swept.
+
+\textbf{MIC shooting with distributional continuity.} MIC variants resample training ICs
+every epoch (half uniform over the training IC box, half log-uniform) and split each trajectory
+into $K = 4$ segments \citep{mpineuralode}. A segment's endpoint is a random variable, so
+stitching it pointwise to an observed state reproduces the collapse of
+Proposition~\ref{prop:factor2} (Corollary~\ref{cor:collapse}). The continuity term instead
+scores the endpoint under an LNA \citep{vankampen2007} transition density \citep{mss},
+propagated through $(f_\theta, g_\phi)$ on every observation interval.
+$\lambda_{\mathrm{reg}} = 10^{-5}$ is fixed, $\lambda_{\mathrm{cont}}$ gradient-norm
+balanced each epoch \citep{wang2021}.
+

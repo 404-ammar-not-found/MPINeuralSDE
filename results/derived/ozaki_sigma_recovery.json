@@ -1,0 +1,27 @@
+{
+ "grid": "[-1,1]^2 41x41",
+ "sigma": 0.5,
+ "metric": "mean |g_phi - sigma| / sigma",
+ "cells": {
+  "MPINeuralSDE": {
+   "n": 10,
+   "mean_sigma_relerr": 0.07998760566115379,
+   "sd": 0.027674386773144856
+  },
+  "NeuralSDE": {
+   "n": 10,
+   "mean_sigma_relerr": 0.02941130552208051,
+   "sd": 0.03643930697791154
+  },
+  "NeuralSDE+MIC": {
+   "n": 10,
+   "mean_sigma_relerr": 0.07825669981539249,
+   "sd": 0.03157574233535508
+  },
+  "NeuralSDE+phys": {
+   "n": 10,
+   "mean_sigma_relerr": 0.03731440065894276,
+   "sd": 0.02683982685338209
+  }
+ }
+}

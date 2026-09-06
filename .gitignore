@@ -1,0 +1,99 @@
+# Training logs & checkpoints
+logs/
+logs_ori/
+runs/
+
+# Legacy code & results
+legacy/
+
+# LaTeX manuscripts
+*.tex
+
+# IDE
+.vscode/
+.idea/
+
+# Python bytecode
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+dist/
+eggs/
+.eggs/
+*.egg-info/
+*.egg
+MANIFEST
+sdist/
+wheels/
+
+# Virtual environments
+.env
+.envrc
+.venv
+env/
+venv/
+ENV/
+
+# Testing & coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+.hypothesis/
+coverage.xml
+nosetests.xml
+
+# Jupyter / IPython
+.ipynb_checkpoints
+profile_default/
+
+# Type checkers & linters
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.pytype/
+.pyre/
+
+# Misc tooling
+.pypirc
+.pdm-python
+.pdm-build/
+.pixi
+__pypackages__/
+pip-log.txt
+
+# Cursor
+.cursorignore
+.cursorindexingignore
+
+# OS
+.DS_Store
+*.log
+
+# The paper source is a deliverable, so it survives the blanket *.tex rule above.
+!paper/*.tex
+!paper/sections/*.tex
+!paper/generated/*.tex
+# latexmk by-products of the paper build (paper/.latexmkrc routes them into paper/build/)
+paper/build/
+
+# Internal working notes and planning documents. Kept locally, not published.
+CLAUDE.md
+AGENTS.md
+.claude/
+.cursor/
+.aider*
+# Append-only local run index written by core/ledger.py (tests append to it too).
+RESULTS_LEDGER.md
+
+# Per-epoch training curves of new runs; the shipped runs' curves stay tracked.
+results/extrap/*/history.json
