@@ -518,8 +518,7 @@ shell-$(0.75,1]$ ICs. The fields are not recovered pointwise. The RMS-relative d
 on $(0.75,1]$, $\sqrt{\mathbb{E}\lVert f_\theta - f\rVert^2 / \mathbb{E}\lVert f\rVert^2}$ on a uniform
 grid over the shell, is \DecDriftErrBase{} for the baseline and \DecDriftErrMpinsde{} for
 \mpinsde{}, while drift-only rollouts from the same shell ICs cut the baseline's
-out-of-support ODE error from \DecOdeBase{} to \DecOdeMpinsde{} ($\times 10^{-4}$; these are
-the relative cuts quoted in \S\ref{sec:results}), the gap between the model's ensemble-mean path and the true ensemble mean by
+out-of-support ODE error by \DecOdeVsBaseRel{} (the cut quoted in \S\ref{sec:results}), the gap between the model's ensemble-mean path and the true ensemble mean by
 \DecMeanVsBaseRel{}, and the strong error before first box entry (median entry time
 \DecMedianEntry) by \DecPreVsBaseRel{}
 (\texttt{results/derived/extrap\_decompose\_box0.5.json}). The pointwise RMS-relative drift
