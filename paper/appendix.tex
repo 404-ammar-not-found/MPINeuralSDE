@@ -692,8 +692,8 @@ training, validation and evaluation Brownian streams.
 
 Every run was executed on an NVIDIA A100 node without using the GPU. The training and
 evaluation code ran on the node's CPU (\texttt{device=cpu}, \texttt{float32}, two threads
-per run, no GPU kernels). A $3000$-epoch run takes \CostBaseMin{}--\CostMpinsdeMin{} min for
-\base{}--\mpinsde{}.
+per run, no GPU kernels). A $3000$-epoch run takes \CostBaseMin{} min for
+\base{} and \CostMpinsdeMin{} min for \mpinsde{}.
 
 \paragraph{Held-out evaluation.} The held-out set is $32$ ICs, drawn once from their own
 stream and shared by every variant and seed, with $12$ interior, $12$ boundary and $8$
