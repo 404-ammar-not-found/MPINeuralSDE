@@ -4,8 +4,8 @@ MPINSDE learns the It\^o SDE $dz = f_\theta(z)\,dt + g_\phi(z)\,dW_t$, minimisin
 $\mathcal{L} = \mathcal{L}_{\mathrm{data}} +
 \lambda_{\mathrm{phys}}\mathcal{L}_{\mathrm{phys}} +
 \lambda_{\mathrm{cont}}\mathcal{L}_{\mathrm{cont}} +
-\lambda_{\mathrm{reg}}\lVert\theta\rVert_1$. We test four variants of \S\ref{sec:results}
-as: \base{} (neither; the baseline), \phys{} (residual only), \mic{} (curriculum and
+\lambda_{\mathrm{reg}}\lVert\theta\rVert_1$. We test four variants in \S\ref{sec:results},
+\base{} (neither; the baseline), \phys{} (residual only), \mic{} (curriculum and
 continuity), \mpinsde{} (both). Figure~\ref{fig:method} is the recipe.
 
 \begin{figure}[!h]
@@ -42,9 +42,9 @@ capped output, the drift bound $L$, by having its final layer mapped through $u 
 L\tanh(u/L) + 0.01\,u$, levels off near $\pm L$, and keeps a small linear slope so it never
 goes flat. The diffusion $g_\phi$ is diagonal, each entry $g_{\min} +
 \mathrm{softplus}(\cdot)$, where $\mathrm{softplus}(u) = \log(1 + e^{u})$ is a smooth,
-always-positive function, because the input to it is bounded, bounded above. Both
-coefficients are therefore globally Lipschitz, and the drift has linear growth, therefore
-yields a unique strong solution at every $(\theta,\phi)$ \citep{oksendal2003,karatzas1991}
+always-positive function and, because its input is bounded, bounded above. Both
+coefficients are therefore globally Lipschitz and the drift has linear growth, so the SDE
+has a unique strong solution at every $(\theta,\phi)$ \citep{oksendal2003,karatzas1991}
 (Theorem~\ref{thm:wellposed}). The cost is the drift bound itself (Lemma~\ref{lem:lip}(ii)),
 so wherever the true drift exceeds it (far from the origin, where the true drift $-\nabla V$ of \S\ref{sec:protocol}
 grows as $|z|^3$) the model is wrong by construction.
@@ -61,9 +61,9 @@ Gaussian, summed over all consecutive pairs. This is the EM transition pseudo-li
 \citep{kloeden1992,florens1989}. The Gaussian is a one-step approximation to the true transition
 density, hence pseudo. When the true drift pulls states
 together, the EM Gaussian is too narrow, so the fitted noise amplitude is under-estimated by
-an amount proportional to $\Delta$ (Theorem~\ref{thm:embias}, evaluated at the true drift.
-We explain classical treatments and corrections in
-\citep{florens1989,pedersen1995,aitsahalia2002}). We state this bias next to every noise
+an amount proportional to $\Delta$ (Theorem~\ref{thm:embias}, evaluated at the true drift;
+classical treatments and corrections are in
+\citealp{florens1989,pedersen1995,aitsahalia2002}). We state this bias next to every noise
 amplitude we report.
 
 \looseness=-1 \textbf{Physics residual.} The residual is the difference between the learned
