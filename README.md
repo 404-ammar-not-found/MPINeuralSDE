@@ -9,11 +9,6 @@
 [![NeurIPS 2026](https://img.shields.io/badge/NeurIPS%202026-workshop%20submission-8A2BE2)](paper/main.pdf)
 [![License: CC BY 4.0](https://img.shields.io/badge/license-CC%20BY%204.0-green)](LICENSE)
 
-Anonymous code and data release for the NeurIPS 2026 AI for Stochastic Dynamics workshop
-submission, mirrored for review at <https://anonymous.4open.science/r/MPINSDE>. The paper is
-[`paper/main.pdf`](paper/main.pdf); every number in it is regenerated from `results/` by one
-command.
-
 ## Abstract
 
 Neural SDEs learn a drift and a diffusion from trajectories and serve as simulators of noisy
