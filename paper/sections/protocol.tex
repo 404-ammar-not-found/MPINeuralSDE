@@ -2,15 +2,14 @@
 \label{sec:protocol}
 \textbf{Testbed and regimes.} The testbed is a two-dimensional double well, $dz = -\nabla
 V\,dt + \sigma\,dW_t$ with $\sigma = 0.5$ and $V(x) = \big([4(x_1{+}x_2)^2 - 1]^2 +
-4(x_1{-}x_2)^2\big)/4$. The state is pulled downhill on $V$ and kicked by noise of fixed
-strength $\sigma$. $V$ has two basins, with bottoms at $\pm(\tfrac14,\tfrac14)$, separated
+4(x_1{-}x_2)^2\big)/4$. $V$ has two basins, with bottoms at $\pm(\tfrac14,\tfrac14)$,
+separated
 by a ridge through the origin. Three quantities are known exactly and grade the learned
 models (Proposition~\ref{prop:exact}), the long-run distribution $\rho_\infty
 \propto e^{-2V/\sigma^2}$, the entropy production, which is zero at equilibrium, and the
-fluctuation--dissipation theorem (FDT) temperature, which equals $\sigma^2/2$. The mean
-first-passage time, the average time to cross from one basin to the other, has no formula
+fluctuation--dissipation theorem (FDT) temperature, which equals $\sigma^2/2$. The mean first-passage time has no formula
 and is simulated. Observations are taken every $\Delta = 0.1$ on $t \in [0,10]$ from
-ICs in $[-1,1]^2$, for $3000$ epochs. The process is queryable and supplies $64$ new true
+ICs in $[-1,1]^2$, for $3000$ epochs, and the queryable process supplies $64$ new true
 trajectories per epoch from chosen ICs.
 
 \looseness=-1 \textbf{Primary measurement.} The primary score is the held-out MSE on $32$

@@ -60,6 +60,14 @@ def _fmt(x: float, digits: int = 3) -> str:
     return f"{x:.{digits}f}"
 
 
+CLOSURE_DISPLAY = {"synergy": "superadditive", "antagonistic": "subadditive"}
+
+
+def closure_label(verdict: str) -> str:
+    lo = verdict.lower()
+    return CLOSURE_DISPLAY.get(lo, lo)
+
+
 def collect(arms: dict[str, list], labels: list[str]) -> tuple[list[dict], list[dict]]:
     """One record per (lam, stratum): cell means/sds, the MPINSDE-vs-base gap, closure."""
     rows: list[dict] = []
@@ -175,7 +183,7 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
         r" degrades with $\lambda$. Last block: \mpinsde{} vs \base{} paired by seed: relative"
         r" reduction, seeds in favour, the verdict (win: gap clears the floor, $d_z>1$)"
         r" with the paired-$t$ $p$, Holm-adjusted sign-flip $p$ over the \FamilySize-hypothesis"
-        r" family ($\star$: survives). closure: interaction verdict; synergy at"
+        r" family ($\star$: survives). closure: interaction verdict; superadditive at"
         r" $\lambda = 1, 10$ is the broken \phys{} setting entering $S$, not a gain of the"
         r" combination"
         r" (Section~\ref{sec:results}). Non-physics variants are"
@@ -213,7 +221,7 @@ def render_table(rows: list[dict], family: list[dict], provenance: str) -> str:
             lines.append(
                 f"    {name} & {r['lam']} & {cells} & ${rel:+.0f}\\%$"
                 f" & {r['seeds_favour']}/{r['n']} & {verdict} & {holm}"
-                f" & {r['closure'].lower()} \\\\")
+                f" & {closure_label(r['closure'])} \\\\")
     lines += [
         r"    \bottomrule",
         r"  \end{tabular}",
@@ -326,7 +334,7 @@ def render_numbers(rows: list[dict], family: list[dict], provenance: str,
     if add01 and np.isfinite(add01["S_log"]):
         macro("AdditiveSlog", f"{add01['S_log']:+.3f}")
         macro("AdditiveSfloor", f"{add01['S_floor']:.3f}")
-        macro("AdditiveVerdict", add01["closure"].lower())
+        macro("AdditiveVerdict", closure_label(add01["closure"]))
     if family:
         n_min = min(t["n"] for t in family)
         macro("FamilySize", str(len(family)))
@@ -532,7 +540,7 @@ def render_transient(provenance: str, derived: Path) -> tuple[str, str, dict[str
                         macros["TransientClosureSlog"] = f"{ci.primary.stat.gap:+.2f}"
                         macros["TransientClosureFloor"] = \
                             f"{ci.primary.stat.noise_floor:.2f}"
-                        macros["TransientClosureVerdict"] = ci.verdict.lower()
+                        macros["TransientClosureVerdict"] = closure_label(ci.verdict)
                 if w == 1.0:
                     macros["TransientFullInt"] = \
                         f"{red[('interior', 'MPINeuralSDE')]:.0f}\\%"

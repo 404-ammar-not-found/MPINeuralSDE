@@ -31,6 +31,7 @@ run scripts/build_workshop_table.py \
     --reuse results/arms/conv3000 --reuse results/arms/lam0.01 \
     --runs-root results --out paper/generated
 run scripts/build_robustness_table.py --runs-root results --out paper/generated/robustness_table.tex
+run scripts/build_mechanism_macros.py --runs-root results --out paper/generated/mechanism_macros.tex
 run scripts/build_pairwise_table.py \
     --arm 0.01=results/arms/lam0.01 --arm 0.1=results/arms/lam0.1 \
     --arm 1.0=results/arms/conv3000 --arm 10=results/arms/lam10 \

@@ -1,16 +1,14 @@
 \section{Introduction}
 \label{sec:intro}
-\looseness=-1 In stochastic physical systems, the noise is a core part of the system, since
-it sets the equilibrium law and the barrier-crossing rate. Neural SDEs
+\looseness=-1 In stochastic physical systems the noise is a core part of the system, setting
+the equilibrium law and the barrier-crossing rate. Neural SDEs
 \citep{tzen2019,li2020,kidger2021gan} parameterise the dynamics as $dz = f_\theta\,dt +
 g_\phi\,dW_t$, but under pathwise losses, data constrain $g_\phi$ only weakly, and neural
 SDEs are rarely scored from initial conditions (ICs) outside the training support. We
-address the setting in which the process is queryable. The learner holds a simulator too
-slow to use directly, or an experiment that can be reset, and trains a neural SDE as its
-surrogate. New trajectories can be requested from any initial condition, at the cost of
-compute or wall-clock only. The contrast is a fixed dataset, where no such request is
-possible. In the deterministic setting, a physics residual on the vector field, the gap
-between the learned and the known drift \citep{raissi2019,rackauckas2020}, paired with a
+address the setting in which the process is queryable; the learner holds a simulator too
+slow to use directly, or an experiment that can be reset, trains a neural SDE as its
+surrogate, and can request new trajectories from any initial condition at the cost of
+compute or wall-clock only, unlike the fixed-dataset setting. In the deterministic setting, a physics residual on the vector field \citep{raissi2019,rackauckas2020}, paired with a
 multiple-initial-condition (MIC) multiple-shooting curriculum injects prior knowledge
 \citep{mpineuralode}. We carry the recipe to SDEs as \textbf{MPINSDE}
 (multiple-initial-condition physics-informed neural SDE), each ingredient rebuilt for noise
@@ -19,19 +17,20 @@ outside the training support.
 
 \looseness=-1 \textbf{Contributions.} (1)~MPINSDE, which fits the data by a transition
 likelihood that cannot degenerate to an ODE, enforces continuity between shooting windows as
-a distribution, and constrains the drift and diffusion networks so the SDE is always
+a distribution, and constrains both networks so the SDE is always
 well-posed by construction. (2)~A protocol split by training support (\S\ref{sec:protocol})
-with fixed decision floors, measured out-of-support occupancy, six further axes, and an
-experiment with representable (true drift within the drift bound), unvisited
-extrapolation. (3)~Findings (\S\ref{sec:results}).
-Where extrapolation is representable and unvisited, MPINSDE cuts the Neural SDE's
-out-of-support error by \ShellAOosSOneVsBaseRel{} on every seed, level with MIC alone. It
-wins outright where MIC alone fails. On leading windows (the first 2\% to 25\% of the horizon) over out-of-support
-samples MIC falls below the neural SDE (\MicWinExtMin{} to \MicWinExtMax) while MPINSDE gains
-(\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), and across the sweep of the physics weight
-$\lambda_{\mathrm{phys}}$ it is the one variant that never loses to it. In support it
-matches MIC. Every treated model is worse on first-passage time. (4)~A measurement of what a
-held-out-IC ``extrapolation'' score actually tests. Only \ExtOccupancyPct{} of its samples
+with fixed decision floors, six further axes, and an experiment with representable (true
+drift within the drift bound), unvisited extrapolation. (3)~Findings (\S\ref{sec:results}).
+\textbf{The extrapolation gain is the curriculum's.} Where extrapolation is
+representable and unvisited, MPINSDE cuts the Neural SDE's out-of-support error by
+\ShellAOosSOneVsBaseRel{} on every seed, level with MIC alone.
+\textbf{The residual's role is local.} On leading windows (first 2--25\% of the
+horizon) over out-of-support samples MIC falls below the neural SDE (\MicWinExtMin{} to
+\MicWinExtMax) while MPINSDE gains (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), and across
+the physics-weight sweep it is the one variant that never loses to it.
+\textbf{In support it matches MIC}; every treated model is worse on
+first-passage time. (4)~A measurement of what a
+held-out-IC ``extrapolation'' score actually tests; only \ExtOccupancyPct{} of its samples
 here are out of support.
 
 \textbf{Related.} SPINODE \citep{spinode}, latent SDEs \citep{li2020}, SDE-GANs

@@ -1,12 +1,13 @@
 \section{Limitations and future work}
 \label{sec:limitations}
-Compute dictated the design (Appendix~\ref{app:limits} lists each cut and the closing
-experiment). A fixed dataset cannot run MIC (\S\ref{sec:results}; Appendix~\ref{app:limits}
-proposes a substitute). Rare events are the open failure, since every treated model is worse
-on first-passage time and the MIC variants cross the barrier too fast; a candidate fix is a
-gradient drift $f_\theta = -\nabla U_\theta$ with constant scalar diffusion
+\enlargethispage{3\baselineskip}
+\looseness=-1 Compute dictated the design (Appendix~\ref{app:limits}); all claims are
+bounded to one two-dimensional system, an exact prior, queryable ICs and no external
+baseline, and the residual's robustness role is a hypothesis for wider testing, not an
+established mechanism. A fixed dataset cannot run MIC; Appendix~\ref{app:limits}
+proposes a substitute). Rare events are the open failure; a candidate fix is a gradient
+drift $f_\theta = -\nabla U_\theta$ with constant scalar diffusion
 (Proposition~\ref{prop:exact}). \textbf{Conclusion.} With queryable data, \mpinsde{} leads
-on extrapolation (\ShellAOosSOneVsBaseRel{}, within floor), matches \mic{} in-support, never
-loses to the baseline on accuracy under EM (Tables~\ref{tab:sweep}
-and~\ref{tab:robustness}), but loses on first-passage time.
+on extrapolation, matches \mic{} in-support, never
+loses to the baseline on accuracy under EM, but loses on first-passage time.
 

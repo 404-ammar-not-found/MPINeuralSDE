@@ -2,17 +2,15 @@
 \label{sec:results}
 \looseness=-1 \textbf{Where extrapolation is representable and unvisited, \mpinsde{} more
 than halves the baseline's out-of-support error, level with MIC alone.} On the unvisited,
-representable shell $(0.75,1]$ of the extrapolation experiment
-(Figure~\ref{fig:extrap-mech}), \mpinsde{} cuts the baseline's out-of-support error by
+representable shell $(0.75,1]$ (Figure~\ref{fig:extrap-mech}), \mpinsde{} cuts the baseline's out-of-support error by
 \ShellAOosSOneVsBaseRel{} and its one-step error by \ShellAStepSOneVsBaseRel{}. It is
-level with \mic{} alone, so the combination carries MIC's gain. The gain lies in the drift,
-since drift-only rollouts from the same shell ICs cut the baseline's out-of-support error by
-\DecOdeVsBaseRel{}, and before first box entry the cut is \DecPreVsBaseRel{}. The one
+level with \mic{} alone. The gain lies in the drift, since drift-only rollouts from the
+same shell ICs cut the baseline's out-of-support error by \DecOdeVsBaseRel{}
+(\DecPreVsBaseRel{} before first box entry). The one
 full-horizon contrast clearing the floor is the non-representable shell $(1,1.5]$
-(\ShellAOosSOneFiveVsBaseRel{}; Table~\ref{tab:shells-A-Oos}). The bounded drift head (\S\ref{sec:method}) clips there in every variant, and the
-treated variants clip in the better direction, so saturation widens a gap that is already open. The residual adds nothing here, since its collocation states never leave the box, the
-bounded head cannot follow the cubic drift beyond it, and collocation from $[-1,1]^2$ yields
-no gain over \mic{}.
+(\ShellAOosSOneFiveVsBaseRel{}; Table~\ref{tab:shells-A-Oos}), where the bounded drift
+head (\S\ref{sec:method}) clips in every variant, in the better direction for the treated
+ones. The residual adds nothing here; collocation from $[-1,1]^2$ yields no gain over \mic{}.
 
 
 \begin{wrapfigure}{r}{0.34\linewidth}
@@ -26,39 +24,48 @@ no gain over \mic{}.
   \vspace{-8pt}
 \end{wrapfigure}
 \looseness=-1 \textbf{On the held-out-IC ``exterior'' region, a recovery test, \mpinsde{} is
-the best variant at every $\lambda$ and the one variant that never loses to the baseline out
-of support.} Only \ExtOccupancyPct{} of the region's samples are out of support, and its
+the best variant at every $\lambda$ out of support.} Only \ExtOccupancyPct{} of the region's samples are out of support, and its
 true drift is \DriftAtBoxEdge{}--\DriftAtCeiling{} against the drift bound $L =
-\DriftClampLimit$, so the region measures recovery under a saturated head, which is why
-extrapolation gets its own experiment. On the region itself, \mpinsde{} has the lowest
+\DriftClampLimit$, so the region measures recovery under a saturated head and extrapolation
+gets its own experiment. On the region itself, \mpinsde{} has the lowest
 exterior MSE at every $\lambda$ (Table~\ref{tab:sweep}), clearing the floor at $\lambda =
-10$ and within it elsewhere, and sits below \mic{} at every $\lambda$ within MIC's floor. On
+10$ and sitting below \mic{} elsewhere within its floor. On
 leading windows over out-of-support samples (Table~\ref{tab:robustness}), \mic{} alone is
 worse than the baseline on every window (\MicWinExtMin{} to \MicWinExtMax) while \mpinsde{}
-gains (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax), so where \mic{} degrades the combination
-stays ahead.
+gains (\MpinsdeWinExtMin{} to \MpinsdeWinExtMax).
+
+
+\looseness=-1 \textbf{Attribution.} The gains are \mic's; \mic{} alone is level with
+\mpinsde{} in support and on the shells, while at $\lambda = 0.01$ \phys{} alone is worse
+than \base{} on \RobustPhysLosses{} of \RobustNMeasures{} measures
+(Table~\ref{tab:robustness}); the governing $2\times 2$ interaction is additive at this
+$\lambda$, so the separation is not itself evidence of complementarity. The residual's
+increment is local, appearing where \mic{}
+alone fails (leading windows over out-of-support samples) and holding the combination at
+or above \base{} at every $\lambda$ while \phys{} alone degrades (Appendix~\ref{app:perseed}
+for the mechanism); it is robustness for
+the curriculum, not a second source of gains.
 
 
 \looseness=-1 \textbf{In support, the gain is \mic's.} \mpinsde{} leads the baseline on the
-mean in all twelve (region, $\lambda$) combinations, clearing the floor in support at
-every $\lambda$ except the interior at $\lambda = 0.1$, and \mic{} alone clears the same gate,
-level with \mpinsde{}. Swapping
+mean in all twelve (region, $\lambda$) combinations, clearing the floor in support except
+the interior at $\lambda = 0.1$, and \mic{} alone clears the same
+gate. Swapping
 EM for the Ozaki local-linearisation density \citep{ozaki1992} in every variant
-(Table~\ref{tab:ozaki}) removes the gain. The baseline becomes the best in-support variant, \mpinsde{} equals \mic{}, and
-out of support \mic{} and \mpinsde{} beat the baseline on the mean. So the MIC in-support
+(Table~\ref{tab:ozaki}) removes the gain; the baseline becomes the best in-support variant, \mpinsde{} equals
+\mic{}, and out of support both beat the baseline on the mean. So the MIC in-support
 gain of Table~\ref{tab:sweep} comes from its interval-wise LNA term, a far less
 $\Delta$-biased likelihood. Consistently, the Ozaki baseline recovers $\sigma$ without MIC
-while its held-out MSE degrades in every variant. Coefficient recovery and pathwise error
+while its held-out MSE degrades in every variant; coefficient recovery and pathwise error
 are different instruments. Under EM, the same term clears the floor on the noise,
 invariant-law and calibration rows of Table~\ref{tab:sixaxis}, with diffusion error
 \SixGerrBase{} $\to$ \SixGerrMpinsde{}, invariant-law KL \SixKlMpinsdeRed{} and calibration
 \SixCovFiftyMpinsdeRed{}, though the Holm family cannot resolve any of it
-(Appendix~\ref{app:embias} for the recovered $\hat\sigma$ and the term balance). Every
+(Appendix~\ref{app:embias}). Every
 treated variant is worse on first-passage time (Table~\ref{tab:sixaxis}), and the signed
-error $(\hat\tau-\tau)/\tau$ of the mean first-passage time $\tau$ says why. The MIC variants escape too early (\MfptSignedMic{}
-and \MfptSignedMpinsde{}) because their barrier is too low and their noise is right, while
-the baseline's barrier is lower still but its noise is also too low, which slows escapes and
-hides the error (\MfptSignedBase).
+error $(\hat\tau-\tau)/\tau$ says why. The MIC variants escape too early (\MfptSignedMic{},
+\MfptSignedMpinsde{}) because their barrier is too low and their noise right, while the
+baseline's noise is too low, which slows escapes and hides the error (\MfptSignedBase).
 
 \input{sections/whereto}
 

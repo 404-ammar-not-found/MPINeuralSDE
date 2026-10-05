@@ -555,13 +555,40 @@ restricted to the states the trajectories visit.
 \input{generated/pairwise_table}
 
 \FloatBarrier
-\subsection*{The out-of-support windows, and the six axes}
+\subsection*{The out-of-support windows}
 Table~\ref{tab:robustness} counts, for each variant, wins and losses against the baseline
 over twelve accuracy measures. These are the full-horizon MSE on three regions, four leading
 windows (the strong error over the first fraction $w$ of the horizon, $w \in \{0.02, 0.05,
 0.10, 0.25\}$) on the interior and exterior regions, and diffusion recovery. The out-of-support
 scores of every variant are compressed by the saturated drift head.
 
+\input{generated/robustness_table}
+
+\paragraph{Why the residual's help is local.} The physics penalty is the squared gap
+between the learned drift and the known one, measured at points inside the training box,
+and most of it comes from the box's edges; \RimStatesPct{} of the points lie where the
+known drift pulls the state along at 30 to 100 distance units per unit time, against
+below 3 near the centre, and those
+points carry \RimLossSharePct{} of the penalty, and the learned drift
+is about \RimRmsRelErr{} wrong there with the network's output cap almost flat. Raising the physics weight $\lambda$ therefore makes the fit worse
+(the \phys{} column of Table~\ref{tab:sweep-full}). The edges are also where \mic{}
+is weak; it draws its training starting points half uniformly over the box and half near
+the centre, and on the first exterior window \ExtOutfracFirstWin{} of samples are still
+outside the box, so those early paths depend on the drift at the edge, which \mic{} has
+barely seen and the physics penalty corrects; this is how \mic's four losing windows of
+Table~\ref{tab:robustness} become wins for the combination. Inside the box, the drift error is
+\DriftErrStatMic{} for \mic{} and \DriftErrStatMpin{} for \mpinsde{} against
+\DriftErrStatBase{} for \base{}, with noise errors \GnormMicRelErr{} and
+\GnormMpinsdeRelErr{} against \GnormBaseRelErr{}, so the residual adds nothing. The two
+treatments fix different regions, so their effects add rather than
+reinforce each other, which is the additive interaction of Table~\ref{tab:robustness}; the
+same split is why the combination survives the $\lambda$ sweep, as the continuity term,
+re-weighted every epoch to match the size of the other terms' updates, keeps the edge
+distortion that ruins \phys{} alone in check, \mpinsde's out-of-support mean staying
+within \MpinExtSweepSpread{} across the sweep while \phys{} alone worsens by
+\PhysExtSweepFactor{}.
+
+\subsection*{The re-scored metrics, defined}
 Four of the re-scored metrics are not defined in the body. The diffusion error $d$ is the
 mean per-state relative error $\lVert g_\phi - \sigma I\rVert / \lVert \sigma I\rVert$ on
 stationary samples. The FDT residual is the relative violation of $g g^\top = 2 k_B T
@@ -591,7 +618,6 @@ the literature uses, namely weak error, invariant law, first-passage time, calib
 coefficient recovery and physics consistency. Each is scored against the double well's
 reference, exact where a closed form exists (Proposition~\ref{prop:exact}) and simulated for
 the terminal law, calibration and mean first-passage time.
-\input{generated/robustness_table}
 \input{generated/six_axis_table}
 
 \FloatBarrier
@@ -600,7 +626,7 @@ the terminal law, calibration and mean first-passage time.
 Every table and every macro-quoted number in this paper is generated into the manuscript by
 script from run artefacts, namely each run's \texttt{config.json}, seed, git revision and
 raw metric files. Code, configuration files and the artefact-to-table generators are
-released as an anonymised repository\ifx\anonrepo\empty\else{} at \url{\anonrepo}\fi. What
+released at \url{\repo}. What
 follows is everything a reimplementation needs. ``All variants'' means the four variants of
 the $2{\times}2$ at every $\lambda$ setting and in every named experiment, unless one is
 singled out. The code stores the four variants under the labels \texttt{NeuralSDE},

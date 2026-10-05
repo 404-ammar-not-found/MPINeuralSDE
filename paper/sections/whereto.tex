@@ -1,11 +1,10 @@
 \paragraph{Where to use \mpinsde{}, and why.} \looseness=-1 \mpinsde{} keeps the governing
 equations in the loss, learns the noise an ODE discards, is trained to hold from any
-starting point, and does so by likelihood under a standard solver with coefficients
-well-posed by construction. Unlike an SDE-GAN \citep{kidger2021gan}, a latent SDE
+starting point, and does so by likelihood under a standard solver. Unlike an SDE-GAN \citep{kidger2021gan}, a latent SDE
 \citep{li2020} or a signature-kernel score \citep{issa2023}, it needs no discriminator,
-posterior or kernel, and is the only one built around a known drift. Use it when noisy
+posterior or kernel. Use it when noisy
 trajectories from many starting points can be drawn on demand (a slow simulator, a
 resettable experiment); at $\lambda = 0.01$ it is the only variant with no loss on the
-study's \RobustNMeasures{} accuracy measures (Table~\ref{tab:robustness}), the safe choice
-when $\lambda$ cannot be tuned.
+study's \RobustNMeasures{} accuracy measures (Table~\ref{tab:robustness}), a robust choice
+when $\lambda$ cannot be tuned, excepting first-passage time.
 
